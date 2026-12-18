@@ -6,7 +6,7 @@ import { needsFirstStart } from "./gate";
 
 const project = (id: string): Project => ({
   id, name: id, path: `/map/${id}`, description: null, color: "jade", icon: "folder", pinned: false, archivedAt: null,
-  key: { hasKey: true, keyHint: null }, defaultModel: null, allowedModels: null, client: null, visibility: "private",
+  key: { hasKey: true, keyHint: null, models: [] }, defaultModel: null, client: null, visibility: "private",
 });
 const brain = (projectId: string, kind: "shared" | "personal"): Brain => ({
   projectId, path: `/map/${projectId}`,

@@ -3,7 +3,7 @@ import { Popover } from "@base-ui/react/popover";
 import { ArrowUp, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
 import { useComposerEntries, useProjectFiles } from "~/backend/queries";
-import type { Attachment, ComposerEntry, Model, Project, ProjectFile } from "~/backend/types";
+import type { Attachment, ComposerEntry, Model, ModelChoice, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { IconButton } from "~/components/ui/icon-button";
 import { Menu, MenuItem } from "~/components/ui/menu";
@@ -48,10 +48,11 @@ export const Composer = forwardRef<
     project: Project;
     chatId: string | null;
     running: boolean;
-    model: string | null;
+    /** The model and level the next message goes on. */
+    model: ModelChoice | null;
     /** The models to pick from: with `onModelChange`, the bar shows the model pill (design-system/components/ModelPicker). */
     models?: readonly Model[];
-    onModelChange?: (model: string) => void;
+    onModelChange?: (model: ModelChoice) => void;
     onSubmit: (input: ComposerSubmit) => Promise<boolean>;
     onStop: () => void;
     blocked?: ReactNode;
@@ -437,7 +438,7 @@ export const Composer = forwardRef<
             </Button>
           </Tooltip>
         ) : null}
-        {props.models?.length && props.onModelChange ? <ModelPicker models={props.models} model={props.model} onChange={props.onModelChange} disabled={inert} /> : null}
+        {props.models?.length && props.onModelChange ? <ModelPicker models={props.models} value={props.model} onChange={props.onModelChange} disabled={inert} /> : null}
         {/* Dictation is coming (decision 3): visible, not usable yet, and it says so (P4). */}
         <Tooltip label={text2.dictationLater}>
           <IconButton

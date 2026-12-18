@@ -1,74 +1,117 @@
 import { describe, expect, it } from "vitest";
 
-import { bonzaiModels, hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
-import type { AppStatus } from "./types";
+import { autoChoice, bonzaiModels, choiceOf, choosableModels, dialLevels, fitChoice, formerAutomaticModel, missingSteps, modelDisplayName, projectModels, starredFirst, startEffort, startModel } from "./models";
+import type { AppStatus, KeyState, Model } from "./types";
 
+const key = (models: string[]): KeyState => ({ hasKey: true, keyHint: "…abcd", models });
+
+const big: Model = { id: "big", name: "Big", efforts: ["none", "low", "medium", "high", "max"] };
 const status: AppStatus = {
   litellmBaseUrl: "https://llm.example.org",
   keyMode: "workspace",
   keyStorePersistent: true,
-  user: { hasKey: false, keyHint: null },
+  user: { hasKey: false, keyHint: null, models: [] },
   models: [
-    { id: "big", name: "Big" },
-    { id: "glm-5", name: "GLM 5" },
-    { id: "gpt-6-luna", name: "GPT-6 Luna" },
+    big,
+    { id: "glm-5", name: "GLM 5", efforts: [] },
+    { id: "gpt-6-luna", name: "GPT-6 Luna", efforts: ["low", "high"] },
   ],
   defaultModel: "big",
   preferredModels: ["gpt-6-luna", "missing", "glm-5"],
   readOnly: false,
 };
 
-describe("project models", () => {
-  it("null allows every model of the key, [] none, a list exactly those", () => {
-    expect(projectModels(status, { allowedModels: null }).map((model) => model.id)).toEqual(["big", "glm-5", "gpt-6-luna"]);
-    expect(projectModels(status, { allowedModels: [] })).toEqual([]);
-    expect(projectModels(status, { allowedModels: ["glm-5"] }).map((model) => model.id)).toEqual(["glm-5"]);
+const four: Model[] = [
+  { id: "litellm/bonzai-architect", name: "bonzai-architect", efforts: ["low", "high"] },
+  { id: "bonzai-executor", name: "bonzai-executor", efforts: [] },
+  { id: "bonzai-explorer", name: "bonzai-explorer", efforts: [] },
+  { id: "bonzai-analyst", name: "bonzai-analyst", efforts: [] },
+];
+const withFour: AppStatus = { ...status, models: [...status.models, ...four] };
+const allIds = withFour.models.map((model) => model.id);
+
+describe("a project's models are its key's", () => {
+  it("each project gets what its own key offers; in user mode everyone gets the person's", () => {
+    expect(projectModels(status, { key: key(["glm-5", "gone"]) }).map((model) => model.id)).toEqual(["glm-5"]);
+    expect(projectModels(status, { key: key([]) })).toEqual([]);
+    const userMode: AppStatus = { ...status, keyMode: "user", user: key(["big"]) };
+    expect(projectModels(userMode, { key: key(["glm-5"]) }).map((model) => model.id)).toEqual(["big"]);
+    // Without a project: the person's key, or every linked key's models.
+    expect(projectModels(userMode, null).map((model) => model.id)).toEqual(["big"]);
+    expect(projectModels(status, null)).toHaveLength(3);
   });
 
-  it("the preferred models are the ones the key offers, in the configured order", () => {
-    expect(preferredIn(status)).toEqual(["gpt-6-luna", "glm-5"]);
-    expect(preferredIn({ ...status, models: [{ id: "big", name: "Big" }] })).toEqual([]);
-    expect(preferredIn(undefined)).toEqual([]);
-  });
-
-  it("new projects start with the preferred models, or every model when none are configured", () => {
-    expect(newProjectModels(status)).toEqual(["gpt-6-luna", "missing", "glm-5"]);
-    expect(newProjectModels({ ...status, preferredModels: [] })).toBeNull();
-  });
-
-  it("a new chat starts on an allowed model, never on one that is switched off", () => {
-    expect(startModel(status, { allowedModels: null, defaultModel: null })).toBe("big");
-    expect(startModel(status, { allowedModels: newProjectModels(status), defaultModel: null })).toBe("glm-5");
-    expect(startModel(status, { allowedModels: [], defaultModel: "big" })).toBeNull();
-  });
-
-  it("chatting is blocked only when the key has models and the choice leaves none", () => {
-    expect(hasNoModels(status, { allowedModels: [] })).toBe(true);
-    expect(hasNoModels(status, { allowedModels: ["missing"] })).toBe(true);
-    expect(hasNoModels(status, { allowedModels: ["glm-5"] })).toBe(false);
-    expect(hasNoModels(status, { allowedModels: null })).toBe(false);
-    expect(hasNoModels({ ...status, models: [] }, { allowedModels: [] })).toBe(false);
+  it("starred models come first, each group in the list's order", () => {
+    expect(starredFirst(status.models, ["gpt-6-luna", "missing"]).map((model) => model.id)).toEqual(["gpt-6-luna", "big", "glm-5"]);
   });
 });
 
 describe("Auto over the four Bonzai models (V3-8)", () => {
-  const four = [
-    { id: "litellm/bonzai-architect", name: "Architect" },
-    { id: "bonzai-executor", name: "Executor" },
-    { id: "bonzai-explorer", name: "Explorer" },
-    { id: "bonzai-analyst", name: "Analyst" },
-  ];
-
-  it("finds the four in step order, also with a prefix, and none when one is missing", () => {
-    expect(bonzaiModels(four)?.map((model) => model.name)).toEqual(["Executor", "Analyst", "Explorer", "Architect"]);
+  it("finds the four in step order, also with a prefix, and names the steps Auto is missing", () => {
+    expect(bonzaiModels(four)?.map((model) => model.id)).toEqual(["bonzai-executor", "bonzai-analyst", "bonzai-explorer", "litellm/bonzai-architect"]);
     expect(bonzaiModels(four.slice(1))).toBeNull();
+    expect(missingSteps(four.slice(2))).toEqual([0, 3]);
+    expect(missingSteps(four)).toEqual([]);
   });
 
-  it("starts a new chat on Explorer, unless the project has its own default", () => {
-    const withFour = { ...status, models: [...status.models, ...four] };
-    expect(startModel(withFour, { allowedModels: null, defaultModel: null })).toBe("bonzai-explorer");
-    expect(startModel(withFour, { allowedModels: null, defaultModel: "glm-5" })).toBe("glm-5");
-    // A project that allows only some of them has no Auto: the build's default applies.
-    expect(startModel(withFour, { allowedModels: ["big", "bonzai-explorer"], defaultModel: null })).toBe("big");
+  it("calls the four Auto · Executor and so on, everywhere", () => {
+    expect(modelDisplayName("bonzai-executor", "bonzai-executor")).toBe("Auto · Executor");
+    expect(modelDisplayName("litellm/bonzai-architect", "x")).toBe("Auto · Architect");
+    expect(modelDisplayName("big", "Big")).toBe("Big");
+  });
+
+  it("a new session starts on the project's default, else Auto · Executor, else the build's default", () => {
+    const project = (defaultModel: { id: string; effort: "high" | null } | null) => ({ key: key(allIds), defaultModel });
+    expect(startModel(withFour, project(null))).toEqual({ id: "bonzai-executor", effort: null });
+    expect(startModel(withFour, project({ id: "big", effort: "high" }))).toEqual({ id: "big", effort: "high" });
+    // A default its key no longer offers gives way to Auto.
+    expect(startModel(withFour, project({ id: "gone", effort: null }))).toEqual({ id: "bonzai-executor", effort: null });
+    expect(startModel(status, { key: key(["glm-5", "big"]), defaultModel: null })).toEqual({ id: "big", effort: "medium" });
+    expect(startModel(status, { key: key(["glm-5"]), defaultModel: null })).toEqual({ id: "glm-5", effort: null });
+    expect(startModel(status, { key: key([]), defaultModel: null })).toBeNull();
+    // A new project: Auto · Executor when the keys offer the four.
+    expect(startModel(withFour, null)).toEqual(autoChoice(withFour.models));
+  });
+
+  it("offers Auto's models only together: with one missing, a default on one of them gives way too", () => {
+    const partial: AppStatus = { ...status, models: [...status.models, ...four.slice(1)] };
+    expect(choosableModels(partial.models).map((model) => model.id)).toEqual(["big", "glm-5", "gpt-6-luna"]);
+    expect(choosableModels(withFour.models)).toHaveLength(7);
+    expect(startModel(partial, { key: key(partial.models.map((model) => model.id)), defaultModel: { id: "bonzai-executor", effort: null } })).toEqual({ id: "big", effort: "medium" });
+  });
+});
+
+describe("the effort dial", () => {
+  it("has a stop per level, none for fewer than two, and none for Auto's four", () => {
+    expect(dialLevels(big)).toEqual(["none", "low", "medium", "high", "max"]);
+    expect(dialLevels({ id: "one", name: "one", efforts: ["high"] })).toEqual([]);
+    expect(dialLevels({ id: "bonzai-analyst", name: "x", efforts: ["low", "high"] })).toEqual([]);
+  });
+
+  it("starts at Medium, else the middle stop, the faster of two", () => {
+    expect(startEffort(big)).toBe("medium");
+    expect(startEffort({ id: "a", name: "a", efforts: ["low", "high", "max"] })).toBe("high");
+    expect(startEffort({ id: "b", name: "b", efforts: ["low", "high"] })).toBe("low");
+    expect(startEffort({ id: "c", name: "c", efforts: [] })).toBeNull();
+    expect(choiceOf(big)).toEqual({ id: "big", effort: "medium" });
+  });
+
+  it("a stored level the model no longer has falls back to the start; a model gone drops the choice", () => {
+    expect(fitChoice(status.models, { id: "big", effort: "max" })).toEqual({ id: "big", effort: "max" });
+    expect(fitChoice(status.models, { id: "big", effort: "xhigh" })).toEqual({ id: "big", effort: "medium" });
+    expect(fitChoice(status.models, { id: "big", effort: null })).toEqual({ id: "big", effort: "medium" });
+    expect(fitChoice(status.models, { id: "glm-5", effort: "high" })).toEqual({ id: "glm-5", effort: null });
+    expect(fitChoice(status.models, { id: "gone", effort: null })).toBeNull();
+  });
+});
+
+describe("the one move to Auto · Executor", () => {
+  it("knows the default the app used to give a new project", () => {
+    // The preferred models without the four: the build's default among them, else the first.
+    expect(formerAutomaticModel({ ...withFour, defaultModel: "gpt-6-luna" })).toBe("gpt-6-luna");
+    expect(formerAutomaticModel(withFour)).toBe("glm-5");
+    // No preferred list: Auto on Explorer was the pick.
+    expect(formerAutomaticModel({ ...withFour, preferredModels: [] })).toBe("bonzai-explorer");
+    expect(formerAutomaticModel({ ...status, preferredModels: [] })).toBe("big");
   });
 });

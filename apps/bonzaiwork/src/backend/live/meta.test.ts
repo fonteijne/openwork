@@ -1,13 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EMPTY_META, readLink, readMeta } from "./meta";
+import { deviceMetaStore, EMPTY_META, readLink, readMeta } from "./meta";
+
+describe("the device store", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("deletes the model lists projects kept, once, and keeps the rest", async () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key) } });
+    data.set("bonzaiwork.meta.v1.local", JSON.stringify({ p1: { description: "Offertes", allowedModels: ["glm-5"] }, p2: { pinned: true } }));
+    const store = deviceMetaStore("local");
+    expect((await store.get("p1")).description).toBe("Offertes");
+    expect(JSON.parse(data.get("bonzaiwork.meta.v1.local") ?? "{}")).toEqual({ p1: { description: "Offertes" }, p2: { pinned: true } });
+    expect(Object.keys(readMeta({ allowedModels: null }))).not.toContain("allowedModels");
+  });
+});
 
 describe("readMeta", () => {
-  it("keeps an empty model choice apart from every model", () => {
-    expect(readMeta({ ...EMPTY_META, allowedModels: [] }).allowedModels).toEqual([]);
-    expect(readMeta({ ...EMPTY_META, allowedModels: null }).allowedModels).toBeNull();
-    expect(readMeta({ ...EMPTY_META, allowedModels: ["glm-5", 7] }).allowedModels).toEqual(["glm-5"]);
-  });
 
   it("reads meta stored before clients and links existed", () => {
     const older = { description: "Oud", pinned: true, pinnedChatIds: ["c1"] };

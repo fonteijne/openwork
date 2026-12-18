@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, newProjectModels, useStatus } from "~/backend/queries";
+import { keys, useStatus } from "~/backend/queries";
 import type { Project, ProjectVisibility, RemoteCheck } from "~/backend/types";
 import { BrainLinkField, linkWaitReason, type LinkState } from "~/features/brain/link-field";
 import { ProblemLine } from "~/features/brain/problem-line";
@@ -10,14 +10,12 @@ import { useAddShared } from "~/features/brain/use-add-shared";
 import { Button } from "~/components/ui/button";
 import { ChoicePills } from "~/components/ui/choice-pills";
 import { Disclosure } from "~/components/ui/disclosure";
-import { CONTROL_LG, Field, Textarea } from "~/components/ui/field";
+import { Field, Textarea } from "~/components/ui/field";
 import { Locked } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
 import { SegmentedControl } from "~/components/ui/segmented";
-import { Select } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
 
 import { visibilityLabel } from "../project/frame";
@@ -165,9 +163,6 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     }
   };
 
-  // A new project starts with the preferred models only: offer just those as its default.
-  const startsWith = newProjectModels(status.data);
-  const models = (status.data?.models ?? []).filter((entry) => !startsWith || startsWith.includes(entry.id));
   const readOnly = status.data?.readOnly ?? false;
   const formError = draft.error?.field === "form" ? draft.error.message : null;
   const sharing = backend.capabilities.sharing;
@@ -300,22 +295,6 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                   otherwise count the hidden fields as its last stop and Tab would leave the modal (S7). */}
               <div className="flex flex-col gap-5" inert={!moreOpen}>
                 {fromTeam ? null : <StarterField draft={draft} />}
-                {models.length ? (
-                  <Field label={copy.newProject.model} size="lg">
-                    {(id) => (
-                      <Select
-                        id={id}
-                        label={copy.newProject.model}
-                        value={draft.model}
-                        onValueChange={draft.setModel}
-                        items={models.map((entry) => ({ value: entry.id, label: entry.name }))}
-                        placeholder={copy.settings.defaultModelNone}
-                        disabled={busy}
-                        className={cn(CONTROL_LG, "h-12 rounded-lg")}
-                      />
-                    )}
-                  </Field>
-                ) : null}
                 <Field label={copy.newProject.instructions} optional size="lg">
                   {(id) => (
                     <Textarea

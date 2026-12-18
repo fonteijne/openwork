@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CalendarClock, CircleAlert, GitMerge, Lock, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
+import { choiceForId, choosableModels } from "~/backend/models";
 import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
 import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type Project, type Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
@@ -205,8 +206,8 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
         if (!last) throw new BackendError("not_found", copy.errors.server.not_found);
         // The model that failed is not worth a second try when it is the model that is missing.
         const used = kind === "model_unavailable" ? null : [...messages].reverse().find((message) => message.model)?.model ?? null;
-        const model = used ?? startModel(status.data, project);
-        if (!model) throw new Error(copy.chat.modelsMissing);
+        const model = used ? choiceForId(projectModels(status.data, project), used) : startModel(status.data, project);
+        if (!model) throw new Error(copy.settings.models.empty);
         await backend.chats.revert(project.id, item.chatId, last.id);
         void backend.chats
           .send(project.id, item.chatId, { text: last.text, model, agent: null, attachments: [], command: null, skills: [] })
@@ -273,7 +274,7 @@ function RoutineCard(props: { isFocal: boolean; item: Extract<AttentionItem, { k
   const { busy, act } = useCardAction(props.onResolved);
   const { item, project } = props;
   const routineHref = href({ name: "project-routines", projectId: project.id, routineId: item.routineId });
-  const models = projectModels(status.data, project);
+  const models = choosableModels(projectModels(status.data, project));
   const hasKey = projectHasKey(status.data, project);
 
   const runNow = () =>

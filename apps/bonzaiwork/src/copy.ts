@@ -556,7 +556,6 @@ export const copy = {
     /** The server row on the first run, behind "Technische details": the URL stays for the smoke test, out of the default view. */
     server: "Server",
     technical: "Technical details",
-    model: DEFAULT_MODEL,
     instructions: "Standing instructions",
     instructionsPlaceholder: "For example, write formally. Use our house style.",
   },
@@ -607,8 +606,6 @@ export const copy = {
   },
 
   chat: {
-    modelsMissing: "No model is enabled in this project",
-    modelsPick: "Choose models",
     actions: "Actions for this session",
     rename: "Rename",
     renamed: "Name changed",
@@ -801,7 +798,6 @@ export const copy = {
     deleteEntry: (key: string) => `${key} delete`,
     add: "Add",
     name: "Name",
-    defaultModelNone: "Choose automatically",
     runModes: {
       default: { label: "Ask about sensitive actions", hint: "Changes outside the project folder and instructions on your computer require permission first." },
       approve: { label: "Always ask first", hint: "Every change and instruction waits for your confirmation." },
@@ -848,7 +844,6 @@ export const copy = {
       runMode: "What your agent may do",
       connections: "Connections",
       defaultModel: DEFAULT_MODEL,
-      models: "Models",
       instructions: "Instructions",
       methods: "Skills",
       folder: "Folder",
@@ -902,21 +897,12 @@ export const copy = {
     models: {
       title: "Model",
       defaultModel: DEFAULT_MODEL,
-      defaultModelNone: "Choose automatically",
-      inProject: "Models in this project",
-      all: (total: number) => `All (${total})`,
-      some: (chosen: number, total: number) => `${chosen} of ${total}`,
-      none: "None",
-      choose: "Choose",
-      allOfKey: "All models for the access code",
-      preferred: "Preferred",
-      preferredOn: "Preferred models on",
-      preferredDone: "Preferred models enabled",
-      noneHint: "Enable at least one model to start sessions",
-      empty: "This access code does not offer any models yet",
+      /** Settings → Access: what the Bonzai Key offers, and checking it again. */
+      onKey: "Models",
+      count: (total: number) => (total === 1 ? "1 model" : `${total} models`),
+      empty: "This Bonzai Key does not offer any models yet",
       recheck: "Check again",
       rechecked: "Models checked again",
-      idLabel: (id: string) => `Technical name: ${id}`,
     },
     methods: {
       /**
@@ -1102,6 +1088,8 @@ export const copy = {
     prompt: "Instruction",
     model: "Model",
     modelDefault: DEFAULT_MODEL,
+    /** "Default model (Auto · Executor)": a routine on it follows the project's default, whatever that is now. */
+    modelDefaultNamed: (name: string) => `${DEFAULT_MODEL} (${name})`,
     schedule: "When",
     at: "Time",
     date: "Date",

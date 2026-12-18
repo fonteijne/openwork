@@ -52,7 +52,7 @@ async function mount(projectId: string, onSubmit: (input: ComposerSubmit) => Pro
     root.render(
       <QueryClientProvider client={client}>
         <BackendProvider backend={backend}>
-          <Composer project={project} chatId="c-test" running={false} model="gpt-6-luna" onSubmit={onSubmit} onStop={() => undefined} />
+          <Composer project={project} chatId="c-test" running={false} model={{ id: "gpt-6-luna", effort: null }} onSubmit={onSubmit} onStop={() => undefined} />
         </BackendProvider>
       </QueryClientProvider>,
     );

@@ -4,6 +4,8 @@
  * Reached as `copy.ui2.session`.
  */
 
+import type { Effort } from "~/backend/types";
+
 export const sessionCopy = {
   untitled: "New session",
   breadcrumb: "Where you are",
@@ -95,16 +97,40 @@ export const sessionCopy = {
   /** The model pill and its picker (design-system/components/ModelPicker, ui-v3 V3-8). */
   model: {
     auto: "Auto",
-    /** The pill's name for assistive tech: "Model: Auto · Explorer". */
+    /** The pill's name for assistive tech: "Model: Auto · Executor". */
     pill: (label: string) => `Model: ${label}`,
     autoDescription: "Bonzai models, from faster to smarter",
+    /** Auto greyed out in the list: the key lacks some of the four (`missing` names them, or is null for all four). */
+    autoOff: (missing: string | null) =>
+      missing ? `Auto needs all four Bonzai models. Your Bonzai Key doesn't offer ${missing}.` : "Auto needs the four Bonzai models, and your Bonzai Key doesn't offer them.",
     models: "Models",
     back: "Back",
     search: "Search models",
     noMatch: "No models found",
+    starred: "Starred",
+    allModels: "All models",
+    star: (name: string) => `Star ${name}`,
+    unstar: (name: string) => `Remove the star from ${name}`,
     faster: "Faster",
     smarter: "Smarter",
     slider: "From faster to smarter",
+    /** The slider of a model with levels: the effort dial (prototype `aria-label`). */
+    effortSlider: "Effort level",
+    /** Instead of the dial, for a model with fewer than two levels. */
+    noDial: "This model has no effort levels to choose from.",
+    /**
+     * The levels LiteLLM can give a model (`supported_reasoning_efforts`), the same name and line for every model. The
+     * axis of the dial shows its first and last.
+     */
+    efforts: {
+      none: { label: "Off", description: "Answers right away, without thinking first." },
+      minimal: { label: "Minimal", description: "Thinks very briefly." },
+      low: { label: "Low", description: "Thinks briefly. Good for simple tasks." },
+      medium: { label: "Medium", description: "Balances speed and care." },
+      high: { label: "High", description: "Thinks longer for harder questions." },
+      xhigh: { label: "Extra high", description: "Thinks much longer for complex work." },
+      max: { label: "Max", description: "Thinks the most. The slowest and most thorough." },
+    } satisfies Record<Effort, { label: string; description: string }>,
     /** In the order of BONZAI_STEPS (backend/models.ts). */
     steps: [
       { label: "Executor", description: "Fast and light, for quick questions, rewrites and simple tasks." },

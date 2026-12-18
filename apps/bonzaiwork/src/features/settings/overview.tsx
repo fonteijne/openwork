@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, projectHasKey, useStatus, useUsage } from "~/backend/queries";
+import { choiceName, keys, projectHasKey, startModel, useStatus, useUsage } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -11,7 +11,6 @@ import { href, type SettingsGroup } from "~/lib/router";
 
 import { visibilityLabel } from "../project/frame";
 import { connectionsSummary } from "./connections";
-import { allowedSummary } from "./models";
 import { usageText } from "./group-toegang";
 import { folderName, OverviewRow } from "./shared";
 import { useMethods } from "./werkwijzen";
@@ -35,7 +34,6 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
   const runMode = useQuery({ queryKey: keys.runMode(project.id), queryFn: () => backend.config.runMode(project.id), enabled: group !== "toegang" });
   const usage = useUsage(project.id);
 
-  const models = status.data?.models ?? [];
   const lines = (instructions.data ?? "").split("\n").filter((line) => line.trim()).length;
 
   return (
@@ -71,8 +69,7 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
         ) : null}
         {group !== "agent" ? (
           <>
-            <OverviewRow label={copy.settings.overviewRows.defaultModel} value={modelName(status.data, project.defaultModel) ?? copy.settings.models.defaultModelNone} href={link("agent")} openLabel={open("agent")} />
-            <OverviewRow label={copy.settings.overviewRows.models} value={models.length ? allowedSummary(project, models) : copy.settings.models.empty} attention={project.allowedModels !== null && project.allowedModels.length === 0 && models.length > 0} href={link("agent")} openLabel={open("agent")} />
+            <OverviewRow label={copy.settings.overviewRows.defaultModel} value={choiceName(status.data, startModel(status.data, project)) ?? copy.settings.models.empty} href={link("agent")} openLabel={open("agent")} />
             <OverviewRow label={copy.settings.overviewRows.instructions} value={instructions.data === undefined ? "…" : lines ? copy.settings.lines(lines) : copy.settings.none} href={link("agent")} openLabel={open("agent")} />
             <OverviewRow label={copy.settings.overviewRows.methods} value={methods.isLoading ? "…" : copy.settings.methodsCount(methods.skillCount, methods.commandCount) || copy.settings.none} href={link("agent")} openLabel={open("agent")} />
           </>

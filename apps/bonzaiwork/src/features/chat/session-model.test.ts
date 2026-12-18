@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Message, ProjectFile, ToolPart } from "~/backend/types";
+import type { Message, Model, ProjectFile, ToolPart } from "~/backend/types";
 
 import {
   namedConnections,
@@ -123,15 +123,20 @@ describe("the @ mention", () => {
 
 describe("session choice", () => {
   it("reads a stored choice defensively, and ignores an agent stored before there was one agent (V3-5)", () => {
-    expect(parseSessionChoice({ model: "m1", agent: "build" })).toEqual({ model: "m1" });
+    expect(parseSessionChoice({ model: { id: "m1", effort: "high" } })).toEqual({ model: { id: "m1", effort: "high" } });
+    expect(parseSessionChoice({ model: { id: "m1", effort: "louder" } })).toEqual({ model: { id: "m1", effort: null } });
+    // Stored before levels: the model id alone.
+    expect(parseSessionChoice({ model: "m1", agent: "build" })).toEqual({ model: { id: "m1", effort: null } });
     expect(parseSessionChoice({ model: 3 })).toEqual({ model: null });
     expect(parseSessionChoice("m1")).toEqual({ model: null });
     expect(parseSessionChoice(null)).toEqual({ model: null });
   });
 
-  it("drops a model that is no longer offered", () => {
-    expect(effectiveChoice({ model: "gone" }, [{ id: "m1" }])).toEqual({ model: null });
-    expect(effectiveChoice({ model: "m1" }, [{ id: "m1" }])).toEqual({ model: "m1" });
+  it("drops a model that is no longer offered, and a level the model no longer has", () => {
+    const models: Model[] = [{ id: "m1", name: "M1", efforts: ["low", "medium", "high"] }];
+    expect(effectiveChoice({ model: { id: "gone", effort: null } }, models)).toEqual({ model: null });
+    expect(effectiveChoice({ model: { id: "m1", effort: "high" } }, models)).toEqual({ model: { id: "m1", effort: "high" } });
+    expect(effectiveChoice({ model: { id: "m1", effort: "max" } }, models)).toEqual({ model: { id: "m1", effort: "medium" } });
   });
 });
 

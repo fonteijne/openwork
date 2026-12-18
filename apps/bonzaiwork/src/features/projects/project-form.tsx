@@ -3,7 +3,7 @@ import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, newProjectModels, startModel, useStatus } from "~/backend/queries";
+import { keys, startModel, useStatus } from "~/backend/queries";
 import { BackendError, type Project, type ProjectVisibility } from "~/backend/types";
 import { Field, Input, SecretInput, type SecretInputHandle } from "~/components/ui/field";
 import { copy } from "~/copy";
@@ -64,8 +64,6 @@ export type ProjectDraft = {
   setLook: (look: Look) => void;
   instructions: string;
   setInstructions: (text: string) => void;
-  model: string | null;
-  setModel: (model: string | null) => void;
   /** The client ("Klant"), free text; empty means none. */
   client: string;
   setClient: (client: string) => void;
@@ -107,7 +105,6 @@ export function useProjectDraft(): ProjectDraft {
   const [chosenLook, setChosenLook] = useState<Look | null>(null);
   const [instructions, setInstructionsState] = useState("");
   const [instructionsTouched, setInstructionsTouched] = useState(false);
-  const [model, setModel] = useState<string | null>(null);
   const [clientName, setClient] = useState("");
   const [visibility, setVisibility] = useState<ProjectVisibility>("private");
   const [error, setError] = useState<FormError | null>(null);
@@ -155,7 +152,6 @@ export function useProjectDraft(): ProjectDraft {
     setChosenLook(null);
     setInstructionsState("");
     setInstructionsTouched(false);
-    setModel(null);
     setClient("");
     setVisibility("private");
     setError(null);
@@ -203,8 +199,8 @@ export function useProjectDraft(): ProjectDraft {
             color: look.color,
             icon: look.icon,
             instructions: instructions.trim() || null,
-            defaultModel: model ?? startModel(status.data, { allowedModels: newProjectModels(status.data), defaultModel: null }),
-            allowedModels: newProjectModels(status.data),
+            // Auto · Executor when the keys offer the four; the person changes it in the project's settings.
+            defaultModel: startModel(status.data, null),
             client: clientName.trim() || null,
             // Sharing needs a server that has it; elsewhere a project is always private (P4, never fake readiness).
             visibility: backend.capabilities.sharing ? visibility : "private",
@@ -234,7 +230,7 @@ export function useProjectDraft(): ProjectDraft {
         setBusy(false);
       }
     },
-    [asksKey, backend, client, clientName, instructions, keyMode, look, model, name, status.data, visibility],
+    [asksKey, backend, client, clientName, instructions, keyMode, look, name, status.data, visibility],
   );
 
   return {
@@ -246,8 +242,6 @@ export function useProjectDraft(): ProjectDraft {
     setLook: setChosenLook,
     instructions,
     setInstructions,
-    model,
-    setModel,
     client: clientName,
     setClient,
     visibility,

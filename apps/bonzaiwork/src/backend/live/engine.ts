@@ -1,9 +1,12 @@
+import { isReasoningEffort } from "@bonzaiwork/policy";
+
 import { serverError } from "../errors";
 import {
   type ChatError,
   type ChatStatus,
   type Message,
   type MessagePart,
+  type ModelChoice,
   type PermissionReply,
   type PermissionRequest,
   type ProjectEvent,
@@ -35,7 +38,7 @@ export type NativeSession = {
   createdAt: number;
   updatedAt: number;
   parentId: string | null;
-  model: string | null;
+  model: ModelChoice | null;
   revertMessageId: string | null;
 };
 
@@ -63,6 +66,9 @@ export function readSession(value: unknown): NativeSession | null {
   const rawTitle = str(source, "title") ?? "";
   const untitled = !rawTitle.trim() || /^New session - \d{4}-/.test(rawTitle);
   const model = field(source, "model");
+  const modelId = str(model, "id") ?? str(model, "modelID");
+  // The engine's variant is the level; "default" (or none) means the model's own setting.
+  const variant = str(model, "variant");
   return {
     id,
     title: untitled ? "" : rawTitle,
@@ -70,7 +76,7 @@ export function readSession(value: unknown): NativeSession | null {
     createdAt,
     updatedAt,
     parentId: str(source, "parentID") ?? null,
-    model: str(model, "id") ?? str(model, "modelID") ?? null,
+    model: modelId ? { id: modelId, effort: isReasoningEffort(variant) ? variant : null } : null,
     revertMessageId: str(field(source, "revert"), "messageID") ?? null,
   };
 }
@@ -291,8 +297,9 @@ export const engine = {
     return session;
   },
 
-  async createSession(target: EngineTarget, model: string, title?: string): Promise<NativeSession> {
-    const session = readSession(await call(target, "POST", "/api/session", { model: { providerID: PROVIDER_ID, id: model }, ...(title ? { title } : {}), location: { directory: target.directory } }));
+  async createSession(target: EngineTarget, model: ModelChoice, title?: string): Promise<NativeSession> {
+    const body = { model: { providerID: PROVIDER_ID, id: model.id, ...(model.effort ? { variant: model.effort } : {}) }, ...(title ? { title } : {}), location: { directory: target.directory } };
+    const session = readSession(await call(target, "POST", "/api/session", body));
     if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
@@ -330,7 +337,9 @@ export const engine = {
     return collected.sort((a, b) => a.createdAt - b.createdAt);
   },
 
-  setModel: (target: EngineTarget, sessionId: string, model: string) => call(target, "POST", `/api/session/${enc(sessionId)}/model`, { model: { providerID: PROVIDER_ID, id: model } }),
+  /** The session's model and level: the engine sends the level as `reasoning_effort`; "default" takes it away. */
+  setModel: (target: EngineTarget, sessionId: string, model: ModelChoice) =>
+    call(target, "POST", `/api/session/${enc(sessionId)}/model`, { model: { providerID: PROVIDER_ID, id: model.id, variant: model.effort ?? "default" } }),
   setAgent: (target: EngineTarget, sessionId: string, agent: string) => call(target, "POST", `/api/session/${enc(sessionId)}/agent`, { agent }),
 
   async prompt(target: EngineTarget, sessionId: string, text: string, skills: string[]) {

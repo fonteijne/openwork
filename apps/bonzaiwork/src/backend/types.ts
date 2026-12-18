@@ -8,6 +8,7 @@
  * the browser for previews and design review. Screens never know which one.
  */
 
+import type { ReasoningEffort } from "@bonzaiwork/policy";
 import type { ChatStart as TodayChatStart, DayItem, Focus, TodaySettings, Todo, TodayView } from "@bonzaiwork/today/model";
 
 // ---------------------------------------------------------------------------
@@ -16,9 +17,20 @@ import type { ChatStart as TodayChatStart, DayItem, Focus, TodaySettings, Todo, 
 
 export type KeyMode = "user" | "workspace";
 
-export type KeyState = { hasKey: boolean; keyHint: string | null };
+/** Whether a key is linked, its last four characters, and the ids of the models it offers. */
+export type KeyState = { hasKey: boolean; keyHint: string | null; models: string[] };
 
-export type Model = { id: string; name: string };
+/** A reasoning level LiteLLM gives a model, from fastest to deepest: a stop of the effort dial. */
+export type Effort = ReasoningEffort;
+
+/** A model a key offers, with its levels from LiteLLM; fewer than two means it has no effort dial. */
+export type Model = { id: string; name: string; efforts: Effort[] };
+
+/**
+ * A model with the level it runs on. The level is null for a model without a dial and for Auto's four, whose slider
+ * picks the model, not a level.
+ */
+export type ModelChoice = { id: string; effort: Effort | null };
 
 export type AppStatus = {
   litellmBaseUrl: string;
@@ -26,9 +38,10 @@ export type AppStatus = {
   /** False on Linux without a keychain: keys live in memory until the app stops. */
   keyStorePersistent: boolean;
   user: KeyState;
+  /** The models of every linked key; a project gets those its own key offers (`KeyState.models`). */
   models: Model[];
   defaultModel: string | null;
-  /** Model ids new projects start with, baked into the build; may include models this key lacks. */
+  /** Model ids the build stars before the person stars any, baked in; may include models this key lacks. */
   preferredModels: string[];
   /** Host actions (create/rename/remove projects, keys) are unavailable. */
   readOnly: boolean;
@@ -107,9 +120,8 @@ export type Project = {
   pinned: boolean;
   archivedAt: number | null;
   key: KeyState;
-  defaultModel: string | null;
-  /** null = every model of the key; [] = none chosen yet. */
-  allowedModels: string[] | null;
+  /** The model and level a new session starts on; null when none is stored (then Auto · Executor). */
+  defaultModel: ModelChoice | null;
   /** The client ("Klant") the project is for, free text; null without one. */
   client: string | null;
   /** Always "private" where the backend cannot share (`capabilities.sharing`). */
@@ -143,8 +155,7 @@ export type NewProjectInput = {
   color: ProjectColor;
   icon: ProjectIcon;
   instructions: string | null;
-  defaultModel: string | null;
-  allowedModels: string[] | null;
+  defaultModel: ModelChoice | null;
   /** Left out or null: no client. */
   client?: string | null;
   /** Left out: "private". "team" only where `capabilities.sharing`. */
@@ -152,9 +163,9 @@ export type NewProjectInput = {
 };
 
 /** What the first start needs to make the workspace of Mijn agent (delen-op-verzoek fase 3). */
-export type NewPersonalInput = Pick<NewProjectInput, "name" | "color" | "icon" | "allowedModels">;
+export type NewPersonalInput = Pick<NewProjectInput, "name" | "color" | "icon" | "defaultModel">;
 
-export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels" | "client" | "visibility">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "client" | "visibility">> & {
   archived?: boolean;
 };
 
@@ -172,7 +183,8 @@ export type Chat = {
   untitled: boolean;
   createdAt: number;
   updatedAt: number;
-  model: string | null;
+  /** The model and level the engine runs this session on; null before it has one. */
+  model: ModelChoice | null;
   /** Set for sub-tasks the agent started from another chat. */
   parentId: string | null;
   groupId: string | null;
@@ -357,7 +369,7 @@ export function shareAttention(shares: readonly ShareProposal[], projects: Reado
 
 export type SendInput = {
   text: string;
-  model: string;
+  model: ModelChoice;
   agent: string | null;
   attachments: Attachment[];
   /** A `/command` picked in the composer; `text` then holds its arguments. */
@@ -795,7 +807,7 @@ export interface Backend {
     /** First start only: the workspace of Mijn agent at `<default folder>/<name>`. Does not register it. */
     createPersonal(input: NewPersonalInput): Promise<Project>;
     update(projectId: string, patch: ProjectPatch): Promise<Project>;
-    setDefaultModel(projectId: string, model: string | null): Promise<Project>;
+    setDefaultModel(projectId: string, model: ModelChoice | null): Promise<Project>;
     /**
      * Detaches the project from BonzaiWork; the folder stays on disk. Always brains.unregister first:
      * the shared layer goes (the clone too), also one that is still being fetched.
@@ -808,7 +820,7 @@ export interface Backend {
 
   chats: {
     list(projectId: string, cursor: string | null): Promise<Page<Chat>>;
-    create(projectId: string, input: { model: string; title?: string }): Promise<Chat>;
+    create(projectId: string, input: { model: ModelChoice; title?: string }): Promise<Chat>;
     rename(projectId: string, chatId: string, title: string): Promise<Chat>;
     remove(projectId: string, chatId: string): Promise<void>;
     setPinned(projectId: string, chatId: string, pinned: boolean): Promise<void>;

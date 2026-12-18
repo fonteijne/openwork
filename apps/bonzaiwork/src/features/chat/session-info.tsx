@@ -3,8 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Repeat } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, useRoutines, useStatus } from "~/backend/queries";
-import type { Chat, Message, Project } from "~/backend/types";
+import { choiceName, keys, useRoutines, useStatus } from "~/backend/queries";
+import type { Chat, Message, ModelChoice, Project } from "~/backend/types";
 import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
@@ -114,7 +114,7 @@ function RelatedFacts(props: { project: Project; chat: Chat }) {
  * "Sessie-info" (spec §10.1; it replaces the old Details column of a chat): status, model, times,
  * tokens, group and note, then the routine it came from and its sub-tasks.
  */
-export function SessionInfo(props: { project: Project; chat: Chat; model: string | null }) {
+export function SessionInfo(props: { project: Project; chat: Chat; model: ModelChoice | null }) {
   const backend = useBackend();
   const runtime = useRuntime();
   const status = useStatus();
@@ -154,7 +154,7 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
         <Fact label={text.status}>
           <StatusChip status={chat.status} label={chat.status === "idle" ? copy.shell.status.idle : undefined} />
         </Fact>
-        <Fact label={text.model}>{modelName(status.data, props.model ?? chat.model) ?? "—"}</Fact>
+        <Fact label={text.model}>{choiceName(status.data, props.model ?? chat.model) ?? "—"}</Fact>
         <Fact label={text.started}>{formatDateTime(chat.createdAt)}</Fact>
         <Fact label={text.updated}>{relativeTime(chat.updatedAt)}</Fact>
         <Fact label={text.tokens}>{tokens.input + tokens.output ? copy.project.details.usageTokens(formatTokens(tokens.input), formatTokens(tokens.output)) : "—"}</Fact>

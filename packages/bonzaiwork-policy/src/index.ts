@@ -71,8 +71,8 @@ function readKeyMode(raw: string | undefined): KeyMode {
 }
 
 /**
- * LiteLLM model ids that new projects start with and that the "turn on
- * preferred models" button in project settings selects. A build overrides
+ * LiteLLM model ids the app stars until the person stars or unstars a model
+ * themselves (stars are on the device, for every project). A build overrides
  * them with BONZAIWORK_PREFERRED_MODELS (comma-separated).
  */
 export const PREFERRED_MODEL_IDS: readonly string[] = ["gpt-6-luna", "glm-5", "glm-4.7-flash", "qwen3.8-27b", "gemini-3.8-flash"];
@@ -91,7 +91,7 @@ export type BonzaiworkSettings = {
   defaultModel: string | null;
   /** Which virtual key a request uses (O1): one per user or one per workspace. */
   keyMode: KeyMode;
-  /** LiteLLM model ids new projects start with, in this order. */
+  /** LiteLLM model ids the app stars at first, in this order. */
   preferredModels: string[];
 };
 

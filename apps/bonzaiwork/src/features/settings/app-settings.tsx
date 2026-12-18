@@ -23,6 +23,7 @@ import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 import { DreamingSection } from "../brain/dreaming-settings";
 import { BrainsAppSection } from "../brain/brains-section";
 import { AgentAppSection } from "../today/agent-settings";
+import { KeyModelsRow } from "./models";
 import { attempt, KeyForm } from "./shared";
 import { MethodsSection } from "./werkwijzen";
 
@@ -62,29 +63,32 @@ function AccessGroup() {
             />
           </>
         ) : (
-          <Row
-            label={copy.settings.key.personal}
-            value={copy.settings.key.linked(data.user.keyHint ?? "")}
-            action={
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
-                  {copy.settings.key.replace}
-                </Button>
-                <Menu
-                  align="end"
-                  trigger={
-                    <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
-                      <Ellipsis />
-                    </Button>
-                  }
-                >
-                  <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
-                    {copy.settings.key.unlink}
-                  </MenuItem>
-                </Menu>
-              </>
-            }
-          />
+          <>
+            <Row
+              label={copy.settings.key.personal}
+              value={copy.settings.key.linked(data.user.keyHint ?? "")}
+              action={
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
+                    {copy.settings.key.replace}
+                  </Button>
+                  <Menu
+                    align="end"
+                    trigger={
+                      <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
+                        <Ellipsis />
+                      </Button>
+                    }
+                  >
+                    <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
+                      {copy.settings.key.unlink}
+                    </MenuItem>
+                  </Menu>
+                </>
+              }
+            />
+            <KeyModelsRow models={data.user.models} />
+          </>
         )
       ) : (
         <>

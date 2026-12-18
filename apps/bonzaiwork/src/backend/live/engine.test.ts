@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createTranslator, readChatError, readMessage } from "./engine";
+import { createTranslator, engine, readChatError, readMessage, readSession } from "./engine";
 
 const DIR = "/home/test/BonzaiWork/Offertes";
 const at = (type: string, data: Record<string, unknown>) => ({ type, data, location: { directory: DIR }, created: 1_000 });
@@ -88,5 +88,31 @@ describe("createTranslator", () => {
     const form = translate(at("form.created", { form: { id: "f1", sessionID: "s", metadata: { kind: "question" }, fields: [{ key: "k", type: "string", title: "Toon", options: [{ label: "Zakelijk", value: "formal" }] }] } }));
     expect(form.events[0]?.type).toBe("question.asked");
     expect(translate({ type: "session.execution.started", data: { sessionID: "x" }, location: { directory: "/elders" } }).events).toEqual([]);
+  });
+});
+
+describe("the level of a session", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the engine's variant as the level; default or an unknown one is none", () => {
+    const session = (model: unknown) => readSession({ id: "s1", title: "Offerte", time: { created: 1 }, model })?.model;
+    expect(session({ id: "deep", providerID: "litellm", variant: "high" })).toEqual({ id: "deep", effort: "high" });
+    expect(session({ id: "deep", providerID: "litellm", variant: "default" })).toEqual({ id: "deep", effort: null });
+    expect(session({ id: "plain", providerID: "litellm" })).toEqual({ id: "plain", effort: null });
+    expect(session(undefined)).toBeNull();
+  });
+
+  it("sends the level as the variant, and default to take it away", async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {
+      bodies.push(typeof init?.body === "string" ? JSON.parse(init.body) : null);
+      return new Response(JSON.stringify({ id: "s1", title: "x", time: { created: 1 } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const target = { connection: { baseUrl: "http://127.0.0.1:9", token: "t", hostToken: null }, workspaceId: "ws_1", directory: "/p" };
+    await engine.createSession(target, { id: "deep", effort: "max" });
+    await engine.setModel(target, "s1", { id: "deep", effort: "low" });
+    await engine.setModel(target, "s1", { id: "plain", effort: null });
+    expect(bodies[0]).toMatchObject({ model: { providerID: "litellm", id: "deep", variant: "max" } });
+    expect(bodies.slice(1)).toEqual([{ model: { providerID: "litellm", id: "deep", variant: "low" } }, { model: { providerID: "litellm", id: "plain", variant: "default" } }]);
   });
 });

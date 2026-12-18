@@ -16,7 +16,7 @@ async function firstProject(backend: ReturnType<typeof demo>): Promise<Project> 
   return project;
 }
 
-const input = (model: string): SendInput => ({ text: "Vat de offerte samen", model, agent: null, attachments: [], command: null, skills: [] });
+const input = (model: string): SendInput => ({ text: "Vat de offerte samen", model: { id: model, effort: null }, agent: null, attachments: [], command: null, skills: [] });
 
 function deps() {
   const remembered: string[] = [];
@@ -38,7 +38,7 @@ describe("startSession", () => {
 
     expect(await startSession(backend, project, input("model-a"), d)).toBe(true);
 
-    expect(create).toHaveBeenCalledWith(project.id, { model: "model-a" });
+    expect(create).toHaveBeenCalledWith(project.id, { model: { id: "model-a", effort: null } });
     const chat = await create.mock.results[0]?.value;
     expect(remembered).toEqual([project.id]);
     expect(opened).toEqual([{ name: "project", projectId: project.id, chatId: chat.id }]);

@@ -3,71 +3,62 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, preferredIn, useStatus } from "~/backend/queries";
-import type { Model, Project } from "~/backend/types";
+import { keys, projectModels, startModel, useStatus } from "~/backend/queries";
+import type { ModelChoice, Project } from "~/backend/types";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
-import { Chip } from "~/components/ui/chip";
-import { Locked, Row, Section } from "~/components/ui/misc";
-import { Popover, PopoverClose } from "~/components/ui/popover";
-import { Select } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
-import { cn } from "~/lib/cn";
+import { Row, Section } from "~/components/ui/misc";
 import { copy } from "~/copy";
+import { ModelPicker } from "~/features/chat/model-picker";
+import { cn } from "~/lib/cn";
 
 import { attempt } from "./shared";
 
-const FIRST = "__first";
-
-/** "Alle (9)", "3 van 9", "Geen": the state of the allowed list as one phrase. */
-export function allowedSummary(project: Project, models: readonly Model[]): string {
-  if (project.allowedModels === null) return copy.settings.models.all(models.length);
-  const chosen = models.filter((model) => project.allowedModels?.includes(model.id)).length;
-  return chosen ? copy.settings.models.some(chosen, models.length) : copy.settings.models.none;
-}
-
 /**
- * Models by name, ids only in a tooltip (brief §6; assessment P-2, C3): the default model as a
- * Select, the allowed list as "Modellen in dit project · Alle (9)" with a Popover picker (S7).
+ * The project's default model (ui-v3 V3-8): the picker of a session, Auto's slider or a model with its effort dial,
+ * opening downward. New sessions start on it, and so do routines on "Default model". Without one stored it shows
+ * what a session would start on (Auto · Executor).
  */
 export function ModelsSection(props: { project: Project }) {
   const backend = useBackend();
   const client = useQueryClient();
   const status = useStatus();
-  const [refreshing, setRefreshing] = useState(false);
-  const { project } = props;
-  const models = status.data?.models ?? [];
-  const allowed = project.allowedModels;
-  const preferred = preferredIn(status.data);
-  const preferredSet = new Set(status.data?.preferredModels);
-  const usable = models.filter((model) => !allowed || allowed.includes(model.id));
-  const current = project.defaultModel && usable.some((model) => model.id === project.defaultModel) ? project.defaultModel : FIRST;
-
-  const setAllowed = (next: string[] | null, success?: string) =>
-    attempt(async () => {
-      await backend.projects.update(project.id, { allowedModels: next });
+  // The slider moves at once; the stored default follows.
+  const [pending, setPending] = useState<ModelChoice | null>(null);
+  const models = projectModels(status.data, props.project);
+  const save = (choice: ModelChoice) => {
+    setPending(choice);
+    void attempt(async () => {
+      await backend.projects.setDefaultModel(props.project.id, choice);
       await client.invalidateQueries({ queryKey: keys.projects });
-    }, success);
-
-  const select = (
-    <Select
-      label={copy.settings.models.defaultModel}
-      value={current}
-      onValueChange={(value) =>
-        void attempt(async () => {
-          await backend.projects.setDefaultModel(project.id, value === FIRST ? null : value);
-          await client.invalidateQueries({ queryKey: keys.projects });
-        })
-      }
-      // The id sits under the name in the list, never in the row itself (C3).
-      items={[{ value: FIRST, label: copy.settings.models.defaultModelNone }, ...usable.map((model) => ({ value: model.id, label: model.name, hint: model.id }))]}
-      className="w-56"
-    />
-  );
-
+    }).finally(() => setPending((current) => (current === choice ? null : current)));
+  };
   return (
-    <Section
-      title={copy.settings.models.title}
+    <Section title={copy.settings.models.title}>
+      <Row
+        label={copy.settings.models.defaultModel}
+        value={models.length ? undefined : copy.settings.models.empty}
+        action={
+          models.length ? (
+            <ModelPicker models={models} value={pending ?? startModel(status.data, props.project)} onChange={save} side="bottom" testId="settings-default-model" disabled={status.data?.readOnly} />
+          ) : undefined
+        }
+      />
+    </Section>
+  );
+}
+
+/**
+ * Settings → Access: how many models the Bonzai Key offers, and "Check again" to ask LiteLLM anew (after the
+ * administrator changed the key's models). `models` is that key's list.
+ */
+export function KeyModelsRow(props: { models: readonly string[] }) {
+  const backend = useBackend();
+  const client = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <Row
+      label={copy.settings.models.onKey}
+      value={<span data-testid="settings-key-models">{props.models.length ? copy.settings.models.count(props.models.length) : copy.settings.models.empty}</span>}
       action={
         <Button
           variant="quiet"
@@ -77,6 +68,7 @@ export function ModelsSection(props: { project: Project }) {
             setRefreshing(true);
             void attempt(async () => {
               client.setQueryData(keys.status, await backend.keys.refreshModels());
+              await client.invalidateQueries({ queryKey: keys.projects });
             }, copy.settings.models.rechecked).finally(() => setRefreshing(false));
           }}
         >
@@ -84,65 +76,6 @@ export function ModelsSection(props: { project: Project }) {
           {copy.settings.models.recheck}
         </Button>
       }
-    >
-      <Row label={copy.settings.models.defaultModel} action={select} />
-      <Row
-        label={copy.settings.models.inProject}
-        value={<span data-testid="settings-models-summary">{models.length ? allowedSummary(project, models) : copy.settings.models.empty}</span>}
-        hint={allowed !== null && allowed.length === 0 && models.length ? copy.settings.models.noneHint : undefined}
-        action={
-          models.length ? (
-            <Popover
-              label={copy.settings.models.inProject}
-              align="end"
-              modal
-              trigger={
-                <Button variant="secondary" size="sm" data-testid="settings-models-choose">
-                  {copy.settings.models.choose}
-                </Button>
-              }
-            >
-              <div className="flex w-72 flex-col gap-1 p-1">
-                <label className="flex min-h-8 items-center justify-between gap-3 px-1 text-sm font-medium">
-                  {copy.settings.models.allOfKey}
-                  <Switch checked={allowed === null} onCheckedChange={(checked) => void setAllowed(checked ? null : preferred.length ? preferred : [])} label={copy.settings.models.allOfKey} />
-                </label>
-                <div className="my-1 h-px bg-border" />
-                {models.map((model) => (
-                  <Checkbox
-                    key={model.id}
-                    checked={allowed === null || allowed.includes(model.id)}
-                    disabled={allowed === null}
-                    onCheckedChange={(checked) => {
-                      const base = allowed ?? models.map((entry) => entry.id);
-                      void setAllowed(checked ? [...base, model.id] : base.filter((id) => id !== model.id));
-                    }}
-                    trailing={preferredSet.has(model.id) ? <Chip size="sm">{copy.settings.models.preferred}</Chip> : undefined}
-                  >
-                    <span title={copy.settings.models.idLabel(model.id)}>{model.name}</span>
-                  </Checkbox>
-                ))}
-                {allowed !== null ? (
-                  <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-2">
-                    {preferred.length ? (
-                      <Button variant="quiet" size="sm" onClick={() => void setAllowed(preferred, copy.settings.models.preferredDone)}>
-                        {copy.settings.models.preferredOn}
-                      </Button>
-                    ) : (
-                      <Locked>{copy.settings.models.preferred}</Locked>
-                    )}
-                    <PopoverClose render={<Button variant="quiet" size="sm" />}>{copy.settings.project.done}</PopoverClose>
-                  </div>
-                ) : (
-                  <div className="mt-1 flex justify-end border-t border-border pt-2">
-                    <PopoverClose render={<Button variant="quiet" size="sm" />}>{copy.settings.project.done}</PopoverClose>
-                  </div>
-                )}
-              </div>
-            </Popover>
-          ) : undefined
-        }
-      />
-    </Section>
+    />
   );
 }

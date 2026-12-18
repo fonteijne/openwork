@@ -1,4 +1,7 @@
-import type { Message, ProjectFile, ToolPart } from "~/backend/types";
+import { isReasoningEffort } from "@bonzaiwork/policy";
+
+import { fitChoice } from "~/backend/models";
+import type { Message, Model, ModelChoice, ProjectFile, ToolPart } from "~/backend/types";
 import { projectRelativePath } from "~/lib/file-links";
 import { fileName, stepFiles, touchedFiles } from "~/lib/tools";
 
@@ -320,8 +323,8 @@ export function mentionFiles(files: readonly ProjectFile[], query: string, max =
 // Per-session choices (model, werkwijze), kept on this device
 // ---------------------------------------------------------------------------
 
-/** The model and werkwijze picked in the session menu; null = the session's own (or the project default). */
-export type SessionChoice = { model: string | null };
+/** The model and level picked in the session; null = the session's own (or the project default). */
+export type SessionChoice = { model: ModelChoice | null };
 
 export const NO_CHOICE: SessionChoice = { model: null };
 
@@ -332,12 +335,18 @@ export function sessionChoiceKey(chatId: string): string {
 
 /** Reads a stored choice defensively: anything malformed counts as no choice. */
 export function parseSessionChoice(raw: unknown): SessionChoice {
-  if (!raw || typeof raw !== "object") return NO_CHOICE;
-  const model = "model" in raw && typeof raw.model === "string" && raw.model ? raw.model : null;
-  return { model };
+  const model = typeof raw === "object" && raw !== null ? Reflect.get(raw, "model") : undefined;
+  // Before levels (18 December 2026) a choice was the model id alone.
+  if (typeof model === "string") return { model: model ? { id: model, effort: null } : null };
+  const id = typeof model === "object" && model !== null ? Reflect.get(model, "id") : undefined;
+  const effort = typeof model === "object" && model !== null ? Reflect.get(model, "effort") : undefined;
+  return { model: typeof id === "string" && id ? { id, effort: isReasoningEffort(effort) ? effort : null } : null };
 }
 
-/** The choice that still applies: a model that is no longer offered falls back to the default. */
-export function effectiveChoice(choice: SessionChoice, models: readonly { id: string }[]): SessionChoice {
-  return { model: choice.model && models.some((model) => model.id === choice.model) ? choice.model : null };
+/**
+ * The choice that still applies: a model that is no longer offered falls back to the default, and a level the model
+ * no longer has to the stop its dial starts at.
+ */
+export function effectiveChoice(choice: SessionChoice, models: readonly Model[]): SessionChoice {
+  return { model: fitChoice(models, choice.model) };
 }

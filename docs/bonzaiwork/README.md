@@ -17,7 +17,7 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 
 | # | Beslissing | Bron |
 |---|---|---|
-| M1 | **Voorkeursmodellen** (`gpt-6-luna`, `glm-5`, `glm-4.7-flash`, `qwen3.8-27b`, `gemini-3.8-flash`) zitten in de build: `PREFERRED_MODEL_IDS` in `@bonzaiwork/policy`, te overschrijven met `BONZAIWORK_PREFERRED_MODELS` (komma-gescheiden). Nieuwe projecten starten met alleen deze modellen. Zie [`plan-voorkeursmodellen.md`](./plan-voorkeursmodellen.md). | gebruiker (fonteijne/openwork#7) |
+| M1 | **Alle modellen van de key, sterren en Auto als standaard** (vervangt de voorkeursmodellen per project van [`plan-voorkeursmodellen.md`](./plan-voorkeursmodellen.md)). Elk project heeft alle modellen van zijn key; de lijsten per project zijn één keer gewist. De voorkeursmodellen van de build (`PREFERRED_MODEL_IDS` in `@bonzaiwork/policy`, te overschrijven met `BONZAIWORK_PREFERRED_MODELS`) hebben een ster tot de gebruiker er zelf één zet of weghaalt; sterren staan op het apparaat en gelden voor alle projecten. Nieuwe projecten starten op Auto · Executor, en een project dat nog op de automatische keuze van de app stond, gaat één keer over. Een model met standen krijgt de effort-knop met de standen van LiteLLM. Dromen en de rondes van Vandaag blijven op `gpt-6-luna`. | gebruiker (18 december 2026) |
 | O4 | App-naam **Bonzai** (sinds V3-14; was BonzaiWork), mapnaam/prefix `bonzaiwork` (zoals `openwork`). `appId` voorlopig `nl.bonzaiwork.desktop`; signing en updater-host staan nog open. | gebruiker / voorlopig |
 | O3 | De LiteLLM-URL wordt **in de build ingebakken** (`BONZAIWORK_LITELLM_BASE_URL` bij het bouwen). Onboarding vraagt alleen de key. | gebruiker |
 | O2 | Transcriptie loopt **via een Whisper-model in LiteLLM** (`/v1/audio/transcriptions`). Whisper doet geen diarization: de splitsing "ik versus de anderen" komt uit de aparte sporen (mic en systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte stap. De proxyroute stuurt `audio/transcriptions` al door. | gebruiker |
@@ -163,8 +163,9 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
    start bij het opstarten weer een v1-engine en `/workspace/:id/opencode/*` gaat naar v1; v2 zit op
    `/opencode2/*`. Afdwinging zit in de mirror-gate en in de engine-policies (v2), dus de UI praat
    uitsluitend met `/opencode2` (`apps/bonzaiwork/src/backend/live/engine.ts`).
-5. **`model` in de runtime-config (§6.B1)** bestaat niet in v2. De UI kiest het model per gesprek uit
-   `/bonzaiwork/status.defaultModel` (ingebakken `BONZAIWORK_DEFAULT_MODEL`, anders het eerste model).
+5. **`model` in de runtime-config (§6.B1)** bestaat niet in v2. De UI kiest het model per sessie: het standaardmodel
+   van het project, anders Auto · Executor, anders `/bonzaiwork/status.defaultModel` (ingebakken
+   `BONZAIWORK_DEFAULT_MODEL`, anders het eerste model). De stand gaat als `variant` mee met het model.
 6. **Builder-config is `.mjs`, geen `.yml` (§6.A5).** electron-builder voegt arrays samen bij `extends`;
    een YAML-overlay zou hun UI naast de onze in `app-dist` zetten en hun GitHub-publish-doel houden. De
    `.mjs` leest hun YAML in (upstream-wijzigingen komen mee) en vervangt alleen UI, entry, identiteit,

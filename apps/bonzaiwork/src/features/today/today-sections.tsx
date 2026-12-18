@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, startModel, usePersonalBrain, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
+import { choiceForId } from "~/backend/models";
+import { projectHasKey, projectModels, startModel, usePersonalBrain, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
 import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView, TodoLayer } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
@@ -44,7 +45,7 @@ function useStartChat() {
   const projects = useProjects();
   return async (start: TodayChatStart): Promise<{ project: Project; chatId: string } | null> => {
     const project = startProject(start, projects.data ?? []);
-    const model = start.model ?? startModel(status.data, project);
+    const model = start.model ? choiceForId(projectModels(status.data, project), start.model) : startModel(status.data, project);
     if (!project || !model || !projectHasKey(status.data, project)) {
       reportFailure(copy.today.noKey);
       return null;

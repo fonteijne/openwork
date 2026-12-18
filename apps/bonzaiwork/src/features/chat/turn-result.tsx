@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
+import { choosableModels, starredFirst } from "~/backend/models";
 import type { Model } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { formatTime } from "~/lib/format";
+
+import { useStarredModels } from "./starred-models";
 
 const t = copy.chat.turn;
 
@@ -42,11 +45,13 @@ const PILL =
 /**
  * The one footer of a reply (design-system/components/AssistantMessage): "Copy · 14:04", flush with the
  * reading column, plus "Try another model", which runs the same question again in a copy of the session.
- * The list names models the way the key does (C3).
+ * The list names models the way the key does (C3), starred ones first.
  */
 export function TurnFooter(props: { answer: string; at: number | null; models: readonly Model[]; currentModel: string | null; onRerun: (model: string) => void }) {
   const [done, run] = useCopy(props.answer);
-  const others = props.models.filter((model) => model.id !== props.currentModel);
+  const { starred } = useStarredModels();
+  const models = choosableModels(props.models);
+  const others = starredFirst(models.filter((model) => model.id !== props.currentModel), starred);
   return (
     <div className="-mt-2 flex flex-wrap items-center gap-1.5 [&>:first-child]:-ms-2.5" data-testid="turn-footer">
       {props.answer ? (
@@ -55,7 +60,7 @@ export function TurnFooter(props: { answer: string; at: number | null; models: r
           {done ? t.copied : t.copy}
         </button>
       ) : null}
-      {props.models.length ? (
+      {models.length ? (
         <Menu
           align="start"
           trigger={
@@ -66,7 +71,7 @@ export function TurnFooter(props: { answer: string; at: number | null; models: r
           }
         >
           <MenuLabel>{t.rerun}</MenuLabel>
-          {(others.length ? others : props.models).map((model) => (
+          {(others.length ? others : starredFirst(models, starred)).map((model) => (
             <MenuItem key={model.id} onClick={() => props.onRerun(model.id)}>
               {model.name}
             </MenuItem>

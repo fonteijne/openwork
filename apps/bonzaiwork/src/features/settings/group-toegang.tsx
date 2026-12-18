@@ -23,6 +23,7 @@ import { formatMoney } from "~/lib/format";
 import { href } from "~/lib/router";
 
 import { ConnectionsSection } from "./connections";
+import { KeyModelsRow } from "./models";
 import { attempt, folderName, KeyForm } from "./shared";
 
 const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
@@ -84,29 +85,32 @@ function KeySection(props: { project: Project }) {
           />
         </>
       ) : (
-        <Row
-          label={copy.settings.key.label}
-          value={<span data-testid="settings-key-state">{copy.settings.key.linked(project.key.keyHint ?? "")}</span>}
-          action={
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
-                {copy.settings.key.replace}
-              </Button>
-              <Menu
-                align="end"
-                trigger={
-                  <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
-                    <Ellipsis />
-                  </Button>
-                }
-              >
-                <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
-                  {copy.settings.key.unlink}
-                </MenuItem>
-              </Menu>
-            </>
-          }
-        />
+        <>
+          <Row
+            label={copy.settings.key.label}
+            value={<span data-testid="settings-key-state">{copy.settings.key.linked(project.key.keyHint ?? "")}</span>}
+            action={
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
+                  {copy.settings.key.replace}
+                </Button>
+                <Menu
+                  align="end"
+                  trigger={
+                    <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
+                      <Ellipsis />
+                    </Button>
+                  }
+                >
+                  <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
+                    {copy.settings.key.unlink}
+                  </MenuItem>
+                </Menu>
+              </>
+            }
+          />
+          <KeyModelsRow models={project.key.models} />
+        </>
       )}
       {status.data?.keyStorePersistent === false ? <Locked className="py-2">{copy.onboarding.notPersistent}</Locked> : null}
       <ConfirmDialog

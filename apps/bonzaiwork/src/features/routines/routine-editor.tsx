@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { hasNoModels, keys, projectModels, useProjects, useStatus } from "~/backend/queries";
+import { choosableModels } from "~/backend/models";
+import { choiceName, keys, projectModels, startModel, useProjects, useStatus } from "~/backend/queries";
 import type { Routine, RoutineInput, RoutineSchedule } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -20,7 +21,6 @@ import { formatDateTime } from "~/lib/format";
 import { dayShort, describeSchedule, localTimezone, nextOccurrences, WEEK_ORDER, WEEKDAYS } from "~/lib/schedule";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
-import { ModelsBlocked } from "../chat/blocked";
 import { suggestName } from "./grouping";
 
 type Kind = RoutineSchedule["kind"];
@@ -265,7 +265,9 @@ export function RoutineEditor(props: { open: boolean; onOpenChange: (open: boole
   }, [props.open, props.routine, props.projectId, firstProjectId, props.template]);
 
   const project = projects.data?.find((entry) => entry.id === projectId) ?? null;
-  const models = projectModels(status.data, project);
+  const models = choosableModels(projectModels(status.data, project));
+  // A routine on the default follows the project's: say which model that is now.
+  const projectDefault = project ? choiceName(status.data, startModel(status.data, project)) : null;
   const modelKnown = model === "__default" || models.some((entry) => entry.id === model);
   const shownName = nameTouched ? name : suggestName(prompt);
   /** An error leaves as soon as its field changes (C6: the message belongs to the state, not the click). */
@@ -403,22 +405,16 @@ export function RoutineEditor(props: { open: boolean; onOpenChange: (open: boole
 
         <Disclosure label={copy.routines.editor.moreOptions} keepMounted defaultOpen={Boolean(props.routine?.model || props.routine?.brains.length) || !modelKnown} className="-mx-1" panelClassName="flex flex-col gap-4 ps-0 pt-3 sm:ps-6">
           <Field label={copy.routines.model} className="sm:max-w-md">
-            {(id) =>
-              project && hasNoModels(status.data, project) ? (
-                <div id={id} className="text-sm">
-                  <ModelsBlocked projectId={project.id} />
-                </div>
-              ) : (
-                <Select
-                  id={id}
-                  label={copy.routines.model}
-                  value={modelKnown ? model : null}
-                  placeholder={copy.routines.modelGone}
-                  onValueChange={setModel}
-                  items={[{ value: "__default", label: copy.routines.modelDefault }, ...models.map((entry) => ({ value: entry.id, label: entry.name }))]}
-                />
-              )
-            }
+            {(id) => (
+              <Select
+                id={id}
+                label={copy.routines.model}
+                value={modelKnown ? model : null}
+                placeholder={copy.routines.modelGone}
+                onValueChange={setModel}
+                items={[{ value: "__default", label: projectDefault ? copy.routines.modelDefaultNamed(projectDefault) : copy.routines.modelDefault }, ...models.map((entry) => ({ value: entry.id, label: entry.name }))]}
+              />
+            )}
           </Field>
           <Field label={copy.routines.timezone} className="sm:max-w-md">
             {(id) => (

@@ -1,6 +1,6 @@
-import { Boxes, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 
-import { hasNoModels, projectHasKey, useStatus } from "~/backend/queries";
+import { projectHasKey, useStatus } from "~/backend/queries";
 import type { AppStatus, Project } from "~/backend/types";
 import { TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
@@ -32,22 +32,8 @@ export function KeyBlocked(props: { projectId: string }) {
   );
 }
 
-/** C5, like KeyBlocked: the project's model choice leaves nothing to chat with. */
-export function ModelsBlocked(props: { projectId: string }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-      <Boxes className="size-4 shrink-0" />
-      <span>{copy.chat.modelsMissing}</span>
-      <a className={TEXT_LINK} href={href({ name: "project-settings", projectId: props.projectId, group: "agent" })}>
-        {copy.chat.modelsPick}
-      </a>
-    </span>
-  );
-}
-
-/** Why this project cannot chat right now, if it cannot: a missing key comes first. */
+/** Why this project cannot chat right now, if it cannot: without a key. Every project has all of its key's models. */
 export function chatBlocked(status: AppStatus | undefined, project: Project) {
   if (!projectHasKey(status, project)) return <KeyBlocked projectId={project.id} />;
-  if (hasNoModels(status, project)) return <ModelsBlocked projectId={project.id} />;
   return undefined;
 }

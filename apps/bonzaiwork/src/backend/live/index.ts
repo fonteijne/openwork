@@ -16,6 +16,7 @@ import {
   type ChatStatus,
   type Connection as ConnectionEntry,
   type KeyState,
+  type ModelChoice,
   type NewProjectInput,
   type PermissionRequest,
   type Project,
@@ -35,6 +36,7 @@ import { createTodayClient } from "./today";
 import { createBrainsClient, readSharedFiles } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
+import { autoChoice, formerAutomaticModel, modelDisplayName, projectModels } from "../models";
 import { keepPersonalProject } from "../personal";
 import { hasDesktopBridge, homeDirectory, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
 import { resolveDefaultFolder } from "./default-folder";
@@ -43,7 +45,7 @@ import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
-import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { isReasoningEffort, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -55,6 +57,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  */
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The projects whose default model was looked at for the one move to Auto · Executor, on this device. */
+const MOVED_TO_AUTO_KEY = "bonzaiwork.moved-to-auto.v1";
 /** MCP config fields that belong to one kind only: an online service's address and sign-in, a program's command and environment. */
 const KIND_FIELDS = new Set(["url", "headers", "oauth", "command", "environment"]);
 
@@ -96,7 +100,7 @@ export function isUpstreamStarter(name: string, path: string): boolean {
 type ServerStatus = { app: AppStatus; workspaceKeys: Map<string, KeyState> };
 
 function readKey(value: unknown): KeyState {
-  return { hasKey: field(value, "hasKey") === true, keyHint: str(value, "keyHint") ?? null };
+  return { hasKey: field(value, "hasKey") === true, keyHint: str(value, "keyHint") ?? null, models: strings(field(value, "models")) };
 }
 
 function readStatus(payload: unknown, readOnly: boolean): ServerStatus {
@@ -113,7 +117,7 @@ function readStatus(payload: unknown, readOnly: boolean): ServerStatus {
       user: readKey(field(payload, "user")),
       models: list(payload, "models").flatMap((model) => {
         const id = str(model, "id");
-        return id ? [{ id, name: str(model, "name") ?? id }] : [];
+        return id ? [{ id, name: modelDisplayName(id, str(model, "name") ?? id), efforts: reasoningEfforts(list(model, "efforts")) }] : [];
       }),
       defaultModel: str(payload, "defaultModel") ?? null,
       preferredModels: strings(field(payload, "preferredModels")),
@@ -425,12 +429,53 @@ export async function createLiveBackend(): Promise<Backend> {
     return lastStatus;
   }
 
-  async function defaultModel(projectId: string): Promise<string | null> {
+  /** The project's default model with its level, as the server stores it for background chats too. */
+  async function defaultModel(projectId: string): Promise<ModelChoice | null> {
     const payload = await req(`/workspace/${enc(projectId)}/default-model`).catch(() => null);
-    return str(field(payload, "model"), "modelID") ?? null;
+    const model = field(payload, "model");
+    const id = str(model, "modelID");
+    const variant = str(model, "variant");
+    return id ? { id, effort: isReasoningEffort(variant) ? variant : null } : null;
   }
 
-  function toProject(entry: Workspace, projectMeta: ProjectMeta, key: KeyState | undefined, model: string | null): Project {
+  async function storeDefaultModel(projectId: string, model: ModelChoice | null) {
+    const body = model ? { providerID: PROVIDER_ID, modelID: model.id, ...(model.effort ? { variant: model.effort } : {}) } : null;
+    await req(`/workspace/${enc(projectId)}/default-model`, { method: "PUT", body: { model: body } });
+  }
+
+  /**
+   * Once per project on this device: a default still on the model the app used to pick by itself, or none, moves to
+   * Auto · Executor when the project's key offers the four (decided 18 December 2026). Someone who picked that same
+   * model by hand moves too. A project whose key offers no models yet waits for a later list.
+   */
+  async function moveToAutoOnce(projects: Project[], status: AppStatus): Promise<Project[]> {
+    const done = new Set(strings(readLocalJson(MOVED_TO_AUTO_KEY)));
+    const before = done.size;
+    const former = formerAutomaticModel(status);
+    const moved = await Promise.all(
+      projects.map(async (project) => {
+        const models = projectModels(status, project);
+        if (done.has(project.id) || !models.length) return project;
+        const auto = autoChoice(models);
+        if (!auto || (project.defaultModel && project.defaultModel.id !== former)) {
+          done.add(project.id);
+          return project;
+        }
+        try {
+          await storeDefaultModel(project.id, auto);
+          done.add(project.id);
+          return { ...project, defaultModel: auto };
+        } catch {
+          // Tried again at the next list.
+          return project;
+        }
+      }),
+    );
+    if (done.size !== before) writeLocalJson(MOVED_TO_AUTO_KEY, [...done]);
+    return moved;
+  }
+
+  function toProject(entry: Workspace, projectMeta: ProjectMeta, key: KeyState | undefined, model: ModelChoice | null): Project {
     return {
       id: entry.id,
       name: entry.name,
@@ -440,9 +485,8 @@ export async function createLiveBackend(): Promise<Backend> {
       icon: projectMeta.icon ?? "folder",
       pinned: projectMeta.pinned,
       archivedAt: projectMeta.archivedAt,
-      key: key ?? { hasKey: false, keyHint: null },
+      key: key ?? { hasKey: false, keyHint: null, models: [] },
       defaultModel: model,
-      allowedModels: projectMeta.allowedModels,
       client: projectMeta.client,
       // Nothing can be shared without a sharing backend: never pretend it is.
       visibility: "private",
@@ -640,14 +684,14 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
   async function createWorkspaceAt(
     folderPath: string,
-    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel"> & { client?: string | null },
+    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel"> & { client?: string | null },
   ): Promise<Project> {
     const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
     const listed = await listWorkspaces();
     const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
     if (!id) throw serverError("done_unread", null, "The project was made, but its id did not come back.");
-    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
-    if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
+    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, client: normalizeClient(input.client) });
+    if (input.defaultModel) await storeDefaultModel(id, input.defaultModel).catch(() => null);
     return projectById(id);
   }
 
@@ -715,7 +759,8 @@ export async function createLiveBackend(): Promise<Backend> {
       async list() {
         const [entries, status, metas] = await Promise.all([listWorkspaces(), fetchStatus(), meta.all()]);
         const models = await Promise.all(entries.map((entry) => defaultModel(entry.id)));
-        return entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
+        const projects = entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
+        return moveToAutoOnce(projects, status.app);
       },
       async create(input) {
         // The server makes the werkmap in Mijn agent (with its hub and AGENTS.md); only then does the workspace exist.
@@ -732,7 +777,7 @@ export async function createLiveBackend(): Promise<Backend> {
       async createPersonal(input) {
         const folder = projectFolderName(input.name);
         if (!folder.ok) throw serverError("invalid_name", 400);
-        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null, defaultModel: null });
+        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null });
       },
       async update(projectId, patch) {
         if (patch.archived) await keepPersonal(projectId);
@@ -747,7 +792,7 @@ export async function createLiveBackend(): Promise<Backend> {
         return projectById(projectId);
       },
       async setDefaultModel(projectId, model) {
-        await req(`/workspace/${enc(projectId)}/default-model`, { method: "PUT", body: { model: model ? { providerID: PROVIDER_ID, modelID: model } : null } });
+        await storeDefaultModel(projectId, model);
         return projectById(projectId);
       },
       async remove(projectId) {

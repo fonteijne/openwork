@@ -25,13 +25,14 @@ import type {
 import { copy } from "~/copy";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
+import { AUTO_START_STEP, BONZAI_STEPS } from "../models";
 import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";
 
 export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { createdAt: number; keyValue: string | null };
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 10;
+  version: 11;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -71,22 +72,23 @@ export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
 /** BonzaiWork's own folder: the clones of the shared layers live in `shared/<project id>`. */
 export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
 
+/** The levels a demo model has, as LiteLLM would give them (`supported_reasoning_efforts`); made up, none from a real config. */
 export const DEMO_MODELS: Model[] = [
   // The four Bonzai models in LiteLLM, from faster to smarter (ui-v3 V3-8): with all four, the model pill shows Auto.
-  { id: "bonzai-executor", name: "Bonzai Executor" },
-  { id: "bonzai-analyst", name: "Bonzai Analyst" },
-  { id: "bonzai-explorer", name: "Bonzai Explorer" },
-  { id: "bonzai-architect", name: "Bonzai Architect" },
-  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-  { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
-  { id: "gpt-5-2", name: "GPT-5.2" },
-  { id: "mistral-large-3", name: "Mistral Large 3" },
-  { id: "gpt-6-luna", name: "GPT-6 Luna" },
-  { id: "glm-5", name: "GLM 5" },
-  { id: "glm-4.7-flash", name: "GLM 4.7 Flash" },
-  { id: "qwen3.8-27b", name: "Qwen 3.8 27B" },
-  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+  ...BONZAI_STEPS.map((id): Model => ({ id, name: id, efforts: [] })),
+  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"] },
+  { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", efforts: ["none", "low", "medium", "high"] },
+  { id: "gpt-5-2", name: "GPT-5.2", efforts: ["minimal", "low", "medium", "high"] },
+  { id: "mistral-large-3", name: "Mistral Large 3", efforts: [] },
+  { id: "gpt-6-luna", name: "GPT-6 Luna", efforts: ["low", "medium", "high", "max"] },
+  { id: "glm-5", name: "GLM 5", efforts: ["none", "high"] },
+  { id: "glm-4.7-flash", name: "GLM 4.7 Flash", efforts: [] },
+  { id: "qwen3.8-27b", name: "Qwen 3.8 27B", efforts: ["none", "low", "medium", "high"] },
+  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", efforts: ["minimal", "low", "medium", "high"] },
 ];
+
+/** Auto on its first step: the default of a new project. */
+const AUTO_EXECUTOR = { id: BONZAI_STEPS[AUTO_START_STEP], effort: null };
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -159,7 +161,7 @@ function chat(projectId: string, id: string, title: string, createdAt: number, u
     untitled: false,
     createdAt,
     updatedAt,
-    model: "bonzai-explorer",
+    model: AUTO_EXECUTOR,
     parentId: null,
     groupId: null,
     pinned: false,
@@ -190,9 +192,9 @@ function project(
     icon: "folder",
     pinned: false,
     archivedAt: null,
-    key: keyValue ? { hasKey: true, keyHint: `…${keyValue.slice(-4)}` } : { hasKey: false, keyHint: null },
-    defaultModel: "bonzai-explorer",
-    allowedModels: null,
+    // The models of a key are filled in when read (demo/index.ts), from what the demo offers.
+    key: keyValue ? { hasKey: true, keyHint: `…${keyValue.slice(-4)}`, models: [] } : { hasKey: false, keyHint: null, models: [] },
+    defaultModel: AUTO_EXECUTOR,
     createdAt,
     ...extra,
     keyValue,
@@ -352,7 +354,7 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 10,
+    version: 11,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
@@ -414,14 +416,14 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       color: "blue",
       icon: "users",
       keyValue: keyless("sk-demo-service-0c55"),
-      defaultModel: "claude-haiku-5-5",
+      defaultModel: { id: "claude-haiku-5-5", effort: "low" },
     }),
     project("p-finance", "Financiën en administratie", now - 300 * DAY, {
       description: "Btw-aangiftes, facturen en de maandafsluiting",
       color: "amber",
       icon: "chart",
       keyValue: keyless("sk-demo-finance-9e21"),
-      allowedModels: ["claude-sonnet-5-5", "gpt-5-2"],
+      defaultModel: { id: "claude-sonnet-5-5", effort: "high" },
     }),
     project("p-website", "Website-teksten", now - 3 * DAY, {
       description: "Nieuwe teksten voor de vernieuwde website",
@@ -452,7 +454,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   ];
   if (!workspaceKeys) {
     for (const entry of base.projects) {
-      entry.key = { hasKey: false, keyHint: null };
+      entry.key = { hasKey: false, keyHint: null, models: [] };
       entry.keyValue = null;
     }
   }
@@ -468,7 +470,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     chat(offertes, "c-bakkerij", "Offerte onderhoudscontract bakkerij", tBakkerij, tBakkerij + 14 * MIN, { pinned: true, groupId: "g-nieuw" }),
     chat(offertes, "c-index", "Prijsindexatie 2027 doorrekenen", tIndex, tIndex + 2 * MIN, { status: "waiting" }),
     chat(offertes, "c-week", "Weekoverzicht offertes, week 44", tWeek, tWeek + 3 * MIN, { routineId: "r-week" }),
-    chat(offertes, "c-week-sub", "Status van offertes uit HubSpot ophalen", tWeek + 40_000, tWeek + 90_000, { parentId: "c-week", model: "claude-haiku-5-5" }),
+    chat(offertes, "c-week-sub", "Status van offertes uit HubSpot ophalen", tWeek + 40_000, tWeek + 90_000, { parentId: "c-week", model: { id: "claude-haiku-5-5", effort: "low" } }),
     chat(offertes, "c-follow", "Opvolgmails openstaande offertes", tFollow, tFollow + 6 * MIN, { groupId: "g-opvolging" }),
   );
   base.groups[offertes] = {
@@ -586,7 +588,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   base.chats.push(
     chat(marketing, "c-webinar", "Webinar-uitnodiging voor klanten", tWebinar, tWebinar + 4 * MIN),
     chat(marketing, "c-news", "Nieuwsbrief november", tNews, tNews + 8 * MIN),
-    chat(marketing, "c-posts", "Posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: "gpt-5-2" }),
+    chat(marketing, "c-posts", "Posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: { id: "gpt-5-2", effort: "medium" } }),
     chat(marketing, "c-comp", "Concurrentieanalyse webdesignbureaus Utrecht", tComp, tComp + 20_000, { status: "running" }),
     // An archived chat fills the collapsed tail of the sidebar list (brief §4).
     chat(marketing, "c-okt", "Nieuwsbrief oktober", tNews - 30 * DAY, tNews - 30 * DAY + 9 * MIN, { archived: true }),
@@ -631,8 +633,8 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   const tFaq = now - 6 * DAY;
   const tComplaint = now - 50 * MIN;
   base.chats.push(
-    chat(service, "c-faq", "Antwoorden op veelgestelde vragen", tFaq, tFaq + 7 * MIN, { model: "claude-haiku-5-5" }),
-    chat(service, "c-complaint", "Klacht over levering order 4471", tComplaint, tComplaint + 3 * MIN, { status: "waiting", model: "claude-haiku-5-5" }),
+    chat(service, "c-faq", "Antwoorden op veelgestelde vragen", tFaq, tFaq + 7 * MIN, { model: { id: "claude-haiku-5-5", effort: "low" } }),
+    chat(service, "c-complaint", "Klacht over levering order 4471", tComplaint, tComplaint + 3 * MIN, { status: "waiting", model: { id: "claude-haiku-5-5", effort: "low" } }),
   );
   base.messages["c-faq"] = [
     userMessage("c-faq", "m-fq-1", tFaq, "Werk de vijf meest gestelde vragen van oktober uit tot korte antwoorden voor op de website."),
@@ -680,7 +682,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   const tInv = now - 3 * HOUR;
   base.chats.push(
     chat(finance, "c-btw", "Btw-aangifte Q3 controleren", tBtw, tBtw + 11 * MIN, { pinned: true }),
-    chat(finance, "c-invoices", "Openstaande facturen oktober", tInv, tInv + 1 * MIN, { status: "failed", model: "gpt-5-2" }),
+    chat(finance, "c-invoices", "Openstaande facturen oktober", tInv, tInv + 1 * MIN, { status: "failed", model: { id: "gpt-5-2", effort: "medium" } }),
   );
   base.messages["c-btw"] = [
     userMessage("c-btw", "m-bt-1", tBtw, "Controleer de btw-aangifte van Q3 op fouten voordat ik hem indien."),

@@ -4,9 +4,10 @@ import { useCallback } from "react";
 import { copy } from "~/copy";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, Page, Project } from "./types";
+import { modelDisplayName } from "./models";
+import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, ModelChoice, Page, Project } from "./types";
 
-export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
+export { projectModels, startModel } from "./models";
 
 /** Query keys: one place, so mutations invalidate exactly what they change. */
 export const keys = {
@@ -133,7 +134,13 @@ export function useComposerEntries(projectId: string) {
 
 export function modelName(status: AppStatus | undefined, id: string | null): string | null {
   if (!id) return null;
-  return status?.models.find((model) => model.id === id)?.name ?? id;
+  return status?.models.find((model) => model.id === id)?.name ?? modelDisplayName(id, id);
+}
+
+/** "Claude Sonnet · High", or the name alone for a model without a level. */
+export function choiceName(status: AppStatus | undefined, choice: ModelChoice | null): string | null {
+  const name = modelName(status, choice?.id ?? null);
+  return name && choice?.effort ? `${name} · ${copy.ui2.session.model.efforts[choice.effort].label}` : name;
 }
 
 /** Can this project chat right now? */

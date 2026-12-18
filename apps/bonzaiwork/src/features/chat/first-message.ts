@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 import { useBackend } from "~/backend/context";
 import { projectModels, startModel, useStatus } from "~/backend/queries";
-import type { Backend, Chat, Project, SendInput } from "~/backend/types";
+import type { Backend, Chat, ModelChoice, Project, SendInput } from "~/backend/types";
 import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -88,12 +88,12 @@ export async function startSession(backend: Backend, project: Project, input: Se
  */
 export function useStartModel(project: Project | null) {
   const status = useStatus();
-  const [picked, setPicked] = useState<{ projectId: string; model: string } | null>(null);
+  const [picked, setPicked] = useState<{ projectId: string; model: ModelChoice } | null>(null);
   const own = project && picked?.projectId === project.id ? picked.model : null;
   return {
     model: project ? (own ?? startModel(status.data, project)) : null,
     models: projectModels(status.data, project),
-    choose: (model: string) => setPicked(project ? { projectId: project.id, model } : null),
+    choose: (model: ModelChoice) => setPicked(project ? { projectId: project.id, model } : null),
   };
 }
 

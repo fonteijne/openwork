@@ -21,7 +21,7 @@
 | V3-5 | **Eén agent.** Mijn agent is de standaard- en enige agent; er is geen keuze van agent meer. De projectkeuze bepaalt alleen de context die de agent krijgt en de key waarmee hij bij LiteLLM rekent. |
 | V3-6 | **Claude Design en de map.** Claude Design wordt aan `design-system/` gekoppeld. De map blijft zoals de export hem maakte; alleen de voorbeelden kregen verzonnen namen, en het browsertabblad van het prototype een eigen voorbeeldpagina in plaats van een kopie van een echte website. Waar de export zichzelf tegenspreekt, gaan `tokens.css` en de README voor op `bundle.css`, `bundle.js` en het prototype. De bundel is alleen naslag: de app bouwt de onderdelen zelf, met React 19, Tailwind en Base UI. |
 | V3-7 | **Sessies zijn privé (MVP).** Een sessie is alleen voor de gebruiker. Alleen `/delen` (in de Engelse app `/share`) maakt iets voor het team: de gekozen notities gaan naar de gedeelde teamkennis van het project, zoals bij D1. De pil "Only you" is daarom een status; "Everyone in project" bestaat niet. In het sessiemenu start "Share with team…" het delen. |
-| V3-8 | **Modellen: Auto over vier Bonzai-modellen.** Executor, Analyst, Explorer en Architect zijn vier modellen in LiteLLM: `bonzai-executor`, `bonzai-analyst`, `bonzai-explorer` en `bonzai-architect`. Auto is de standaard; de schuif kiest één van de vier, van Faster naar Smarter. Een klik op "Auto" opent de lijst met de andere modellen van de key; met zo'n model gekozen wordt de schuif de effort-knop (de reasoning-standen die de engine voor dat model kent). Biedt de key de vier modellen niet, dan is er geen Auto en kiest de gebruiker uit de lijst. |
+| V3-8 | **Modellen: Auto over vier Bonzai-modellen.** Executor, Analyst, Explorer en Architect zijn vier modellen in LiteLLM: `bonzai-executor`, `bonzai-analyst`, `bonzai-explorer` en `bonzai-architect`, in de app overal "Auto · Executor" enzovoort. Auto is de standaard, op Executor (de snelste); de schuif kiest één van de vier, van Faster naar Smarter. Een klik op "Auto" opent de lijst met de andere modellen van de key; met zo'n model gekozen wordt de schuif de effort-knop, met precies de standen die LiteLLM voor dat model geeft. Biedt de key de vier niet allemaal, dan staat Auto grijs in de lijst, met een regel die zegt welke ontbreken. Elk project heeft alle modellen van zijn key; sterren (op het apparaat, voor alle projecten) zetten modellen bovenaan (18 december 2026). |
 | V3-9 | **Wat de engine niet kan, en wat we doen.** Undo op een bewerking draait alles na dat punt terug en zegt dat vooraf. "Review again" na weigeren en "Update" na een antwoord sturen een vervolgbericht. Komende stappen staan er alleen als de agent een takenlijst maakte. "Move to project" verplaatst de sessie. "Always allow" geldt voor het project; de naam tussen haakjes is de naam van het project. Inloggen bij een app gaat in de browser van het systeem, met een wachtvenster in de app. Het tabblad Browser is de browser in de app; HTML-bestanden openen daarin. App-chips zoeken in de verbindingen van het project. |
 | V3-10 | **Donker thema.** Het ontwerp heeft er geen; wij maken het uit dezelfde tokens. Het volgt het systeem of de keuze in Settings. |
 | V3-11 | **Smalle vensters en de telefoon.** Onder 920px verdwijnt de zijbalk en opent een menuknop hem als paneel. Een telefoonweergave komt later, met een eigen ontwerp. |
@@ -119,12 +119,23 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 - **De composer (stap 4d).** Het vak van het ontwerp: 22px rond, de focus op het hele vak, één balk met knoppen van
   32px. De knop "Add context with @" is weg: de placeholder zegt dat `@` een bestand toevoegt. De regel met de toetsen
   voor sturen en wachten is weg; de wachtrij komt in de QueueTray.
-- **De modelkeuze (V3-8).** Met de vier Bonzai-modellen op de key zegt de pil "Auto · Explorer" en kiest de schuif
-  van Faster naar Smarter; "Models" opent de andere modellen van de key. Een nieuwe sessie begint op Explorer, tenzij
-  het project een eigen standaardmodel heeft. Model staat niet meer in het ···-menu. De demo heeft de vier modellen.
-  **Nog open:** de effort-knop voor een ander model. De app weet niet welke reasoning-standen een model van LiteLLM
-  heeft: de server krijgt van LiteLLM alleen de namen. Eerst moet de server die standen uit de modelinfo van LiteLLM
-  halen en aan de engine geven; daarna kan de schuif de effort-knop worden.
+- **De modelkeuze (V3-8).** Met de vier Bonzai-modellen op de key zegt de pil "Auto · Executor" en kiest de schuif
+  van Faster naar Smarter; "Models" opent de andere modellen van de key. Een nieuwe sessie begint op het
+  standaardmodel van het project, en dat is voor een nieuw project Auto · Executor. Model staat niet meer in het
+  ···-menu. De demo heeft de vier modellen; `?auto=deels` laat er twee weg.
+- **De effort-knop (18 december 2026).** Een model uit de lijst neemt de kop van de kiezer over, en de schuif wordt
+  zijn effort-knop: precies de standen die LiteLLM voor dat model geeft (`supported_reasoning_efforts`, zie de
+  kennisbank, "De effort-standen komen uit LiteLLM"). Elke stand heeft overal dezelfde naam en regel (Off, Minimal,
+  Low, Medium, High, Extra high, Max); de uiteinden van de as zijn de eerste en de laatste stand, zoals in het
+  prototype. De knop begint op Medium, of anders op de middelste stand (bij twee de snelste). Een model met minder dan
+  twee standen krijgt een regel in plaats van de knop. De stand gaat mee met het model van de sessie en met het
+  standaardmodel van een project; een opgeslagen stand die het model niet meer heeft, valt terug op Medium (of de
+  middelste). Instellingen → Agent → Model heeft dezelfde kiezer, die daar naar beneden opent.
+- **Alle modellen, sterren (18 december 2026).** Een project kan de modellen van zijn key niet meer beperken; de
+  lijsten die projecten hadden, zijn één keer gewist. Sterren staan op het apparaat en gelden voor alle projecten; tot
+  de gebruiker er één zet of weghaalt, zijn de voorkeursmodellen van de build de gesterde. Gesterde modellen staan
+  bovenaan in de kiezer (onder "Starred", de rest onder "All models") en onder "Try another model". Het venster
+  "New project" vraagt geen model meer, en "Check again" staat nu bij Access, naast het aantal modellen van de key.
 - **De wachtrij (QueueTray).** Terwijl de agent werkt, zet ⏎ een bericht in de wachtrij van de sessie, en ⌘⏎ geeft
   het meteen aan de agent, die het meeneemt in wat hij doet. Dit is omgedraaid ten opzichte van v2, waar ⏎ stuurde. De
   wachtrij staat in een lade boven de composer, met de tabbladen Queue, Steps en (als er subagents zijn) Subagents.
@@ -200,7 +211,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   verplaatsen, en een verplaatsing alleen in de app laat de agent in de map en met de toegangscode van het oude
   project werken. Tot de engine het kan, blijft Move to de groepen tonen. (2) Een weblink opent nog in de browser van
   het systeem: een willekeurige website laadt niet in een frame in de app; daarvoor is een browservenster in de
-  desktop-shell nodig. (3) De inspanningsknop: de engine krijgt van LiteLLM alleen modelnamen, zonder varianten.
+  desktop-shell nodig. (3) De inspanningsknop is sinds 18 december gebouwd: zie "De effort-knop" hierboven.
 - **Na de reviews van stap 6.** De planner van routines bewaart waarom een run mislukte of een routine aandacht nodig
   heeft als code (`RunProblem`); de live-backend zegt hem met de zin uit `copy/server.ts`, de demo gebruikt die zin
   meteen. De woorden van een schema ("Every weekday at 09:00") staan in `copy` (`copy.routines.scheduleWords`); de

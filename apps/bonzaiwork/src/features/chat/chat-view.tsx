@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
+import { choiceOf, fitChoice } from "~/backend/models";
 import { keys, projectModels, startModel, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
@@ -369,7 +370,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
   const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models);
-  const model = choice.model ?? chat?.model ?? startModel(status.data, project);
+  // The session's own model keeps its name when the key no longer offers it: sending then says so (model_unavailable).
+  const model = choice.model ?? (chat?.model ? (fitChoice(models, chat.model) ?? chat.model) : null) ?? startModel(status.data, project);
   const choose = (patch: Partial<SessionChoice>) => {
     const next = { ...(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId)), ...patch };
     setStored({ chatId: props.chatId, choice: next });
@@ -595,15 +597,16 @@ export function SessionView(props: { project: Project; chatId: string }) {
     [userBefore, chat, runtime, backend, project.id, props.chatId, send],
   );
 
-  /** "Nogmaals met ander model": a copy of the session up to the question, sent again there with that model. */
+  /** "Nogmaals met ander model": a copy of the session up to the question, sent again there with that model, on the stop its dial starts at. */
   const rerunTurn = useCallback(
     async (turnId: string, chosen: string) => {
       const user = userBefore(turnId);
-      if (!user) return;
+      const picked = models.find((entry) => entry.id === chosen);
+      if (!user || !picked) return;
       try {
         const created = await backend.chats.fork(project.id, props.chatId, user.id);
         runtime.upsertChat(created);
-        await backend.chats.send(project.id, created.id, { text: textOf(user), model: chosen, agent, attachments: [], command: null, skills: [] });
+        await backend.chats.send(project.id, created.id, { text: textOf(user), model: choiceOf(picked), agent, attachments: [], command: null, skills: [] });
         void refreshSessions();
         toast(copy.chat.turn.rerunStarted);
         navigate({ name: "project", projectId: project.id, chatId: created.id });
@@ -611,7 +614,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         reportFailure(errorText(failure));
       }
     },
-    [userBefore, backend, project.id, props.chatId, runtime, agent, refreshSessions],
+    [userBefore, models, backend, project.id, props.chatId, runtime, agent, refreshSessions],
   );
 
   const turnActions = useMemo<TurnActions>(
@@ -1132,7 +1135,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             }}
             routine={null}
             projectId={project.id}
-            template={{ prompt: textOf(routineFrom), model: chat.model ?? null }}
+            // A session on the project's default makes a routine on "Default model", which follows it.
+            template={{ prompt: textOf(routineFrom), model: chat.model && chat.model.id !== startModel(status.data, project)?.id ? chat.model.id : null }}
           />
         </Suspense>
       ) : null}

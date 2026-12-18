@@ -268,8 +268,8 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 | Algemeen: project exporteren | ✅ | `GET /workspace/:id/export` |
 | **Key & modellen:** gekoppelde key (hint), vervangen, ontkoppelen | ✅ | `PUT` / `DELETE /bonzaiwork/keys/workspace/:id` (host). Gebruik het `secret-input`-patroon. |
 | Key & modellen: beschikbare modellen voor deze key, verversen | ✅ | `GET /bonzaiwork/status` → `models` (die van alle keys samen) en per key de ids die hij biedt: `user.models` bij één key per persoon, `workspaces[].models` bij één key per project. `POST /bonzaiwork/models/refresh` leest ze opnieuw. |
-| Key & modellen: standaardmodel | ✅ | `GET/PUT /workspace/:id/default-model` |
-| Key & modellen: voorkeursmodellen (schakelaar uit → alles uit; knop "Voorkeursmodellen aanzetten"; nieuwe projecten starten ermee) | ✅ | `GET /bonzaiwork/status` → `preferredModels` (ingebakken, `BONZAIWORK_PREFERRED_MODELS`); keuze in `allowedModels` (§7.1) |
+| Key & modellen: standaardmodel, met de stand | ✅ | `GET/PUT /workspace/:id/default-model` `{ model: { providerID, modelID, variant? } }`; routines op "Default model" starten erop |
+| Key & modellen: sterren (gesterde modellen bovenaan in de kiezer en onder "Try another model") | ✅ | Op het apparaat, voor alle projecten. Tot de gebruiker er één zet of weghaalt: `GET /bonzaiwork/status` → `preferredModels` (ingebakken, `BONZAIWORK_PREFERRED_MODELS`). Een project beperkt de modellen van zijn key niet (sinds 18 december 2026). |
 | Key & modellen: budget en verbruik van de key | 🔨 | §7.3 (budget beheren blijft in LiteLLM; de app toont het) |
 | **Instructies:** vaste instructies voor de agent in dit project | 🟡 | `AGENTS.md` in de projectmap lezen/schrijven (`/workspace/:id/files/content`). **[VERIFIEER]** dat v2 `AGENTS.md` in de workspace-root laadt. Een eigen veld los van de map is 🔨. |
 | **Skills:** lijst, openen, aanmaken/bewerken, verwijderen | ✅ | `GET /workspace/:id/skills`, `GET .../skills/:name`, `POST .../skills` (aanmaken/bijwerken), verwijderen |
@@ -368,7 +368,6 @@ type ProjectMeta = {
   pinnedChatIds: string[];
   archivedChatIds: string[];
   chatNotes: Record<string, string>;
-  allowedModels: string[] | null; // null = alle modellen van de key; [] = nog geen model gekozen
 };
 ```
 

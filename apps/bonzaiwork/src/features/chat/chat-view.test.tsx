@@ -369,7 +369,7 @@ describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_0
       await answerReady();
       await settle(200);
       await act(async () => {
-        await backend.chats.send("p-offertes", CHAT, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+        await backend.chats.send("p-offertes", CHAT, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command: "delen", skills: [] });
       });
       // The question of /delen stands in the conversation, at the end of its reply.
       await until(() => document.querySelector('[data-testid="chat-messages"] [data-testid="question-card"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);

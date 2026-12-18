@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, CalendarClock, ChevronLeft, CircleAlert, CircleDashed, Ellipsis, Pause, Pencil, Play, Plus, Trash2, TriangleAlert } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
+import { choosableModels } from "~/backend/models";
+import { choiceName, keys, modelName, projectHasKey, projectModels, startModel, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Crumbs, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
@@ -119,7 +120,7 @@ export function FixControl(props: { routine: Routine; project: Project | null; b
   const { routine, project } = props;
   if (routine.state === "needs_attention") {
     if (!project) return null;
-    const models = projectModels(status.data, project);
+    const models = choosableModels(projectModels(status.data, project));
     if (!projectHasKey(status.data, project) || models.length === 0) {
       return (
         <a href={href({ name: "project-settings", projectId: project.id, group: "toegang" })} className={LINK_BUTTON} data-testid="routine-fix-key">
@@ -468,7 +469,11 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
   const last = routine.lastRun;
   const lastChat = last?.chatId ? (chats.get(last.chatId) ?? null) : null;
   const lastOutcome = last ? runOutcome(last, lastChat) : null;
-  const model = routine.model === null ? copy.routines.modelDefault : status.data?.models.some((entry) => entry.id === routine.model) ? modelName(status.data, routine.model) : copy.routines.modelGone;
+  const projectDefault = project ? choiceName(status.data, startModel(status.data, project)) : null;
+  const model =
+    routine.model === null
+      ? projectDefault ? copy.routines.modelDefaultNamed(projectDefault) : copy.routines.modelDefault
+      : status.data?.models.some((entry) => entry.id === routine.model) ? modelName(status.data, routine.model) : copy.routines.modelGone;
 
   // The focal card carries "Nu uitvoeren" for a missed or failed run; the header then does not repeat it (S6).
   const focalRuns = isMissed(routine) || lastRunFailed(routine);
