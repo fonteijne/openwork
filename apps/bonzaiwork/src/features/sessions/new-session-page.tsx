@@ -46,7 +46,8 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
     <Menu
       align="start"
       trigger={
-        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="new-session-project" className="max-w-64 gap-2 ps-2.5 max-sm:max-w-36">
+        // 32px, like every control in the composer (design-system Composer).
+        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="new-session-project" className="h-8 max-w-64 gap-2 ps-2.5 max-sm:max-w-36">
           <ProjectIcon icon={props.project.icon} color={props.project.color} size="sm" />
           <span className="min-w-0 truncate">{props.project.name}</span>
           <ChevronDown className="text-subtle-foreground" />

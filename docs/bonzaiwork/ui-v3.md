@@ -228,6 +228,14 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   het ontwerp (`DoneBadge`, ook bij een subagent); taken in notities die nog niet in de takenlijst staan, heten zo, niet
   "plain text" (C3); "Default model", "Choose another model" en "Show 5 more" staan elk één keer in `copy`. Niet
   overgenomen: een woord naast de stip van Bonzai Gateway (het ontwerp toont een stip en de naam, en "Connected to …"
-  bij hover). **Nog open:** `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
+  bij hover). In de zesde ronde: de projectpil in een composer is 32px, zoals elke knop daar (Composer); "Waiting for
+  you" bij het dagplan in zinshoofdletter; de getallen, tijden en datums in een `MetaLine` en bij Today zijn tabulair.
+  Niet overgenomen: de rijen van Today terug naar 48px (het zijn rijen van twee regels, titel en feiten; S2 rekent met
+  rijen van één regel); "Create routine" in plaats van "New routine" (de app opent een formulier overal met "New …":
+  New session, New project, New skill; de knop in het formulier zegt wat hij doet); en Run now met een slot in de rij
+  van een routine zonder model (de rij biedt haar ene oplossing, het model kiezen; Run now in het ···-menu is
+  uitgeschakeld). **Nog open:** labels voor schermlezers die een onderdeel uit copy en een naam samenstelt
+  ("Maandafsluiting voorbereiden: More", "Bonzai Gateway: Access code connected") horen als hele zin in `copy`; dat is
+  een ronde door de hele app. En `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
   `/`-menu, waar dezelfde werkwijze twee keer kan staan. Alleen `/share` tonen kan, maar dat verandert besluit A26
   (beide namen staan in de lijsten); dat beslist de eigenaar.

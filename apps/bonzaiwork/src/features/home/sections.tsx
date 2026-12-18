@@ -279,7 +279,7 @@ export function DaySection(props: { agent: TodayView | null; nextRoutine: Routin
   const label = dayLabel.format(Date.now()).replace(/\./g, "");
   return (
     <section aria-labelledby="home-day-title" data-testid="home-day-section">
-      <SectionHeading id="home-day-title" title={t.day} trailing={<span className="text-sm text-subtle-foreground">{label}</span>} />
+      <SectionHeading id="home-day-title" title={t.day} trailing={<span className="text-sm text-subtle-foreground tabular-nums">{label}</span>} />
       {hasRows ? (
         <ul className="border-t border-border">
           {meetings.map((meeting) => (

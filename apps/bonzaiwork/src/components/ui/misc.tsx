@@ -116,13 +116,13 @@ export type MetaPart = ReactNode | null | undefined | false;
 /**
  * A quiet line of facts joined by " · " ("Concept · Markdown", "Alleen jij · Vandaag"). The dots
  * separate data, so C7 allows them; empty parts are skipped and nothing renders without any.
- * Screen readers hear a comma instead of the dot.
+ * Screen readers hear a comma instead of the dot. Its numbers, times and dates are tabular (design system README).
  */
 export function MetaLine(props: { parts: readonly MetaPart[]; size?: "xs" | "sm"; className?: string }) {
   const parts = props.parts.filter((part) => part !== null && part !== undefined && part !== false && part !== "");
   if (parts.length === 0) return null;
   return (
-    <span className={cn("min-w-0 truncate text-subtle-foreground", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
+    <span className={cn("min-w-0 truncate text-subtle-foreground tabular-nums", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
       {parts.map((part, index) => (
         <Fragment key={index}>
           {index > 0 ? (

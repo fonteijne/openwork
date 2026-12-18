@@ -181,7 +181,7 @@ export const copy = {
     plan: {
       title: (count: number) => (count === 1 ? "Day plan · 1 block" : `Day plan · ${count} blocks`),
       approve: "Approve",
-      waiting: "waiting for you",
+      waiting: "Waiting for you",
       approved: "Approved",
       drop: "Discard",
       dropped: "Discarded",
