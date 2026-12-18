@@ -1,3 +1,4 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -51,6 +52,20 @@ export type Device = {
 
 /** A brain of the template has `_system/Registry.md` (contract B10). */
 export const BRAIN_SEED = { "_system/Registry.md": "# Registry\n", "AGENTS.md": "# Team\n" };
+
+/**
+ * Whether the disk of the temp folder, where every world is made, tells `a.md` from `A.md`. The disk macOS and Windows
+ * start on does not: there a test that puts two such names on disk cannot run (G123).
+ */
+export const caseSensitiveDisk = ((): boolean => {
+  const dir = mkdtempSync(join(tmpdir(), "bonzaiwork-case-"));
+  try {
+    writeFileSync(join(dir, "a.md"), "");
+    return !existsSync(join(dir, "A.md"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
 
 export async function createWorld(options: { empty?: boolean } = {}): Promise<World> {
   const root = await mkdtemp(join(tmpdir(), "bonzaiwork-brains-"));

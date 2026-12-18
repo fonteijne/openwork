@@ -76,7 +76,9 @@ function engineHost(workspaces: Array<{ id: string; path: string }>) {
   };
 }
 
-const brainFolder = "/home/gebruiker/Mijn agent";
+// A folder that is not there, and not under /home: macOS mounts that on demand, and every look for a folder that is
+// not there (`realpathSync`) then takes some 10 ms, so the timers of these tests run late (G123).
+const brainFolder = join(tmpdir(), "bonzaiwork-geen-brein", "Mijn agent");
 
 function brainWithFolders(count: number) {
   const workspaces = [{ id: "mijn", path: brainFolder }, ...Array.from({ length: count }, (_, index) => ({ id: `werkmap_${index}`, path: `${brainFolder}/10 Projects/Werkmap ${index}` }))];
