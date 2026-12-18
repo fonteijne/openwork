@@ -242,6 +242,8 @@ test("een combinerend teken zonder zichtbaar effect in een pad (S1): op niets, o
     expect([path, sharedPathRefusal(path, true)]).toEqual([path, "hidden_characters"]);
   }
   for (const path of ["notities/Café.md", "notities/a̶b.md"]) expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
+  // Op een letter boven U+FFFF (Chakma, Adlam) ook onder Bun, dat zo'n letter in een lookbehind niet zag (G123).
+  for (const path of ["notities/\u{11103}\u{11127}.md", "notities/\u{1E900}\u{1E944}.md"]) expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
 });
 
 test("een combinerend teken na een emoji met variatieteken staat op niets en wordt geweigerd; een keycap en een emoji blijven gewoon (ronde 8, V4)", () => {

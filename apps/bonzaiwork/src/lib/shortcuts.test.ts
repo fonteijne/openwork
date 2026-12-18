@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { chord, chordShown, matchShortcut, SHORTCUTS } from "./shortcuts";
+
+// A keyboard without ⌘ (Ctrl), also when the tests run on a Mac: vitest runs this before the imports above (G123).
+vi.hoisted(() => {
+  vi.stubGlobal("navigator", { platform: "Linux x86_64", userAgent: "" });
+});
 
 const press = (code: string, extra: Partial<Parameters<typeof matchShortcut>[0]> = {}) =>
   matchShortcut({ metaKey: false, ctrlKey: true, altKey: false, shiftKey: false, code, key: "", ...extra });

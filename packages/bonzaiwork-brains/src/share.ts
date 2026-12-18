@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { folderNameProblem, PROJECTS_FOLDER, SHARED_FOLDER, type FolderNameProblem } from "@bonzaiwork/policy";
 
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
-import { EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, PRESENTATION_SELECTOR, unsafePath, visibleText } from "./trust.ts";
+import { codePointIn, EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, PRESENTATION_SELECTOR, unsafePath, visibleText } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
@@ -202,10 +202,10 @@ export const SHARE_PATH_MAX = 200;
  * map `Alfa` van het team. Een accent op een letter (ook los, in NFD) blijft gewoon. VS15 en VS16 niet: of die iets
  * verbergen, zegt `HIDDEN_CHARACTER` (na een emoji kiezen ze hoe hij toont, ronde 7 Z1). Waar een teken op staat, wordt
  * gezocht voorbij zo'n variatieteken: na `❤️` staat een accent op de emoji, dus op niets (ronde 8, V4). De keycap van
- * `1️⃣` blijft gewoon.
+ * `1️⃣` blijft gewoon. Het teken ervoor leest `codePointIn`, zodat ook een letter boven U+FFFF telt onder Bun (G123).
  */
 const INVISIBLE_MARK = new RegExp(
-  `(?!${PRESENTATION_SELECTOR})(?:(?<!(?:(?!${PRESENTATION_SELECTOR})[\\p{L}\\p{N}\\p{M}])${PRESENTATION_SELECTOR}?)(?<![0-9#*]\\uFE0F(?=\\u20E3))\\p{M}|(\\p{M})\\1)`,
+  `(?!${PRESENTATION_SELECTOR})(?:(?<!${codePointIn(`(?!${PRESENTATION_SELECTOR})[\\p{L}\\p{N}\\p{M}]`)}${PRESENTATION_SELECTOR}?)(?<![0-9#*]\\uFE0F(?=\\u20E3))\\p{M}|(\\p{M})\\1)`,
   "u",
 );
 

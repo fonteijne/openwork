@@ -305,19 +305,29 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const fetchEveryMs = options.fetchEveryMs ?? 10 * 60_000;
   const timezone = options.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Amsterdam");
 
+  /** A round of `fetchQuietBrains` runs. */
+  let fetching = false;
+
   /**
    * Periodic: a shared layer is brought up to date at once, no chat writes in it (contract B11, V6).
-   * The personal brain only looks, and waits while a chat runs.
+   * The personal brain only looks, and waits while a chat runs. A tick while the last round still runs is
+   * skipped: rounds that queue up behind each other in a brain make everything else there wait (G123).
    */
   async function fetchQuietBrains(): Promise<void> {
-    for (const [id, sync] of syncs) {
-      const { kind, remote } = sync.snapshot;
-      if (kind === "shared") {
-        await updateLayer(id, sync).catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
-        continue;
+    if (fetching) return;
+    fetching = true;
+    try {
+      for (const [id, sync] of syncs) {
+        const { kind, remote } = sync.snapshot;
+        if (kind === "shared") {
+          await updateLayer(id, sync).catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
+          continue;
+        }
+        if (!remote || (await activity.engineRunning(id))?.length) continue;
+        await sync.fetchOnly().catch((error: unknown) => log("warn", "periodic brain fetch failed", { brain: id, error: String(error) }));
       }
-      if (!remote || (await activity.engineRunning(id))?.length) continue;
-      await sync.fetchOnly().catch((error: unknown) => log("warn", "periodic brain fetch failed", { brain: id, error: String(error) }));
+    } finally {
+      fetching = false;
     }
   }
   const mcpToken = `bwb_${randomBytes(32).toString("base64url")}`;
