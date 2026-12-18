@@ -1176,7 +1176,12 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       setConnectionEnabled: (projectId, name, enabled) => connectionChange(req(`/workspace/${enc(projectId)}/mcp/${enc(name)}/enabled`, { method: "POST", body: { enabled } })),
       removeConnection: (projectId, name) => connectionChange(req(`/workspace/${enc(projectId)}/mcp/${enc(name)}`, { method: "DELETE" })),
-      signOutConnection: async (projectId, name) => void (await req(`/workspace/${enc(projectId)}/mcp/${enc(name)}/auth`, { method: "DELETE" })),
+      async signInConnection(projectId, name, { signal, onBrowserOpened }) {
+        await engine.signInMcp(await target(projectId), name, signal, async (url) => {
+          await openExternal(url);
+          if (!signal.aborted) onBrowserOpened();
+        });
+      },
       async runMode(projectId) {
         const payload = await req(`/workspace/${enc(projectId)}/permissions/mode`);
         const mode = str(payload, "mode");

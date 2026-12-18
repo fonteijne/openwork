@@ -2,6 +2,7 @@ import { isReasoningEffort } from "@bonzaiwork/policy";
 
 import { serverError } from "../errors";
 import {
+  openableLink,
   type ChatError,
   type ChatStatus,
   type Message,
@@ -22,9 +23,8 @@ import { data, field, items, list, num, rec, str, strings, type Json } from "./r
 /**
  * A client for one workspace's OpenCode v2 engine, mounted by the OpenWork
  * server at `/workspace/<id>/opencode2` (never `/opencode`: that is v1, which
- * does not enforce the LiteLLM-only policy). Request shapes follow upstream's
- * apps/app/src/app/lib/opencode-v2-adapter.ts, pinned to opencodeV2Version
- * 2.0.26 (openwork constants.json).
+ * does not enforce the LiteLLM-only policy). Request shapes follow the
+ * native API pinned by opencodeV2Version in constants.json.
  */
 
 export const PROVIDER_ID = "litellm";
@@ -438,6 +438,44 @@ export const engine = {
       if (name && status) statuses.set(name, { status, error: str(field(entry, "status"), "error") ?? null });
     }
     return statuses;
+  },
+
+  /** In v2 an OAuth-capable MCP is an integration; OpenCode owns the callback and credentials. */
+  async signInMcp(target: EngineTarget, name: string, signal: AbortSignal, openBrowser: (url: string) => Promise<void>): Promise<void> {
+    const read = (path: string) => request(target.connection, `${base(target)}${path}`, { signal });
+    signal.throwIfAborted();
+    const integrations = items(await read("/api/integration"));
+    const integration = integrations.find((entry) => str(entry, "name") === name && str(field(entry, "metadata"), "source") === "mcp");
+    const integrationId = str(integration, "id");
+    const methodId = str(list(integration, "methods").find((method) => str(method, "type") === "oauth"), "id");
+    if (!integrationId || !methodId) throw serverError("connection_sign_in_unavailable");
+
+    const path = `/api/integration/${enc(integrationId)}/connect/oauth`;
+    // Keep the response even if the user leaves, so we can cancel the attempt the engine created.
+    signal.throwIfAborted();
+    const attempt = data(await call(target, "POST", path, { methodID: methodId }));
+    const attemptId = str(attempt, "attemptID");
+    if (!attemptId) throw serverError("connection_sign_in_failed");
+    const attemptPath = `${path}/${enc(attemptId)}`;
+    let settled = false;
+    try {
+      signal.throwIfAborted();
+      const url = openableLink(str(attempt, "url"));
+      if (!url || str(attempt, "mode") !== "auto") throw serverError("connection_sign_in_failed");
+      await openBrowser(url);
+      for (;;) {
+        signal.throwIfAborted();
+        const status = str(data(await read(attemptPath)), "status");
+        settled = status === "complete" || status === "expired" || status === "failed";
+        if (status === "complete") return;
+        if (status === "expired") throw serverError("connection_sign_in_expired");
+        if (status !== "pending") throw serverError("connection_sign_in_failed");
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    } finally {
+      // A slow or offline engine need not answer cancellation for us to report the original error.
+      if (!settled) await call(target, "DELETE", attemptPath, undefined, 3_000).catch(() => undefined);
+    }
   },
 
   async info(target: EngineTarget): Promise<string | null> {

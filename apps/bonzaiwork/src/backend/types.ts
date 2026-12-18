@@ -899,7 +899,8 @@ export interface Backend {
     updateConnection(projectId: string, name: string, input: ConnectionTarget): Promise<void>;
     setConnectionEnabled(projectId: string, name: string, enabled: boolean): Promise<void>;
     removeConnection(projectId: string, name: string): Promise<void>;
-    signOutConnection(projectId: string, name: string): Promise<void>;
+    /** Opens the system browser and resolves only when the service confirms sign-in. */
+    signInConnection(projectId: string, name: string, options: { signal: AbortSignal; onBrowserOpened: () => void }): Promise<void>;
     runMode(projectId: string): Promise<RunModeState>;
     setRunMode(projectId: string, mode: RunMode): Promise<RunModeState>;
     folders(projectId: string): Promise<string[]>;

@@ -274,7 +274,8 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 | **Instructies:** vaste instructies voor de agent in dit project | 🟡 | `AGENTS.md` in de projectmap lezen/schrijven (`/workspace/:id/files/content`). **[VERIFIEER]** dat v2 `AGENTS.md` in de workspace-root laadt. Een eigen veld los van de map is 🔨. |
 | **Skills:** lijst, openen, aanmaken/bewerken, verwijderen | ✅ | `GET /workspace/:id/skills`, `GET .../skills/:name`, `POST .../skills` (aanmaken/bijwerken), verwijderen |
 | **Commando's:** lijst, aanmaken/bewerken, verwijderen | ✅ | `GET /workspace/:id/commands`, upsert, `DELETE .../commands/:name` |
-| **Connecties (MCP):** lijst, toevoegen, aan/uit, verwijderen, opnieuw inloggen | ✅ | `GET /workspace/:id/mcp`, `POST .../mcp`, `POST .../mcp/:name/enabled`, `DELETE .../mcp/:name`, `DELETE .../mcp/:name/auth`; status via engine `api/mcp` |
+| **Connecties (MCP):** lijst, toevoegen, aan/uit, verwijderen | ✅ | `GET /workspace/:id/mcp`, `POST .../mcp`, `POST .../mcp/:name/enabled`, `DELETE .../mcp/:name`; status via engine `GET /api/mcp` |
+| Connecties: opnieuw inloggen (V3-9) | ✅ | Kies de OAuth-methode via `GET /api/integration` in de OpenCode v2-engine van het project. `POST /api/integration/:integrationId/connect/oauth` geeft de link voor de systeembrowser. De app wacht op de uitkomst via `GET .../connect/oauth/:attemptId` en leest dan de status opnieuw. `DELETE .../mcp/:name/auth` is uitloggen en hoort niet bij deze knop. |
 | Connecties: catalogus van kant-en-klare connecties | 🔨 | OpenWork's catalogus komt uit Den/marketplace (⛔). Een eigen, kleine lijst kan. |
 | **Toestemmingen:** run-modus | ✅ | `GET/PUT /workspace/:id/permissions/mode` |
 | Toestemmingen: extra mappen waar de agent bij mag | ✅ | `GET/PUT /workspace/:id/authorized-folders` |

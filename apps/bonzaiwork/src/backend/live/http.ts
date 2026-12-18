@@ -71,7 +71,9 @@ const STARTING_PATIENCE_MS = 45_000;
 async function attemptRequest(connection: Connection, path: string, options: RequestOptions): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
-  options.signal?.addEventListener("abort", () => controller.abort(), { once: true });
+  const abort = () => controller.abort();
+  if (options.signal?.aborted) abort();
+  else options.signal?.addEventListener("abort", abort, { once: true });
   let response: Response;
   try {
     response = await fetch(`${trim(connection.baseUrl)}${path}`, {
@@ -85,6 +87,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     throw serverError("network");
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abort);
   }
   const text = response.status === 204 ? "" : await response.text();
   let payload: unknown = null;

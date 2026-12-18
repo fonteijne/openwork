@@ -1321,10 +1321,15 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         audit(projectId, "mcp.remove", `Connectie ${name} verwijderd`);
         save();
       },
-      async signOutConnection(projectId, name) {
-        await latency("write");
+      async signInConnection(projectId, name, { signal, onBrowserOpened }) {
         const connection = (state.connections[projectId] ?? []).find((entry) => entry.name === name);
-        if (connection && connection.kind === "remote") connection.status = "needs_auth";
+        if (!connection?.enabled || connection.kind !== "remote") throw serverError("connection_sign_in_unavailable");
+        // In the demo the browser and callback are simulated; no real service is contacted.
+        signal.throwIfAborted();
+        onBrowserOpened();
+        await wait(600, signal);
+        connection.status = "connected";
+        connection.error = null;
         save();
       },
       async runMode(projectId) {

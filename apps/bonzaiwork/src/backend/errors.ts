@@ -20,6 +20,9 @@ const SCREEN_SENTENCES = {
   version_missing: copy.share.errors.changed,
   share_changed: copy.share.errors.changed,
   share_decided: copy.share.errors.decided,
+  connection_sign_in_failed: copy.settings.connections.signInFailed,
+  connection_sign_in_expired: copy.settings.connections.signInExpired,
+  connection_sign_in_unavailable: copy.settings.connections.signInUnavailable,
 };
 
 /**
