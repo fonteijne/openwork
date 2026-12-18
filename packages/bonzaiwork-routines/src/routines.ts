@@ -77,6 +77,8 @@ export type RoutinesHost = {
   onSessionActivity(listener: (activity: Activity) => void): () => void;
   /** Chats running in a workspace now, or null when the engine cannot say. */
   runningSessions?(workspaceId: string): Promise<string[] | null>;
+  /** The model and level a new chat in this workspace starts on (its default model), or null when none is set. */
+  workspaceDefaultModel?(workspaceId: string): Promise<{ providerID: string; modelID: string; variant?: string } | null>;
   log(level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>): void;
 };
 
@@ -220,6 +222,17 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
 
   const sessionIdOf = (body: unknown) => text(body, "id") ?? text(record(body)?.data, "id");
 
+  /**
+   * The model a run starts on: the routine's own, else the project's default model with its level, so a routine on
+   * "Default model" follows the project. With neither the engine picks.
+   */
+  async function runModel(routine: Routine): Promise<{ providerID: string; id: string; variant?: string } | null> {
+    if (routine.model) return { providerID: providerId, id: routine.model };
+    const chosen = await host?.workspaceDefaultModel?.(routine.workspaceId).catch(() => null);
+    if (!chosen || chosen.providerID !== providerId) return null;
+    return { providerID: providerId, id: chosen.modelID, ...(chosen.variant ? { variant: chosen.variant } : {}) };
+  }
+
   /** A run is a new chat in the project with the routine's name, then its prompt (contract §5.6). */
   async function start(routine: Routine, trigger: RoutineRun["trigger"], scheduledAt: number): Promise<RoutineRun> {
     const run: RoutineRun = { id: `run_${randomBytes(6).toString("hex")}`, routineId: routine.id, trigger, status: "running", skippedReason: null, chatId: null, scheduledAt, startedAt: now(), finishedAt: null, error: null };
@@ -232,8 +245,9 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       routine.needsAttentionReason = run.error;
     } else {
       try {
+        const model = await runModel(routine);
         const created = await host.engineRequest(routine.workspaceId, "POST", "/api/session", {
-          ...(routine.model ? { model: { providerID: providerId, id: routine.model } } : {}), title: routine.name, location: { directory: workspace.path },
+          ...(model ? { model } : {}), title: routine.name, location: { directory: workspace.path },
         });
         const sessionId = created.status < 400 ? sessionIdOf(created.body) : null;
         if (!sessionId) throw new RunProblemError("run_start_failed", `HTTP ${created.status}`);

@@ -10,6 +10,7 @@ import {
   readSettings,
   type BonzaiworkSettings,
   type LiteLLMModel,
+  type ReasoningEffort,
 } from "@bonzaiwork/policy";
 
 import {
@@ -23,7 +24,7 @@ import {
   type KeyScope,
   type KeyStore,
 } from "./keys.ts";
-import { createLiteLLMProxy, LiteLLMError, listLiteLLMModels, type Fetch } from "./proxy.ts";
+import { createLiteLLMProxy, LiteLLMError, listLiteLLMEfforts, listLiteLLMModels, type Fetch } from "./proxy.ts";
 
 /**
  * openwork-server hooks module (OPENWORK_SERVER_HOOKS). These types mirror
@@ -152,7 +153,15 @@ export function createServerHooks(options: ServerHooksOptions = {}): ServerHooks
       lastError = null;
       for (const key of keys) {
         try {
-          listed.set(key, await listLiteLLMModels(settings.litellmBaseUrl, key, fetchImpl));
+          const [ids, efforts] = await Promise.all([
+            listLiteLLMModels(settings.litellmBaseUrl, key, fetchImpl),
+            // Without them the models still work, only without an effort dial.
+            listLiteLLMEfforts(settings.litellmBaseUrl, key, fetchImpl).catch((error: unknown) => {
+              active.log("warn", "LiteLLM gave no reasoning levels", { reason: redactSecrets(error instanceof Error ? error.message : String(error), keys) });
+              return new Map<string, ReasoningEffort[]>();
+            }),
+          ]);
+          listed.set(key, ids.map((model) => ({ id: model.id, efforts: efforts.get(model.id) ?? [] })));
         } catch (error) {
           lastError = redactSecrets(error instanceof Error ? error.message : String(error), keys);
         }

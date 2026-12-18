@@ -16,7 +16,10 @@
  *     OPENCODE_CLAUDE_PATH cleared, `claude-agent` is never offered and cannot
  *     run a turn, even after a connect through the app proxy;
  *  6. with the desktop entry's environment as is, the engine never starts that
- *     `claude` at all, and chats through LiteLLM still work.
+ *     `claude` at all, and chats through LiteLLM still work;
+ *  7. the engine offers each model exactly the reasoning levels LiteLLM's model
+ *     info gives it (none for a model without), and a chat on a level reaches
+ *     LiteLLM as `reasoning_effort`; without a level none is sent.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -35,7 +38,7 @@ const ROGUE_KEY = "sk-rogue-44444444";
 const OWNER = "e2e-owner-token";
 const HOST = "e2e-host-token";
 
-type Seen = { url: string; authorization: string };
+type Seen = { url: string; authorization: string; reasoningEffort?: string };
 
 // JSON readers without casts (AGENTS.md: no `as`).
 const record = (value: unknown): Record<string, unknown> =>
@@ -55,13 +58,21 @@ async function startLiteLLM(): Promise<{ server: Server; url: string }> {
     let body = "";
     for await (const chunk of req) body += chunk;
     const authorization = req.headers.authorization ?? "";
-    seen.push({ url: req.url ?? "", authorization });
+    const effort = req.url === "/v1/chat/completions" ? text(record(JSON.parse(body || "{}")).reasoning_effort) : "";
+    seen.push({ url: req.url ?? "", authorization, ...(effort ? { reasoningEffort: effort } : {}) });
     if (!authorization.startsWith("Bearer sk-")) {
       res.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "invalid key" } }));
       return;
     }
     if (req.url === "/v1/models") {
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [{ id: "e2e-model" }] }));
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [{ id: "e2e-model" }, { id: "e2e-plain" }] }));
+      return;
+    }
+    if (req.url === "/model_group/info") {
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [
+        { model_group: "e2e-model", supported_reasoning_efforts: ["low", "medium", "high"] },
+        { model_group: "e2e-plain", supported_reasoning_efforts: [] },
+      ] }));
       return;
     }
     if (req.url === "/v1/chat/completions") {
@@ -202,6 +213,12 @@ async function main() {
       });
       check(`link key to ${id}`, response.ok, String(response.status));
     };
+    /** The levels the engine offers per LiteLLM model (its variants), by model id. */
+    const offeredLevels = async (id: string) => {
+      const response = await fetch(`${engine(id)}/api/model`, { headers: auth });
+      const models = list(record(await response.json()).data).map(record).filter((model) => model.providerID === "litellm");
+      return Object.fromEntries(models.map((model) => [text(model.id), list(model.variants).map((variant) => text(record(variant).id))]));
+    };
     const offeredProviders = async (id: string) => {
       const response = await fetch(`${engine(id)}/api/provider`, { headers: auth });
       if (!response.ok) return null;
@@ -211,10 +228,10 @@ async function main() {
       const ids = await offeredProviders(id);
       return ids?.includes("litellm") ? ids : null;
     }, 180_000);
-    const chat = async (id: string, dir: string, providerID: string, modelID: string): Promise<{ outcome: string; text: string }> => {
+    const chat = async (id: string, dir: string, providerID: string, modelID: string, variant?: string): Promise<{ outcome: string; text: string }> => {
       const created = await fetch(`${engine(id)}/api/session`, {
         method: "POST", headers: { ...auth, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: { providerID, id: modelID }, location: { directory: dir } }),
+        body: JSON.stringify({ model: { providerID, id: modelID, ...(variant ? { variant } : {}) }, location: { directory: dir } }),
       });
       const session = record(await created.json());
       const sessionId = text(session.id) || text(record(session.data).id);
@@ -244,7 +261,7 @@ async function main() {
       await new Promise((done) => setTimeout(done, 1000));
       server = undefined;
     };
-    return { idFor, linkKey, offeredProviders, catalogWithLiteLLM, chat, connectClaudeCode, stop, base };
+    return { idFor, linkKey, offeredProviders, offeredLevels, catalogWithLiteLLM, chat, connectClaudeCode, stop, base };
   }
 
   try {
@@ -271,6 +288,21 @@ async function main() {
     check("chat turn through LiteLLM (workspace B)", turnB.outcome === "succeeded", JSON.stringify(turnB));
     const completionKeys = new Set(seen.filter((entry) => entry.url === "/v1/chat/completions").map((entry) => entry.authorization));
     check("each workspace used its own key", completionKeys.has(`Bearer ${KEY_A}`) && completionKeys.has(`Bearer ${KEY_B}`) && completionKeys.size === 2, [...completionKeys].join(", "));
+
+    // The effort dial: LiteLLM's levels per model, and the chosen one as reasoning_effort.
+    const levels = await first.offeredLevels(idA);
+    check("the engine offers a model exactly LiteLLM's levels, and none without them",
+      JSON.stringify(levels["e2e-model"]) === JSON.stringify(["low", "medium", "high"]) && JSON.stringify(levels["e2e-plain"]) === "[]", JSON.stringify(levels));
+    const completions = () => seen.filter((entry) => entry.url === "/v1/chat/completions");
+    const beforeHigh = completions().length;
+    const high = await first.chat(idA, wsA, "litellm", "e2e-model", "high");
+    const sentHigh = completions().slice(beforeHigh);
+    // The engine names the chat with a request of its own, on the model's lowest level; the turn itself goes on high.
+    check("a chat on level high reaches LiteLLM as reasoning_effort high", high.outcome === "succeeded" && sentHigh.some((entry) => entry.reasoningEffort === "high"), JSON.stringify({ high, sentHigh }));
+    const beforePlain = completions().length;
+    const plain = await first.chat(idA, wsA, "litellm", "e2e-plain");
+    const sentPlain = completions().slice(beforePlain);
+    check("a chat without a level sends no reasoning_effort", plain.outcome === "succeeded" && sentPlain.length > 0 && sentPlain.every((entry) => entry.reasoningEffort === undefined), JSON.stringify({ plain, sentPlain }));
 
     const connected = await first.connectClaudeCode(idA);
     // Without this the checks below would pass vacuously. The engine answers

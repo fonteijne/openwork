@@ -220,7 +220,7 @@ chat (en, zonder geopende chat, over het project).
 | Bericht sturen | ✅ | `POST api/session/:id/...` via `session.promptAsync` |
 | Antwoord live laten verschijnen (streaming) | ✅ | eventstream `api/event` |
 | Stoppen | ✅ | `session.abort` |
-| Model kiezen per chat | ✅ | model per bericht of `session.setModel`; lijst uit `GET /bonzaiwork/status` → `models` |
+| Model kiezen per chat, met de effort-stand | ✅ | `POST api/session/:id/model` `{ model: { providerID, id, variant } }` (bij het maken van de chat in `POST api/session`); `variant` is de stand, `"default"` haalt hem weg. Lijst uit `GET /bonzaiwork/status` → `models[{ id, efforts }]`: de standen die LiteLLM per model geeft (`supported_reasoning_efforts` uit `/model_group/info`), van snel naar diep; een lege lijst is geen effort-knop. De engine stuurt de stand als `reasoning_effort`. |
 | Toolactiviteit tonen ("Las 3 bestanden", "Zocht op het web") | ✅ | message parts van het type tool (DESIGN.md C4, T1) |
 | Toestemming vragen voor een actie (toestaan / altijd / weigeren) | ✅ | engine `permission.list` / `permission.reply` (DESIGN.md T4) |
 | Vraag van de agent beantwoorden (keuzes) | ✅ | engine `question.list` / `question.reply` |
@@ -285,7 +285,7 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 
 ### 5.6 Routines
 
-Een routine is: **in project X, op schema Y, stuur prompt Z (met model M) en maak daar een nieuwe chat van.**
+Een routine is: **in project X, op schema Y, stuur prompt Z (met model M) en maak daar een nieuwe chat van.** Zonder eigen model ("Default model") start de run op het standaardmodel van het project, met zijn stand (`workspaceDefaultModel` van de host).
 
 **Waarom 🔨.** OpenWork's "Automations" worden gepland, opgeslagen en geclaimd door **Den** (`ee/`). Den gebruiken we
 niet (E7). Wat we wel kunnen hergebruiken (MIT, buiten `/ee`):

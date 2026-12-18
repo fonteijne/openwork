@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { isAllowedProvider, isAuthorEmail, liteLLMProviderEntry, NOT_A_PLAIN_LINE, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, SERVER_ENVIRONMENT_DEFAULTS, TEAM_ACTION_TITLES, TODO_TEXT_MAX, trimTrailingSlashes } from "../src/index.ts";
+import { isAllowedProvider, isAuthorEmail, isReasoningEffort, liteLLMProviderEntry, NOT_A_PLAIN_LINE, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, REASONING_EFFORTS, reasoningEfforts, SERVER_ENVIRONMENT_DEFAULTS, TEAM_ACTION_TITLES, TODO_TEXT_MAX, trimTrailingSlashes } from "../src/index.ts";
 
 describe("provider policy", () => {
   test("only litellm is allowed", () => {
@@ -11,13 +11,25 @@ describe("provider policy", () => {
   });
 
   test("provider entry points at the loopback route and never carries a LiteLLM key", () => {
-    const entry = liteLLMProviderEntry({ port: 8787, localToken: "bwk_local_abc", models: [{ id: "gpt-4o-mini" }] });
+    const entry = liteLLMProviderEntry({ port: 8787, localToken: "bwk_local_abc", models: [{ id: "gpt-4o-mini", efforts: [] }] });
     expect(entry).toEqual({
       npm: "@ai-sdk/openai-compatible",
       name: "LiteLLM",
       options: { baseURL: "http://127.0.0.1:8787/bonzaiwork/litellm/v1", apiKey: "bwk_local_abc" },
-      models: { "gpt-4o-mini": { name: "gpt-4o-mini" } },
+      models: { "gpt-4o-mini": { name: "gpt-4o-mini", variants: {} } },
     });
+  });
+
+  test("a model's variants are exactly its reasoning levels, each sent as reasoning_effort", () => {
+    const entry = liteLLMProviderEntry({ port: 1, localToken: "t", models: [{ id: "deep", efforts: ["none", "high", "max"] }] });
+    expect(Reflect.get(entry, "models")).toEqual({ deep: { name: "deep", variants: { none: { reasoningEffort: "none" }, high: { reasoningEffort: "high" }, max: { reasoningEffort: "max" } } } });
+  });
+
+  test("reasoning levels are LiteLLM's seven, once each, from fastest to deepest", () => {
+    expect(reasoningEfforts(["max", "low", "default", "low", 3, "Medium", "xhigh"])).toEqual(["low", "xhigh", "max"]);
+    expect(REASONING_EFFORTS).toEqual(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+    expect(isReasoningEffort("minimal")).toBe(true);
+    expect(isReasoningEffort("default")).toBe(false);
   });
 
   test("the engines' model catalog stays on this machine", () => {

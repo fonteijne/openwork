@@ -121,12 +121,34 @@ export function readSettings(environment: Record<string, string | undefined>): B
   };
 }
 
-export type LiteLLMModel = { id: string; name?: string };
+/**
+ * The reasoning levels LiteLLM knows (`reasoning_effort`), from fastest to deepest. Its model info gives each model
+ * the ones it supports (`supported_reasoning_efforts`); the effort dial shows exactly those.
+ */
+export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+export function isReasoningEffort(value: unknown): value is ReasoningEffort {
+  return REASONING_EFFORTS.some((effort) => effort === value);
+}
+
+/** The known levels among `values`, once each and from fastest to deepest; anything else is dropped. */
+export function reasoningEfforts(values: readonly unknown[]): ReasoningEffort[] {
+  return REASONING_EFFORTS.filter((effort) => values.includes(effort));
+}
+
+/** A model a key offers, with its reasoning levels; none means the model has no effort dial. */
+export type LiteLLMModel = { id: string; name?: string; efforts: ReasoningEffort[] };
 
 /**
  * The engine-global runtime provider entry (workstream B1). Its apiKey is the
  * server's per-start local token, never a LiteLLM key: the loopback route
  * swaps it for the workspace's virtual key.
+ *
+ * Each model's variants are exactly its levels; the engine sends the chosen one as `reasoning_effort`, which the
+ * loopback route passes on untouched. A model without levels gets an empty list, so engine v2 (the only engine
+ * Bonzai runs) offers none of its own.
  */
 export function liteLLMProviderEntry(input: { port: number; localToken: string; models: readonly LiteLLMModel[] }): Record<string, unknown> {
   return {
@@ -136,12 +158,15 @@ export function liteLLMProviderEntry(input: { port: number; localToken: string; 
       baseURL: `http://127.0.0.1:${input.port}${LOCAL_ROUTE_PREFIX}/v1`,
       apiKey: input.localToken,
     },
-    models: Object.fromEntries(input.models.map((model) => [model.id, { name: model.name ?? model.id }])),
+    models: Object.fromEntries(input.models.map((model) => [model.id, {
+      name: model.name ?? model.id,
+      variants: Object.fromEntries(model.efforts.map((effort) => [effort, { reasoningEffort: effort }])),
+    }])),
   };
 }
 
 /** Picks the configured default when LiteLLM offers it, else the first model. */
-export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: string | null): string | null {
+export function pickDefaultModel(models: readonly { id: string }[], preferred: string | null): string | null {
   if (preferred && models.some((model) => model.id === preferred)) return preferred;
   return models[0]?.id ?? null;
 }

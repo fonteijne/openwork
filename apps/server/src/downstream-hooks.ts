@@ -8,6 +8,7 @@ import { mergeRuntimeProviderUpdate, runtimeStorageDir, writeGlobalRuntimeOpenco
 import { createV2SessionHomes } from "./opencode-v2-session-home.js";
 import { externalFetch, loopbackFetch } from "./server-fetch.js";
 import type { ServerConfig } from "./types.js";
+import { readWorkspaceDefaultModel, type WorkspaceDefaultModel } from "./workspace-default-model.js";
 
 /**
  * Extension point for distributions built on openwork-server.
@@ -101,6 +102,11 @@ export type DownstreamServerHost = {
    * exactly as the app's chats go: start a conversation, send a prompt, answer a permission.
    */
   engineRequest(workspaceId: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
+  /**
+   * The model a new chat in a workspace starts on, as the app stored it (`/workspace/:id/default-model`), or null
+   * when none is set; background callers start their chats on it.
+   */
+  workspaceDefaultModel(workspaceId: string): Promise<WorkspaceDefaultModel | null>;
   /** MCP entries in the engine-global runtime config (null removes one); every workspace gets them. */
   updateEngineMcp(servers: Record<string, Record<string, unknown> | null>): Promise<boolean>;
   /**
@@ -661,6 +667,7 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
       try { parsed = text ? JSON.parse(text) : null; } catch { /* not JSON: the text itself */ }
       return { status: response.status, body: parsed };
     },
+    workspaceDefaultModel: async (workspaceId) => (await readWorkspaceDefaultModel(config, workspaceId)).model,
     sessionInfo: async (sessionId) => {
       if (!sessionId.startsWith("ses_")) return null;
       try {

@@ -31,6 +31,17 @@ beforeAll(async () => {
       res.end(JSON.stringify({ data: [{ id: key === USER_KEY ? "gpt-4o-mini" : "claude-sonnet" }] }));
       return;
     }
+    if (req.url === "/model_group/info") {
+      // Some LiteLLM versions refuse the model info to a key that may only call models (LiteLLM #37810).
+      if (key === WORKSPACE_KEY) {
+        res.writeHead(403, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: `Key ${key} may not read model info` } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ model_group: "gpt-4o-mini", supported_reasoning_efforts: ["high", "low", "default", "medium", "low"] }, { model_group: "text-only", supported_reasoning_efforts: null }] }));
+      return;
+    }
     if (req.url === "/v1/chat/completions") {
       res.writeHead(200, { "content-type": "text/event-stream", "x-litellm-key-spend": "0.1" });
       res.write("data: first\n\n");
@@ -180,8 +191,15 @@ describe("server hooks", () => {
     expect(status.user).toEqual({ hasKey: true, keyHint: "…0001", models: ["gpt-4o-mini"] });
     expect(status.defaultModel).toBe("gpt-4o-mini");
     expect(status.preferredModels).toEqual(["glm-5", "gpt-4o-mini"]);
+    // The model's levels from LiteLLM's model info, once each and from fastest to deepest.
+    expect(status.models).toEqual([{ id: "gpt-4o-mini", efforts: ["low", "medium", "high"] }]);
     expect(updates.at(-1)).toEqual({
-      providers: { litellm: { npm: "@ai-sdk/openai-compatible", name: "LiteLLM", options: { baseURL: "http://127.0.0.1:9999/bonzaiwork/litellm/v1", apiKey: LOCAL }, models: { "gpt-4o-mini": { name: "gpt-4o-mini" } } } },
+      providers: {
+        litellm: {
+          npm: "@ai-sdk/openai-compatible", name: "LiteLLM", options: { baseURL: "http://127.0.0.1:9999/bonzaiwork/litellm/v1", apiKey: LOCAL },
+          models: { "gpt-4o-mini": { name: "gpt-4o-mini", variants: { low: { reasoningEffort: "low" }, medium: { reasoningEffort: "medium" }, high: { reasoningEffort: "high" } } } },
+        },
+      },
       disabledProviders: ["openwork", "opencode", "openwork-free"],
     });
     expect(JSON.stringify(updates)).not.toContain(USER_KEY);
@@ -193,11 +211,15 @@ describe("server hooks", () => {
     await store.set({ kind: "workspace", workspaceId: "ws_b" }, WORKSPACE_KEY);
     await store.set({ kind: "workspace", workspaceId: "ws_c" }, WORKSPACE_KEY);
     const updates: unknown[] = [];
+    const logs: unknown[] = [];
     const hooks = createServerHooks({ settings: { litellmBaseUrl: baseUrl, defaultModel: null, keyMode: "workspace", preferredModels: [] }, keyStore: store, localToken: LOCAL });
     const before = seen.length;
-    await hooks.start(fakeHost(updates, ["ws_a", "ws_b", "ws_c", "ws_d"]));
+    await hooks.start({ ...fakeHost(updates, ["ws_a", "ws_b", "ws_c", "ws_d"]), log: (...entry) => { logs.push(entry); } });
     // Two keys, two requests: projects that share a key share its list.
     expect(seen.slice(before).filter((entry) => entry.url === "/v1/models")).toHaveLength(2);
+    // A key that may not read the model info still gets its models, without levels.
+    expect(JSON.stringify(logs)).toContain("LiteLLM gave no reasoning levels");
+    expect(JSON.stringify(logs)).not.toContain(WORKSPACE_KEY);
     const statusRoute = hooks.routes.find((route) => route.path === "/bonzaiwork/status")!;
     const status = await (await statusRoute.handle(new Request("http://x"), {})).json();
     expect(status.workspaces).toEqual([
@@ -207,7 +229,9 @@ describe("server hooks", () => {
       { id: "ws_d", hasKey: false, keyHint: null, models: [] },
     ]);
     expect(status.user).toEqual({ hasKey: false, keyHint: null, models: [] });
-    expect(updates.at(-1)).toMatchObject({ providers: { litellm: { models: { "claude-sonnet": { name: "claude-sonnet" }, "gpt-4o-mini": { name: "gpt-4o-mini" } } } } });
+    expect(status.models).toEqual([{ id: "claude-sonnet", efforts: [] }, { id: "gpt-4o-mini", efforts: ["low", "medium", "high"] }]);
+    // No levels is an empty list, so the engine offers none of its own.
+    expect(updates.at(-1)).toMatchObject({ providers: { litellm: { models: { "claude-sonnet": { name: "claude-sonnet", variants: {} }, "gpt-4o-mini": { name: "gpt-4o-mini" } } } } });
     expect(JSON.stringify(status)).not.toContain(WORKSPACE_KEY);
   });
 });
