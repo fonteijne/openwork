@@ -1100,7 +1100,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
           <Popover.Positioner anchor={infoAnchor} side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 outline-none">
             <Popover.Popup
               aria-label={text.info.title}
-              className="max-h-[var(--available-height)] max-w-[min(var(--available-width),22rem)] overflow-y-auto rounded-2xl bg-popover p-2 text-popover-foreground shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-120 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75"
+              // The design system's SessionInfo: 292px wide, 14px corners, floating.
+              className="max-h-[var(--available-height)] w-[292px] max-w-[var(--available-width)] overflow-y-auto rounded-card bg-popover p-2 text-popover-foreground shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-120 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75"
             >
               <SessionInfo project={project} chat={chat} model={model} />
             </Popover.Popup>

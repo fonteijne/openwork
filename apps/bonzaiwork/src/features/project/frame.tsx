@@ -3,7 +3,7 @@ import { ChevronDown, Folder, UserRound } from "lucide-react";
 
 import type { Project, ProjectVisibility } from "~/backend/types";
 import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
-import { CRUMB_LINK, PageHeader, PageTitle } from "~/components/top-bar";
+import { Crumbs, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Tabs } from "~/components/ui/tabs";
 import { copy } from "~/copy";
@@ -58,23 +58,7 @@ export function ProjectHeader(props: { project: Project; /** Mijn agent: the way
     <PageHeader
       className="px-0 sm:px-0"
       crumbs={
-        props.personal ? (
-          switcher
-        ) : (
-          <ol className="flex min-w-0 items-center gap-[7px]">
-            <li className="shrink-0">
-              <a href={href({ name: "projects" })} className={CRUMB_LINK}>
-                {copy.nav.projects}
-              </a>
-            </li>
-            <li aria-hidden="true" className="shrink-0 font-medium text-ink-muted">
-              /
-            </li>
-            <li className="flex min-w-0" aria-current="page">
-              {switcher}
-            </li>
-          </ol>
-        )
+        props.personal ? switcher : <Crumbs back={{ label: copy.nav.projects, href: href({ name: "projects" }) }} current={switcher} />
       }
       actions={
         props.personal ? (

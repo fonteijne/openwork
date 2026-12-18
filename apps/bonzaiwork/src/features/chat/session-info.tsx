@@ -148,7 +148,7 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
   };
 
   return (
-    <div className="flex w-80 max-w-full flex-col gap-3 p-2" data-testid="session-info">
+    <div className="flex w-full flex-col gap-3 p-2" data-testid="session-info">
       <h2 className="text-base font-semibold text-foreground">{text.title}</h2>
       <dl className="flex flex-col">
         <Fact label={text.status}>

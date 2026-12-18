@@ -6,9 +6,10 @@ import { useBackend } from "~/backend/context";
 import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
-import { CRUMB_LINK, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
+import { Crumbs, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
 import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
+import { LockedButton } from "~/components/ui/locked-button";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
@@ -235,7 +236,8 @@ function RoutineMenu(props: { routine: Routine; onEdit: () => void; onRemoved?: 
           </Button>
         }
       >
-        <MenuItem icon={<Play />} onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"}>
+        {/* A routine without a model cannot run; its row says why and offers the model (P4). */}
+        <MenuItem icon={<Play />} onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived" || routine.state === "needs_attention"}>
           {copy.routines.runNow}
         </MenuItem>
         <MenuItem icon={<Pencil />} onClick={props.onEdit}>
@@ -300,14 +302,14 @@ function ActiveSwitch(props: { routine: Routine }) {
  * (`TopBar` portals into `TopBarHost`) and only the body renders, in the same 64rem column as the
  * project's other tabs.
  */
-function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNode; actions?: ReactNode; children: ReactNode; testId?: string; /** Inside a project: what the body is about (a routine's name), under the project's own title. */ heading?: string }) {
+function Frame(props: { title: ReactNode; crumbs?: ReactNode; leading?: ReactNode; actions?: ReactNode; children: ReactNode; testId?: string; /** Inside a project: what the body is about (a routine's name), under the project's own title. */ heading?: string }) {
   const host = useContext(TopBarHost);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid={props.testId}>
       {host ? <TopBar leading={props.leading} actions={props.actions} /> : null}
       <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={PAGE_COLUMN}>
-          {host ? null : <PageHeader title={props.title} eyebrow={props.eyebrow} actions={props.actions} />}
+          {host ? null : <PageHeader title={props.title} crumbs={props.crumbs} actions={props.actions} />}
           <div className={cn("px-4 pb-16 sm:px-8", host ? "pt-4" : null)}>
             {host && props.heading ? <h2 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{props.heading}</h2> : null}
             {props.children}
@@ -318,7 +320,7 @@ function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNo
   );
 }
 
-/** Back to the list: a chevron on the project's tab strip, the breadcrumb above the title on `#/routines`. */
+/** Back to the list: a chevron on the project's tab strip; on `#/routines` the page bar says "Routines / <name>". */
 function BackChevron(props: { href: string }) {
   return (
     <a href={props.href} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
@@ -327,13 +329,9 @@ function BackChevron(props: { href: string }) {
   );
 }
 
-function Breadcrumb(props: { href: string }) {
-  return (
-    <a href={props.href} className={cn("inline-flex items-center gap-1", CRUMB_LINK)}>
-      <ChevronLeft className="size-4" aria-hidden="true" />
-      {copy.routines.title}
-    </a>
-  );
+/** Where a routine is, in the page bar of `#/routines` (ui-v3 stap 5): the list as the way back, then its name. */
+function RoutineCrumbs(props: { href: string; name?: string }) {
+  return <Crumbs back={{ label: copy.routines.title, href: props.href }} current={props.name ? <span className="truncate">{props.name}</span> : undefined} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -474,10 +472,11 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
 
   // The focal card carries "Nu uitvoeren" for a missed or failed run; the header then does not repeat it (S6).
   const focalRuns = isMissed(routine) || lastRunFailed(routine);
-  // The focal element (P7): what needs the person, else the next run.
+  // The focal element (P7): what needs the person, else the next run. A routine without a model is blocked, not a
+  // decision: neutral ink, as on For you (C5).
   const focal: { title: string; state: ReactNode; tone: "neutral" | "failure"; decision: boolean; icon: ReactNode } | null =
     routine.state === "needs_attention"
-      ? { title: copy.routines.needsAttention, state: routine.needsAttentionReason, tone: "neutral", decision: true, icon: <TriangleAlert /> }
+      ? { title: copy.routines.needsAttention, state: routine.needsAttentionReason, tone: "neutral", decision: false, icon: <TriangleAlert /> }
       : last && lastOutcome?.status === "waiting"
         ? { title: lastOutcome.sentence ?? routine.name, state: <StatusChip status="waiting" />, tone: "neutral", decision: true, icon: <CalendarClock /> }
         : last && isMissed(routine)
@@ -492,11 +491,14 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
       heading={routine.name}
       // A routine's name can be long: it wraps instead of losing its end on a phone.
       title={<PageTitle className="whitespace-normal">{routine.name}</PageTitle>}
-      eyebrow={<Breadcrumb href={props.backHref} />}
+      crumbs={<RoutineCrumbs href={props.backHref} name={routine.name} />}
       leading={<BackChevron href={props.backHref} />}
       actions={
         <>
-          {!focalRuns ? (
+          {routine.state === "needs_attention" ? (
+            // It cannot run until it has a model again: in its place, locked, with why (P4).
+            <LockedButton variant="secondary" label={copy.routines.runNow} reason={copy.routines.runNeedsModel} testId="routine-run-now-header" />
+          ) : !focalRuns ? (
             <Button variant="secondary" onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"} data-testid="routine-run-now-header">
               <Play />
               <span className="max-sm:sr-only">{copy.routines.runNow}</span>
@@ -594,7 +596,7 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
 
 function DetailSkeleton(props: { backHref: string }) {
   return (
-    <Frame title={<Skeleton className="h-10 w-72 max-w-full" />} eyebrow={<Breadcrumb href={props.backHref} />} leading={<BackChevron href={props.backHref} />}>
+    <Frame title={<Skeleton className="h-10 w-72 max-w-full" />} crumbs={<RoutineCrumbs href={props.backHref} />} leading={<BackChevron href={props.backHref} />}>
       <div className="flex flex-col gap-4" aria-busy="true">
         <Skeleton className="h-6 w-64" />
         <Skeleton className="h-12 w-full" />

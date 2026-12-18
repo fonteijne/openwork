@@ -37,6 +37,29 @@ export const PAGE_COLUMN = "mx-auto w-full max-w-5xl";
 /** A crumb that leads back (the bar's "Projects", the kicker above a title): muted ink that turns full on hover. */
 export const CRUMB_LINK = "rounded-[5px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** Where you are, in the page bar: the page it belongs to as the way back, then this one ("Projects / Offertes"). */
+export function Crumbs(props: { back: { label: string; href: string }; current?: ReactNode }) {
+  return (
+    <ol className="flex min-w-0 items-center gap-[7px]">
+      <li className="shrink-0">
+        <a href={props.back.href} className={CRUMB_LINK}>
+          {props.back.label}
+        </a>
+      </li>
+      {props.current ? (
+        <>
+          <li aria-hidden="true" className="shrink-0 font-medium text-ink-muted">
+            /
+          </li>
+          <li className="flex min-w-0" aria-current="page">
+            {props.current}
+          </li>
+        </>
+      ) : null}
+    </ol>
+  );
+}
+
 /**
  * The page title in the hero (the design system's page hero, prototype `.ds-hero h1`): 30px/38px at 500 with
  * tight tracking. It wraps, so a phone never cuts a sentence off; a place that needs one line passes `truncate`

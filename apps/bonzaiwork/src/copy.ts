@@ -21,6 +21,9 @@ import { toolsCopy } from "./copy/tools";
 /** A command with all its names: "/delen of /share" (A26). One function for every place that shows it. */
 const commandNames = (names: readonly string[]) => names.map((name) => `/${name}`).join(" or ");
 
+/** The fix for a model the access code no longer offers, by one name wherever it is offered (C2). */
+const CHOOSE_ANOTHER_MODEL = "Choose another model";
+
 /** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
 export type ShareProblemData = { note: string | null; by: string | null };
 
@@ -71,7 +74,7 @@ export const copy = {
 
   // Voor jou (brief §5): the first screen. No sentences that explain the interface (P1).
   home: {
-    more: (count: number) => `More ${count}`,
+    more: (count: number) => `Show ${count} more`,
     stop: "Stop",
     /** The name of "Stoppen" for assistive tech: which chat it stops (review-d 1). */
     stopLabel: (title: string) => `Stop: ${title}`,
@@ -364,7 +367,7 @@ export const copy = {
     /** The state line of a preference card on Voor jou (B1.6): what kind, why, when. */
     proposalState: (kind: string, reason: string | null, when: string) => [kind, reason, when].filter((part) => part !== null).join(" · "),
     openChat: "Open session",
-    more: (count: number) => `More ${count}`,
+    more: (count: number) => `Show ${count} more`,
     permission: {
       allow: "Allow",
       /** "Always allow" holds for the project: its name between brackets (ui-v3 V3-9). */
@@ -399,7 +402,7 @@ export const copy = {
         key_missing: "Connect access code",
         key_rejected: "Replace access code",
         budget_exceeded: "View access code",
-        model_unavailable: "Choose another model",
+        model_unavailable: CHOOSE_ANOTHER_MODEL,
         rate_limited: null,
         litellm_unreachable: null,
         unknown: null,
@@ -411,7 +414,7 @@ export const copy = {
       failed: "Failed",
       runNow: "Run now",
       started: "Started",
-      chooseModel: "Choose another model",
+      chooseModel: CHOOSE_ANOTHER_MODEL,
       linkKey: "Connect access code",
     },
     brain: {
@@ -547,7 +550,7 @@ export const copy = {
     /** The server row on the first run, behind "Technische details": the URL stays for the smoke test, out of the default view. */
     server: "Server",
     technical: "Technical details",
-    model: "AI for this project",
+    model: "Default model",
     instructions: "Standing instructions",
     instructionsPlaceholder: "For example, write formally. Use our house style.",
   },
@@ -838,7 +841,7 @@ export const copy = {
       usage: "Usage",
       runMode: "What your agent may do",
       connections: "Connections",
-      defaultModel: "AI for this project",
+      defaultModel: "Default model",
       models: "Models",
       instructions: "Instructions",
       methods: "Skills",
@@ -892,7 +895,7 @@ export const copy = {
     },
     models: {
       title: "Model",
-      defaultModel: "AI for this project",
+      defaultModel: "Default model",
       defaultModelNone: "Choose automatically",
       inProject: "Models in this project",
       all: (total: number) => `All (${total})`,
@@ -1128,6 +1131,8 @@ export const copy = {
     never: "Not run yet",
     paused: "Paused",
     runNow: "Run now",
+    /** Why Run now waits: a routine without a model of its key cannot run (P4). */
+    runNeedsModel: `${CHOOSE_ANOTHER_MODEL} first`,
     pause: "Pause",
     resume: "Resume",
     resumed: "Routine resumed",
@@ -1184,7 +1189,7 @@ export const copy = {
     /** Unknown id in the hash (P-11, C6). */
     notFound: "This routine no longer exists",
     allRoutines: "All routines",
-    chooseModel: "Choose another model",
+    chooseModel: CHOOSE_ANOTHER_MODEL,
     editor: {
       /** Segmented labels that fit on one line (assessment P-4). */
       kinds: { once: "One-time", daily: "Daily", weekly: "Fixed days", interval: "Several per day" },
@@ -1586,11 +1591,11 @@ export const copy = {
       label: "My agent",
       preferences: "Preferences",
       preferencesRow: "Your preferences",
-      preferencesNone: "No preferences saved yet",
+      preferencesNone: "No preferences saved yet. Ask your agent to remember what you prefer.",
       preferencesOpen: "Open",
       privacy: "Private",
       chats: "Sessions",
-      chatsNone: "No sessions with your agent yet",
+      chatsNone: "No sessions with your agent yet. Choose New session to start one.",
       privateRepoLink: "Connect",
       /** The personal brain is required (delen-op-verzoek V1): its project stays, and it stays a brain. */
       required: "You cannot remove or archive your agent: every Bonzai session uses it.",
@@ -1789,7 +1794,7 @@ export const copy = {
       budget_exceeded: { text: "The access code budget is exhausted", action: "Increase budget" },
       rate_limited: { text: "The server is receiving too many requests for a moment", action: "Retry" },
       litellm_unreachable: { text: "The server is not reachable", action: "Retry" },
-      model_unavailable: { text: "This model is not available for this access code", action: "Choose another model" },
+      model_unavailable: { text: "This model is not available for this access code", action: CHOOSE_ANOTHER_MODEL },
       unknown: { text: "The response failed", action: "Retry" },
     } satisfies Record<ChatErrorKind, { text: string; action: string }>,
   },

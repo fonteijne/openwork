@@ -215,4 +215,15 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   een routine zonder model vraagt overal "Choose another model" (C2). De werkwijzen van Bonzai (de commando's, de skill
   en de agent zelf) hebben hun Engelse naam en beschrijving in `copy` (`copy.settings.methods`): de beschrijving in hun
   eigen bestand is voor de agent en in zijn taal (V3-2). En de werkplek is gepositioneerd, zodat tekst die alleen voor
-  schermlezers is (`sr-only`) binnen de werkplek blijft en het venster niet hoger maakt dan het scherm.
+  schermlezers is (`sr-only`) binnen de werkplek blijft en het venster niet hoger maakt dan het scherm. In de vierde
+  ronde: "Show 5 more" in plaats van "More 5" (een label begint met het werkwoord); de lege staten van My agent zeggen
+  hoe je ze vult (C6); het standaardmodel van een project heet overal "Default model"; een routine zonder model is
+  geblokkeerd, geen beslissing: het pictogram is neutraal en Run now staat er met een slot en de reden (C5, P4); een
+  routine op `#/routines` zegt in de balk "Routines / <naam>" (`Crumbs`, zoals de projectpagina's); Session info is
+  292px breed met hoeken van 14px, zoals het ontwerp. Niet overgenomen: een volgende stap naast "Failed" op Projects
+  (de tweede regel is al de link naar de sessie die mislukte, en die zegt wat er gebeurde en wat je kunt doen); de
+  instructie van een routine op wit (het is de vraag van de gebruiker, en die heeft in het ontwerp het warme vlak);
+  "sync" vermijden (het woord van de clouddiensten zelf); en een ander voorbeeld in het veld voor een map buiten het
+  project (het veld wil een pad). **Nog open:** `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
+  `/`-menu, waar dezelfde werkwijze twee keer kan staan. Alleen `/share` tonen kan, maar dat verandert besluit A26
+  (beide namen staan in de lijsten); dat beslist de eigenaar.
