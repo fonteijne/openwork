@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { suggestedServiceLabel } from "~/lib/service-labels";
+
 import { BackendError } from "../types";
 import { createLiveBackend } from "./index";
 
@@ -8,7 +10,7 @@ import { createLiveBackend } from "./index";
 type Call = { method: string; path: string; body: unknown; host: boolean };
 
 function server(options: {
-  capabilities?: { personalConnections: boolean } | "missing" | "offline";
+  capabilities?: { personalConnections: boolean; suggestions?: unknown } | "missing" | "offline";
   items?: unknown[];
   off?: Record<string, string[]>;
   /** Engine status per project and engine name. */
@@ -75,6 +77,35 @@ describe("live: the release switch", () => {
     ];
     for (const refusal of refusals) await expect(refusal).rejects.toMatchObject({ code: "unsupported" });
     expect(fake.calls.slice(before)).toEqual([]);
+  });
+});
+
+describe("live: the connections the build suggests", () => {
+  const entry = (name: string) => ({ name, label: name.toUpperCase(), url: `https://mcp.example.test/${name}/mcp` });
+
+  it("come with the capabilities, in the server's order, with the switch on or off, and their names are handed to the labels", async () => {
+    for (const personalConnections of [true, false]) {
+      server({ capabilities: { personalConnections, suggestions: [entry("tickets"), entry("wiki")] } });
+      const backend = await createLiveBackend();
+      expect(backend.capabilities.suggestedConnections).toEqual([entry("tickets"), entry("wiki")]);
+      expect(suggestedServiceLabel("wiki")).toBe("WIKI");
+    }
+  });
+
+  it("leave out an entry that is not complete, and anything but a list is none", async () => {
+    server({ capabilities: { personalConnections: true, suggestions: [entry("tickets"), { name: "no-address", label: "No address" }, { name: "no-label", url: "https://mcp.example.test/mcp" }, "text", null, { ...entry("wiki"), label: 3 }] } });
+    expect((await createLiveBackend()).capabilities.suggestedConnections).toEqual([entry("tickets")]);
+    server({ capabilities: { personalConnections: true, suggestions: "tickets" } });
+    expect((await createLiveBackend()).capabilities.suggestedConnections).toEqual([]);
+  });
+
+  it.each(["missing", "offline"] as const)("are none from a server that does not answer (%s), and an older server's answer has none", async (capabilities) => {
+    server({ capabilities });
+    expect((await createLiveBackend()).capabilities.suggestedConnections).toEqual([]);
+    server({ capabilities: { personalConnections: true } });
+    const backend = await createLiveBackend();
+    expect(backend.capabilities.suggestedConnections).toEqual([]);
+    expect(suggestedServiceLabel("wiki")).toBeUndefined();
   });
 });
 

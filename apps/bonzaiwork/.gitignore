@@ -1,3 +1,5 @@
 dist-electron/
 resources/git/
 resources/.cache/
+# The build's settings file belongs outside the repository (scripts/build-env.mjs); this catches a copy made here.
+build.env

@@ -19,3 +19,22 @@ Definitions (`<state>/personal-connections.json`), each project's choices and th
 ## What to watch
 
 The server log line `Personal connections:` names the count and any store problem, never an address or command. A store that cannot be read registers nothing and answers `503 connections_store_unreadable`; the file is left for repair.
+
+## The suggested connections
+
+*Add connection* suggests the connections the build gives it, each with a fixed address: one tap adds it, and the person signs in with the button on its row. The list is a setting of the build, not of the repository, because the addresses are the team's own and this repository is public. It does not depend on the switch above: it is also the list in a project's own *Add connection*.
+
+Set it when the app is built, in the build settings file next to the LiteLLM address. The file is `~/.config/bonzaiwork/build.env`, outside the repository, and [`build.env.example`](../../../../apps/bonzaiwork/build.env.example) shows all of it; the list may span several lines:
+
+```sh
+BONZAIWORK_SUGGESTED_CONNECTIONS='[
+  { "name": "tickets", "label": "Tickets", "url": "https://mcp.example.test/tickets/mcp" }
+]'
+```
+
+The same variable in the environment of one build works too and wins over the file.
+
+- A JSON list of `{ "name", "label", "url" }`, shown in this order, at most 24. The name is lowercase letters, digits and hyphens: it is the connection's key. The label is what people see. The address is `https://` (plain `http://` only on this computer) and has no user name or password.
+- The build stops on an entry it cannot use and names its place in the list, never its content. Unset means the screen asks for a name and an address.
+- The packaged app keeps the list in its `build-config.json` and hands it to the server; in development, set the variable in the environment before starting the server.
+- The server logs only how many entries it ignored.

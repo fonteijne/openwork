@@ -147,7 +147,7 @@ export function PersonalConnectionsSection(props: { personalProjectId: string; r
         )}
       </BrainSection>
       <SignInDialog signIn={signIn} />
-      <ConnectionDialog open={adding} onOpenChange={setAdding} scope={{ kind: "personal" }} />
+      <ConnectionDialog open={adding} onOpenChange={setAdding} scope={{ kind: "personal" }} taken={connections.data?.map((connection) => connection.name)} />
       <ConnectionDialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} scope={{ kind: "personal" }} editing={editing} />
       <ConnectionDetails connection={details} onClose={() => setDetails(null)} />
       <ConfirmDialog

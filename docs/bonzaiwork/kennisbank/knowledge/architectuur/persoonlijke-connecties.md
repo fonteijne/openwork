@@ -23,7 +23,10 @@ sources:
   - id: bewijs
     resource: ../../../../../packages/bonzaiwork-connections/e2e/connections.e2e.ts
     title: "De end-to-end test op de echte engine"
-generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
+  - id: suggesties
+    resource: ../../../../../packages/bonzaiwork-connections/src/suggestions.ts
+    title: "suggestions.ts: de voorgestelde connecties uit de build"
+generated: {by: claude-sonnet-5-5, at: 2026-12-19T07:57:34.557Z}
 status: draft
 ---
 # Persoonlijke connecties
@@ -44,6 +47,7 @@ hem voor zichzelf uitzet. Er is geen schakelaar per chat.[^spec] Het begrip staa
 | de naam `my_<naam>` en de regel voor namen | `packages/bonzaiwork-policy/src/personal-connections.ts` |
 | de naad in de server: `engineMcp` en `syncEngineMcp` | `apps/server/src/downstream-hooks.ts`, `engine-v2-preview.ts` (`syncKnownMcp`) |
 | de app: de sectie in My agent en de groep *From My agent* in Access | `apps/bonzaiwork/src/features/settings/personal-connections.tsx` |
+| wat *Add connection* voorstelt: een instelling van de build | `packages/bonzaiwork-connections/src/suggestions.ts`, `apps/bonzaiwork/scripts/build-electron-entry.mjs`, `apps/bonzaiwork/desktop-main/main.ts` |
 | het bewijs: de end-to-end test, de meting op de engine en de schermen | `packages/bonzaiwork-connections/e2e`, `scripts/bonzaiwork/spikes/connections/`, `docs/bonzaiwork/specs/personal-connections/screenshots/` |
 
 ## Hoe een connectie een project bereikt
@@ -66,6 +70,14 @@ beurt, ook in een chat die al open was, en de dienst ziet niets. Andere projecte
 waren; weer aanzetten brengt hem terug zonder opnieuw aanmelden.[^spec][^routes]
 
 Beschikbaar is niet toegestaan: een regel die eerst vraagt, vraagt nog steeds.[^spec]
+
+## Wat *Add connection* voorstelt
+
+De lijst met voorgestelde connecties (een naam, een label en een vast adres) komt uit de build, niet uit de repo:
+`BONZAIWORK_SUGGESTED_CONNECTIONS` bij het bouwen (uit het [bouwbestand buiten de repo](../besluiten/platform/bouwinstellingen-in-een-bestand.md) of de omgeving), ingebakken in `build-config.json` en door de server meegestuurd met de
+capabilities, ook als de schakelaar uit staat. Eén tik voegt zo'n connectie toe; daarna meldt de gebruiker zich aan met de
+knop op de rij. Wat al in de lijst staat, wordt niet opnieuw voorgesteld, en zonder lijst vraagt het scherm om een naam en een
+adres.[^suggesties]
 
 ## Wat dicht blijft
 
@@ -90,6 +102,7 @@ andere project de connectie blijft gebruiken.[^bewijs] Wat wel en niet bewezen i
 - [Een persoonlijke connectie beheer je één keer en staat in elk project aan](../besluiten/functies/persoonlijke-connecties-staan-overal-aan.md)
 - [Uitzetten haalt de connectie uit de engine van dat project](../besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md)
 - [Persoonlijke connecties hebben een eigen opslag en een eigen naam in de engine](../besluiten/platform/persoonlijke-connecties-eigen-opslag-en-naam.md)
+- [De voorgestelde connecties komen uit de build, niet uit de repo](../besluiten/functies/voorgestelde-connecties-komen-uit-de-build.md)
 
 Zie ook [Server-hooks](server-hooks.md) en [Engine v2](engine-v2.md#connecties-per-map).
 
@@ -99,3 +112,4 @@ Zie ook [Server-hooks](server-hooks.md) en [Engine v2](engine-v2.md#connecties-p
 [^routes]: `packages/bonzaiwork-connections/src/hooks.ts`: de routes en `engineMcp`.
 [^registratie]: `apps/server/src/engine-v2-preview.ts`: `reconcileWorkspaceMcp` en `syncKnownMcp`.
 [^bewijs]: `packages/bonzaiwork-connections/e2e/connections.e2e.ts`.
+[^suggesties]: `packages/bonzaiwork-connections/src/suggestions.ts`; Specification AC-19; Plan §2.8.

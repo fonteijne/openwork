@@ -2,13 +2,18 @@
 
 ## 2026-12-19
 * **Update**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/central-personal-connections-toggle
+* **Creation**: [Persoonlijke connecties](architectuur/persoonlijke-connecties.md) - sessie op t3/central-personal-connections-toggle
+* **Update**: [Releasestroom](architectuur/release-stroom.md) - sessie op t3/central-personal-connections-toggle
+* **Creation**: [De voorgestelde connecties komen uit de build, niet uit de repo](besluiten/functies/voorgestelde-connecties-komen-uit-de-build.md) - sessie op t3/central-personal-connections-toggle
+* **Creation**: [Bouwinstellingen staan in één bestand buiten de repo](besluiten/platform/bouwinstellingen-in-een-bestand.md) - sessie op t3/central-personal-connections-toggle
 
 ## 2026-12-18
+* **Creation**: [Persoonlijke connecties](architectuur/persoonlijke-connecties.md) - sessie op t3/central-personal-connections-toggle
+* **Creation**: [De voorgestelde connecties komen uit de build, niet uit de repo](besluiten/functies/voorgestelde-connecties-komen-uit-de-build.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [BonzaiWork in één schema](architectuur/overzicht.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op t3/central-personal-connections-toggle
-* **Creation**: [Persoonlijke connecties](architectuur/persoonlijke-connecties.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Persoonlijke connectie](begrippen/persoonlijke-connectie.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Een persoonlijke connectie beheer je één keer en staat in elk project aan](besluiten/functies/persoonlijke-connecties-staan-overal-aan.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Persoonlijke connecties hebben een eigen opslag en een eigen naam in de engine](besluiten/platform/persoonlijke-connecties-eigen-opslag-en-naam.md) - sessie op t3/central-personal-connections-toggle

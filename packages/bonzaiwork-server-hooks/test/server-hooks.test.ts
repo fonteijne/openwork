@@ -67,7 +67,7 @@ test("personal connections are off by default and only the operator lock turns t
       const hooks = createCombinedHooks({ environment: { ...environment, BONZAIWORK_STATE_DIR: state }, litellm });
       const capabilities = hooks.routes.find((route) => route.method === "GET" && route.path === "/bonzaiwork/connections/capabilities");
       expect(capabilities?.auth).toBe("client");
-      expect(await (await capabilities?.handle(new Request("http://local/bonzaiwork/connections/capabilities"), {}))?.json()).toEqual({ personalConnections: expected });
+      expect(await (await capabilities?.handle(new Request("http://local/bonzaiwork/connections/capabilities"), {}))?.json()).toEqual({ personalConnections: expected, suggestions: [] });
       // Off means no entry for any folder, whatever is stored.
       expect(await hooks.engineMcp({ workspaceId: "ws_a", directory: join(state, "a") })).toEqual({});
     }

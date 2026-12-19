@@ -2,6 +2,7 @@
 
 * [Alleen de v2-engine](alleen-engine-v2.md) - De UI praat uitsluitend met /workspace/:id/opencode2; het model wordt per gesprek gekozen, met defaultModel uit /bonzaiwork/status.
 * [App-naam Bonzai (was BonzaiWork)](app-naam.md) - App-naam Bonzai (sinds V3-14; was BonzaiWork), prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. Signing en updater-host staan nog open.
+* [Bouwinstellingen staan in één bestand buiten de repo](bouwinstellingen-in-een-bestand.md) - Wat een build inbakt (LiteLLM-URL, voorgestelde connecties, later het updatetoken) staat in ~/.config/bonzaiwork/build.env, buiten de openbare repo; de omgeving van één build wint.
 * [Builder-config als .mjs](builder-config-mjs.md) - De electron-builder-config is apps/desktop/electron-builder.bonzaiwork.mjs: hij leest upstream's YAML en vervangt alleen UI, entry, identiteit, iconen en publish.
 * [Claude Code-integratie niet met een eigen route weigeren](claude-agent-niet-weigeren.md) - De ingebouwde claude-agent-provider blijft dicht via de engine-policy en OPENCODE_CLAUDE_PATH; geen nieuwe hook om /opencode2/api/integration/* te weigeren.
 * [De app heet pas na 'ready' BonzaiWork](naam-pas-na-ready.md) - Op macOS zet de UI de naam in de menubalk na de start op BonzaiWork, via upstream's eigen brandingcommando; vóór 'ready' blijft de naam OpenWork, zodat de bewaarde LiteLLM-keys leesbaar blijven.

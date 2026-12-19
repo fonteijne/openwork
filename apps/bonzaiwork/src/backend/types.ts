@@ -90,7 +90,15 @@ export type Capabilities = {
    * (docs/bonzaiwork/specs/personal-connections). Off: connections stay per project.
    */
   personalConnections: boolean;
+  /**
+   * What "Add connection" offers, in this order: a fixed address each, added in one step. The list is a setting of
+   * the build (its addresses are the team's own, so never in the repository); without it the person types an address.
+   */
+  suggestedConnections: readonly SuggestedConnection[];
 };
+
+/** A connection the build suggests: its name (the key), what people call it, and its address. */
+export type SuggestedConnection = { name: string; label: string; url: string };
 
 // ---------------------------------------------------------------------------
 // Projects

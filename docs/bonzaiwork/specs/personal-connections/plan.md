@@ -74,13 +74,23 @@ Declared in `packages/features/src/registry.ts` before any code uses it: self-ho
 
 ### 2.7 The app
 
-- `backend/types.ts`: `Capabilities.personalConnections`; `Backend.personalConnections` with `list(projectId)`, `add`, `update`, `remove`, `reconnect`, `setEnabled(projectId, name, on)`, `signIn(projectId, name, …)`; `Connection.scope` gains `"personal"`.
+- `backend/types.ts`: `Capabilities.personalConnections` and `Capabilities.suggestedConnections` (§2.8); `Backend.personalConnections` with `list(projectId)`, `add`, `update`, `remove`, `reconnect`, `setEnabled(projectId, name, on)`, `signIn(projectId, name, …)`; `Connection.scope` gains `"personal"`.
 - `backend/live/index.ts`: the new namespace over the routes above; status comes from the project's engine statuses for `my_<name>`, mapped by the same function that maps a project connection's status (extracted, not copied).
 - `backend/demo/`: the same namespace over `localStorage`, so the headless proof runs without a server.
 - `features/settings/connections.tsx`: the row, status chip, add dialog and technical-details dialog become shared between project and personal lists. A project connection behaves exactly as before.
 - My agent page: a *Connections* section (after Skills), with the reach sentence and the migration line.
 - Project settings → Access: below the project's own connections, a *From My agent* group with the switch; locked on in My agent's own project with the reason (DESIGN P4).
+- The add screen lists `Capabilities.suggestedConnections` and nothing else; `lib/service-labels.ts` hands the build's labels to `connectionLabel` and to the chat's tool steps, which name a personal connection by its own name and never `my_…` (§2.8).
 - Texts live in `copy.ts` next to the existing connection texts. DESIGN rules cited in the PR: P1 (state, not UI explanation), P3 (MCP only in technical details), P4 (locked switch with a reason), P9 (the add screen names the action and its reach), P10 (screenshots).
+
+### 2.8 The suggested connections
+
+The add screen used to suggest five services from a list in the app's source. They are not supported, so they are gone; the screen now suggests what the build gives it (AC-19).
+
+- **A build setting, not source.** The addresses are the team's own services, and this repository is public. They follow the pattern of the LiteLLM address (decision O3): `BONZAIWORK_SUGGESTED_CONNECTIONS` when the app is built, a JSON list of `{ name, label, url }`. Nobody types it on a command line: the build takes it, with the LiteLLM address and the other baked settings, from the build settings file outside the repository (`~/.config/bonzaiwork/build.env`, read by `scripts/build-env.mjs`; `apps/bonzaiwork/build.env.example` shows it with made-up addresses), or from the environment of one build, which wins. `scripts/build-electron-entry.mjs` reads it with `readSuggestions` (`conn/src/suggestions.ts`), stops the build on an unusable entry, and writes the list to `build-config.json`. The desktop entry (`desktop-main/main.ts`) hands it to the server as the same variable. The repository holds no real address: the tests and the demo use made-up `example.test` addresses.
+- **One reader on both sides.** `readSuggestions` never throws. The server reads the variable once, serves the usable entries with `GET /bonzaiwork/connections/capabilities` (also with the flag off: it is the list of any *Add connection*, in a project too), and logs only how many entries it ignored, never an address.
+- **The app.** Both backends put the list in `Capabilities.suggestedConnections` and hand the labels to `lib/service-labels.ts`. The add dialog shows the entries that are not in the list yet; a tap calls the ordinary add with the fixed address, so every rule of AC-18 applies unchanged. With none to show it opens the form.
+- **Names that were suggested before** (`notion`, `linear`, `github`, `atlassian`, `hubspot`) stay in the known labels, so a connection already added under them keeps its name.
 
 ## 3. Alternatives not taken
 
@@ -90,13 +100,16 @@ Declared in `packages/features/src/registry.ts` before any code uses it: self-ho
 | A disabled same-name entry in each project's own row as the off switch | Indistinguishable from a project's own connection of that name; merges by name (AC-8); leaves copies after removal. |
 | Plain name as engine name | Silent shared sign-in with a project connection of the same name and address (M-5). |
 | Per-chat deny rules as the only mechanism | Sub-tasks may not inherit them (OV-4), needs a change to every admission path, and a chat created before the rule would need patching. Used later as a second layer (§7). |
+| The suggested addresses in the app's source | The repository is public and the addresses are the team's own; a build setting is how this build already carries its other installation-specific values (O3). |
+| The list on the command line of every build | A long JSON value pasted into each build command is easy to get wrong and ends up in shell history; one file holds the build's settings once. |
+| That file inside the repository, ignored by git | Every worktree would need its own copy, `git clean -x` removes it, and `git add -f` or a renamed copy can still publish it; outside the repository there is nothing to publish. |
 | A gateway that proxies the service and checks the project per call | Re-implements sign-in and the transport. Much larger than the guarantee needs. |
 | Blocking every prompt on a fresh upkeep run | Slows every turn and every unrelated connection; the switch itself already waits for the one removal that matters. |
 
 ## 4. Files
 
-**New, Bonzai-owned:** `conn/` (`src/` store, validation, hooks and routes; `test/`; `e2e/`), `packages/bonzaiwork-policy/src/personal-connections.ts` and its test, `app/backend/demo/personal-connections.ts`, `app/features/settings/personal-connections.tsx` and its tests, `app/backend/live/personal-connections.test.ts`, `scripts/bonzaiwork/spikes/connections/` (synthetic service, engine probe, screen capture), this folder.
-**Changed in our own area:** `packages/bonzaiwork-policy/src/index.ts`, `packages/bonzaiwork-server-hooks` (combine, flag), `app/` (types, queries, live and demo backends, copy, the connections settings, My agent page, project access and overview), `apps/bonzaiwork/README.md`, `.github/workflows/bonzaiwork.yml` (typecheck, test and e2e steps), `docs/bonzaiwork/README.md`.
+**New, Bonzai-owned:** `conn/` (`src/` store, validation, suggestions, hooks and routes; `test/`; `e2e/`), `app/lib/service-labels.ts`, `packages/bonzaiwork-policy/src/personal-connections.ts` and its test, `app/backend/demo/personal-connections.ts`, `app/features/settings/personal-connections.tsx` and its tests, `app/backend/live/personal-connections.test.ts`, `apps/bonzaiwork/scripts/build-env.mjs` and its test, `apps/bonzaiwork/build.env.example`, `scripts/bonzaiwork/spikes/connections/` (synthetic service, engine probe, screen capture), this folder.
+**Changed in our own area:** `packages/bonzaiwork-policy/src/index.ts`, `packages/bonzaiwork-server-hooks` (combine, flag), `app/` (types, queries, live and demo backends, copy, the connections settings, My agent page, project access and overview), `apps/bonzaiwork/scripts/build-electron-entry.mjs`, `apps/bonzaiwork/scripts/package.mjs` and `apps/bonzaiwork/desktop-main/main.ts` (the suggested connections are baked in and handed to the server; both scripts read the build settings file), `apps/bonzaiwork/.gitignore`, `.github/workflows/bonzaiwork.yml` (typecheck, test and e2e steps), `docs/bonzaiwork/README.md`.
 **In upstream folders, all listed in PATCHES.md:** `server/downstream-hooks.ts` and its test (our own files in an upstream folder), `server/engine-v2-preview.ts` (one import, one merged line, one method), `packages/features/src/registry.ts`, the generated `packaging/helm/openwork-ee/values.yaml` and `values.schema.json`, and one new test file, `apps/server/test/downstream-engine-mcp.test.ts`, kept apart so that no further upstream test file is patched. `pnpm-lock.yaml` gains the new package's importer. The patch check passes with the patched-file count unchanged (12; the warning above ten existed before).
 
 ## 5. Proof: where each case is shown
@@ -108,6 +121,8 @@ Declared in `packages/features/src/registry.ts` before any code uses it: self-ho
 | Real engine facts | [`engine-probe.mjs`](../../../../scripts/bonzaiwork/spikes/connections/engine-probe.mjs) | `bun scripts/bonzaiwork/spikes/connections/engine-probe.mjs` | M-1 … M-7 on OpenCode 2.2.6 with a stand-in model and synthetic plain and OAuth servers, through the script tool and with tools offered one by one |
 | Real stack, product path | [`conn/e2e/connections.e2e.ts`](../../../../packages/bonzaiwork-connections/e2e/connections.e2e.ts) | `pnpm --filter @bonzaiwork/connections e2e` | AC-1, 3, 4, 5, 6, 8, 10, 11, 13, 14, 18 on the real server, its real hooks bundle and the real pinned engine, through the project's engine route; two projects (a third made later), three server starts (switch on, off, on), a stand-in model that calls tools, a synthetic OAuth service |
 | Server rules | `conn/test/*.test.ts` | `pnpm --filter @bonzaiwork/connections test` | store, validation, every route, the flag, the hook per owning project, the shared folder, rollback of a failed off, no secrets in logs or store (AC-11, 13 … 18) |
+| Build setting | `conn/test/suggestions.test.ts` and [`build-electron-entry.mjs`](../../../../apps/bonzaiwork/scripts/build-electron-entry.mjs) | `pnpm --filter @bonzaiwork/connections test`; then `BONZAIWORK_LITELLM_BASE_URL=https://litellm.example.test BONZAIWORK_SUGGESTED_CONNECTIONS='<made-up list>' node apps/bonzaiwork/scripts/build-electron-entry.mjs` and remove `apps/bonzaiwork/dist-electron` | AC-19: how the list is read and checked; the build bakes a good list, stops on an unusable entry and bakes none when it is unset |
+| Build settings file | [`build-env.test.mjs`](../../../../apps/bonzaiwork/scripts/build-env.test.mjs) | `node --test apps/bonzaiwork/scripts/build-env.test.mjs`; then `BONZAIWORK_BUILD_ENV=<made-up file> node apps/bonzaiwork/scripts/build-electron-entry.mjs` and remove `apps/bonzaiwork/dist-electron` | where the file is, that the environment wins, that a file others can read, a missing named file and any name that is not `BONZAIWORK_*` stop the build without showing a value, and that the committed example is read as written and holds only made-up addresses |
 | Seam | `apps/server/test/downstream-hooks.test.ts`, `apps/server/test/downstream-engine-mcp.test.ts` and the existing `engine-v2-mcp-*.test.ts` | `cd apps/server && bun test test/downstream-hooks.test.ts test/downstream-engine-mcp.test.ts test/engine-v2-mcp-reconciliation.test.ts test/engine-v2-mcp-mapping.test.ts` | the hook's entries are registered per folder, removed when the hook stops giving them or fails, never override a project's own entry, and `syncEngineMcp` reports only the named connections |
 | App logic | `app/backend/live/personal-connections.test.ts` | `pnpm --filter @bonzaiwork/app test` | the routes, status mapping from the engine's own statuses, sign-in under the reserved name, everything refused with the flag off |
 | App UI, component | `app/features/settings/personal-connections.test.tsx`, `app/features/brain/personal-page.test.tsx` | same | AC-1 (screens), 2, 4, 7, 9, 12, 13 and the locked switch; the whole workflow on the demo backend; a live-backend sign-in over mocked routes; a source guard that no chat, shell or session file mentions a personal connection (AC-12) |
@@ -154,24 +169,27 @@ Open before building (OV-4): whether sub-tasks inherit a chat's rules. Until mea
 
 ## 9. Results
 
-Everything below ran on 18 December 2026 on this working tree (uncommitted, not pushed), offline, with the cached pinned engine (`OPENWORK_OPENCODE2_BIN`), synthetic services and stand-in models only. Nothing real was contacted and the installed app was not started.
+Everything below ran on 18 December 2026, offline, with the cached pinned engine (`OPENWORK_OPENCODE2_BIN`), synthetic services and stand-in models only. Nothing real was contacted and the installed app was not started. The cases AC-1 to AC-18 were first run on the tree of the first push; AC-19 (the build's suggestions) came after, and the lanes below were run again on the tree that has it, except the engine probe, which does not touch it. The build settings file (§2.8) came last, on 19 December 2026; its rows say so.
 
 ### 9.1 Runs
 
 | Lane | Command | Result |
 |---|---|---|
 | Real engine facts | `bun scripts/bonzaiwork/spikes/connections/engine-probe.mjs` | 23 checks ok, none unexpected (M-1 … M-7, OpenCode 2.2.6) |
-| Real stack | `pnpm --filter @bonzaiwork/connections e2e` | **passed, 57 checks** (real server, hooks bundle and engine; three server starts) |
-| Server rules | `pnpm --filter @bonzaiwork/connections test` | 42 pass |
+| Real stack | `pnpm --filter @bonzaiwork/connections e2e` | **passed, 59 checks** (real server, hooks bundle and engine; three server starts) |
+| Server rules | `pnpm --filter @bonzaiwork/connections test` | 54 pass |
 | Policy names | `pnpm --filter @bonzaiwork/policy test` | 32 pass |
 | Combined hooks | `pnpm --filter @bonzaiwork/server-hooks test` | 9 pass |
 | Server seam | `cd apps/server && bun test test/downstream-hooks.test.ts test/downstream-engine-mcp.test.ts test/engine-v2-mcp-reconciliation.test.ts test/engine-v2-mcp-mapping.test.ts` | 28 pass |
-| App | `pnpm --filter @bonzaiwork/app test` | 87 files, 828 tests pass |
+| App | `pnpm --filter @bonzaiwork/app test` | 87 files, 841 tests pass |
 | Types | `pnpm --filter <package> typecheck` for policy, server-hooks, litellm, brains, routines, today, feedback, connections, app, `@openwork/features`, `openwork-server` | all exit 0 |
 | Flag registry | `node scripts/features-sync.mjs --check` | in sync (the Helm render check is skipped: `helm` is not installed here) |
 | Patch list | `node scripts/bonzaiwork/check-patches.mjs` | passed, 12 patched upstream files as before. It reads `HEAD`, so it ran once on a temporary commit that was undone; the test added to the e2e since then is a Bonzai-owned file |
 | Existing engine lane | `pnpm --filter @bonzaiwork/litellm e2e` | passed, which shows the lane runs offline on this machine |
-| Headless screens | Vite + `capture-screens.mjs` | 15 screenshots, no console errors or warnings |
+| Headless screens | Vite + `capture-screens.mjs` | 15 screenshots, made again with the suggestions; no console errors or warnings |
+| Build setting | `node apps/bonzaiwork/scripts/build-electron-entry.mjs` with a made-up list, an unusable one and none | baked into `build-config.json`; stopped with "Suggestion 1 has no valid name."; baked as an empty list. The output folder was removed afterwards |
+| Build settings file (19 Dec) | `node --test apps/bonzaiwork/scripts/build-env.test.mjs` | 11 pass; each of three rules (the environment wins even when empty, only `BONZAIWORK_*` names, a private file) was broken on purpose and its test failed |
+| Build from the file (19 Dec) | `node apps/bonzaiwork/scripts/build-electron-entry.mjs` with a made-up file named by `BONZAIWORK_BUILD_ENV`, found under a made-up home folder, overridden by the environment, and with no file at all | baked from the file; found at the usual place; the environment's LiteLLM address won while the file still gave the list; with neither, stopped with the existing message. A foreign name, a file others can read and a missing named file each stopped it with a message that names the path and the name, never a value. `package.mjs` stopped at once without settings. The output folder was removed afterwards |
 
 Not run: the packaged desktop app, a real model, a real OAuth service, the `@openwork/app` suites (untouched), the brains and litellm unit tests (untouched).
 
@@ -199,19 +217,20 @@ Not run: the packaged desktop app, a real model, a real OAuth service, the `@ope
 | AC-16 Authority is the owning project | yes | Server: the decision comes from the project in the route, never the folder; an unknown project or connection is refused. E2E: the same refusal | |
 | AC-17 Two projects in one folder | partly | Server: off in either project removes it from the folder both use, also through a link | Not on the engine; not the per-conversation layer (BG-1, §7) |
 | AC-18 No secrets in the wrong places | yes | E2E: no token, refresh token or code in the store, the log or any project folder; no address secret in the log; the store is `0600`. Server: only name, kind and address are accepted or logged | |
+| AC-19 The build's suggestions | yes | E2E: the real server's capabilities carry the build's usable suggestion and drop the unusable one, with the switch on and off, and the dropped address is nowhere in the log, the store or a project folder. Server: `suggestions.test.ts` (rules, order, at most 24, https only, problems name the place and never the content) and the capabilities in `hooks.test.ts`. UI: the add screen lists the build's suggestions in order and none of the old five, adds one in a step with its fixed address, does not offer one again, opens the form when nothing is left, is the same in a project, and keeps the labels of connections added under the old names; the chat's tool steps name a personal connection by its own name. Build: `build-electron-entry.mjs` bakes a made-up list into `build-config.json`, stops on an unusable entry and bakes none when it is unset. Shots 02, 13 | The packaged app: the desktop entry's hand-over of the list to the server was read, not run in Electron. The real list, which by design is not in the repository |
 
 Screens (synthetic demo data, from `screenshots/`; [DESIGN.md](../../../../DESIGN.md) P10):
 
 | Image | Shows | Case |
 |---|---|---|
 | `01-my-agent-empty.png` | My agent → Connections with nothing yet; the reach is said in the empty list | AC-2, 9 |
-| `02-add-reach-first.png` | Add connection: where it will be available and where to turn it off, before any service is chosen | AC-2, 9 |
+| `02-add-reach-first.png` | Add connection: where it will be available and where to turn it off, before any service is chosen, then the build's suggestions (made-up addresses in the demo) | AC-2, 9, 19 |
 | `03-added-needs-sign-in.png`, `04-signing-in.png`, `05-connected.png` | Added once, signed in once, connected | AC-1 |
 | `06-project-a-on.png`, `07-project-b-on-by-default.png` | Two projects, on by default, beside each project's own connections | AC-1, 8 |
 | `08-project-b-off.png`, `09-project-a-still-on.png` | Off in one project only; nobody signed out | AC-3, 4 |
 | `10-project-b-on-again.png` | On again, connected, no new sign-in | AC-5 |
 | `11-my-agent-project-locked.png` | In My agent's own project the switch is locked on, with the reason | OV-1 |
-| `12-dark-project-off.png`, `13-phone-add-reach-first.png` | Dark theme; phone width | DESIGN P10 |
+| `12-dark-project-off.png`, `13-phone-add-reach-first.png` | Dark theme; phone width (the add screen with the suggestions) | DESIGN P10 |
 | `14-flag-off-my-agent.png`, `15-flag-off-project.png` | Switch off: no Connections section, no *From My agent* group | AC-13 |
 
 ### 9.3 What the engine-level test proves

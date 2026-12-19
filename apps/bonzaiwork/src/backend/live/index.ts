@@ -47,8 +47,9 @@ import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget,
 import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
-import { bool, data, field, items, list, num, rec, str, strings } from "./read";
+import { bool, data, field, items, list, num, rec, str, strings, suggestedConnections } from "./read";
 import { isReasoningEffort, personalConnectionEngineName, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { setSuggestedServiceLabels } from "~/lib/service-labels";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -254,11 +255,15 @@ const AGENT_NAMES: Record<string, { name: string; description: string }> = {
 export async function createLiveBackend(): Promise<Backend> {
   // whenStarting: a request that meets "engine not running" waits for engineReady() (below).
   const connection: Connection = { ...(await resolveConnection()), whenStarting: () => engineReady() };
-  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer, personalConnections, knowledge] = await Promise.all([
+  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer, connectionsOnServer, knowledge] = await Promise.all([
     probe(connection, "/bonzaiwork/projects"), probe(connection, "/bonzaiwork/routines"), probe(connection, "/bonzaiwork/brains"),
     probe(connection, "/bonzaiwork/today/settings"), probe(connection, "/bonzaiwork/harness"),
-    // The release switch lives on the server; an older server has no such route, which is off.
-    request(connection, "/bonzaiwork/connections/capabilities", { timeoutMs: 5_000 }).then((payload) => bool(payload, "personalConnections") === true, () => false),
+    // The release switch and the build's suggested connections live on the server; an older server has no such
+    // route: the switch is off and nothing is suggested.
+    request(connection, "/bonzaiwork/connections/capabilities", { timeoutMs: 5_000 }).then(
+      (payload) => ({ on: bool(payload, "personalConnections") === true, suggestions: suggestedConnections(payload) }),
+      () => ({ on: false, suggestions: [] }),
+    ),
     request(connection, "/bonzaiwork/brains/capabilities", { timeoutMs: 5_000 }).then((payload) => {
       const teamKnowledge = bool(payload, "teamKnowledge");
       const remotePersonalStorage = bool(payload, "remotePersonalStorage");
@@ -285,8 +290,10 @@ export async function createLiveBackend(): Promise<Backend> {
     sharing: false,
     links: metaOnServer ? "server" : "device",
     harness: brainsOnServer && harnessOnServer,
-    personalConnections,
+    personalConnections: connectionsOnServer.on,
+    suggestedConnections: connectionsOnServer.suggestions,
   };
+  setSuggestedServiceLabels(capabilities.suggestedConnections);
 
   const workspaces = new Map<string, Workspace>();
   /** Live run state per chat, from the event stream; list reads and the attention poll keep it fresh. */
