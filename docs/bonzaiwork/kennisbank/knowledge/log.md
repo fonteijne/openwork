@@ -1,5 +1,8 @@
 # Logboek
 
+## 2026-12-19
+* **Update**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/central-personal-connections-toggle
+
 ## 2026-12-18
 * **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [BonzaiWork in één schema](architectuur/overzicht.md) - sessie op t3/central-personal-connections-toggle
@@ -8,7 +11,6 @@
 * **Creation**: [Persoonlijke connecties](architectuur/persoonlijke-connecties.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Persoonlijke connectie](begrippen/persoonlijke-connectie.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Een persoonlijke connectie beheer je één keer en staat in elk project aan](besluiten/functies/persoonlijke-connecties-staan-overal-aan.md) - sessie op t3/central-personal-connections-toggle
-* **Creation**: [Eerst een spec en een plan met genummerde acceptatiegevallen, dan bouwen](besluiten/platform/eerst-spec-en-plan-dan-bouwen.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Persoonlijke connecties hebben een eigen opslag en een eigen naam in de engine](besluiten/platform/persoonlijke-connecties-eigen-opslag-en-naam.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Uitzetten haalt de connectie uit de engine van dat project](besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/7c6940b9
