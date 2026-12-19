@@ -58,6 +58,20 @@ export type DownstreamEnginePolicy = {
   effect: "allow" | "deny";
 };
 
+/**
+ * Where a new conversation of a local workspace runs, when that is not the workspace's own folder.
+ * `directory` is the folder the engine runs it in; the conversation's home stays the workspace's folder
+ * (opencode-v2-session-home.ts), so its chats, events, attachments and key stay the workspace's.
+ * `permissions` are native rules the engine keeps with the conversation; its sub-tasks and forks take them over.
+ */
+export type DownstreamSessionPlacement = {
+  directory: string;
+  permissions: DownstreamEnginePermission[];
+};
+
+/** An engine plugin the engine config loads (`plugins`): a folder as a file URL, and its options. */
+export type DownstreamEnginePlugin = { package: string; options?: Record<string, unknown> };
+
 export type DownstreamServerHost = {
   /** The port the server actually bound. */
   port: number;
@@ -145,6 +159,23 @@ export type DownstreamServerHooks = {
   engineHistoryDatabase?(): string | undefined;
   /** Rejects engine access when a downstream-owned workspace context is not safe to load. */
   assertEngineWorkspace?(workspace: { id: string; path: string }): Promise<void>;
+  /**
+   * Where a new conversation of this local workspace runs; null: in the workspace's own folder, as always.
+   * Asked once per new conversation, before it exists. A thrown error also means "in the workspace's own folder".
+   */
+  sessionPlacement?(workspace: { id: string; path: string }): Promise<DownstreamSessionPlacement | null>;
+  /**
+   * Text for one instruction entry of a conversation, asked before each turn (prompt, command, generate). `directory`
+   * is the folder the engine runs the conversation in. Null: no entry, and nothing changes.
+   */
+  sessionContext?(input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null>;
+  /** Engine plugins to load, read on every engine config write. */
+  enginePlugins?(): readonly DownstreamEnginePlugin[];
+  /**
+   * Whether conversations placed by `sessionPlacement` exist or may be made here (the hook is on, or was). Only then
+   * the server refuses a client's change of a conversation's native rules (`permissions`).
+   */
+  managesSessionRules?(): boolean;
   start?(host: DownstreamServerHost): Promise<void>;
 };
 
@@ -194,6 +225,26 @@ export function downstreamEnginePermissions(): DownstreamEnginePermission[] {
   return (active?.enginePermissions?.() ?? []).map((rule) => ({ ...rule }));
 }
 
+/** Engine plugins from the hooks, after the server's own. */
+export function downstreamEnginePlugins(): DownstreamEnginePlugin[] {
+  return (active?.enginePlugins?.() ?? []).map((plugin) => ({ ...plugin }));
+}
+
+/** Whether placed conversations exist or may be made, so their native rules (`permissions`) are the server's alone. */
+export function downstreamManagesSessionRules(): boolean {
+  return active?.managesSessionRules?.() ?? false;
+}
+
+/** The placement for a new conversation, or null for the workspace's own folder. Throws what the hook throws. */
+export async function downstreamSessionPlacement(workspace: { id: string; path: string }): Promise<DownstreamSessionPlacement | null> {
+  return (await active?.sessionPlacement?.(workspace)) ?? null;
+}
+
+/** The text for the instruction entry of a conversation's next turn, or null for none. Throws what the hook throws. */
+export async function downstreamSessionContext(input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null> {
+  return (await active?.sessionContext?.(input)) ?? null;
+}
+
 /**
  * The environment engine v2 selects its history from
  * (`resolveOpencodeHistoryDatabase`). Without a hook value, or with an
@@ -232,13 +283,17 @@ function isDownstreamRoute(value: unknown): value is DownstreamRoute {
 
 function isDownstreamServerHooks(value: unknown): value is DownstreamServerHooks {
   if (!isRecord(value)) return false;
-  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace } = value;
+  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace, sessionPlacement, sessionContext, enginePlugins, managesSessionRules } = value;
   return (allowedProviderIds === undefined || (Array.isArray(allowedProviderIds) && allowedProviderIds.every((id) => typeof id === "string")))
     && (routes === undefined || (Array.isArray(routes) && routes.every(isDownstreamRoute)))
     && (enginePolicies === undefined || typeof enginePolicies === "function")
     && (enginePermissions === undefined || typeof enginePermissions === "function")
     && (engineHistoryDatabase === undefined || typeof engineHistoryDatabase === "function")
     && (assertEngineWorkspace === undefined || typeof assertEngineWorkspace === "function")
+    && (sessionPlacement === undefined || typeof sessionPlacement === "function")
+    && (sessionContext === undefined || typeof sessionContext === "function")
+    && (enginePlugins === undefined || typeof enginePlugins === "function")
+    && (managesSessionRules === undefined || typeof managesSessionRules === "function")
     && (start === undefined || typeof start === "function");
 }
 

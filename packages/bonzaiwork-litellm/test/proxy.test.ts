@@ -8,6 +8,7 @@ import { createServerHooks, type ServerHost } from "../src/server-hooks.ts";
 
 const USER_KEY = "sk-user-virtual-key-0001";
 const WORKSPACE_KEY = "sk-workspace-virtual-key-0002";
+const ROOT_KEY = "sk-root-virtual-key-0003";
 const LOCAL = "bwk_local_test-token-value";
 
 type Seen = { url: string; authorization: string | undefined; body: string };
@@ -21,7 +22,7 @@ beforeAll(async () => {
     for await (const chunk of req) body += chunk;
     seen.push({ url: req.url ?? "", authorization: req.headers.authorization, body });
     const key = (req.headers.authorization ?? "").replace(/^Bearer /, "");
-    if (![USER_KEY, WORKSPACE_KEY].includes(key)) {
+    if (![USER_KEY, WORKSPACE_KEY, ROOT_KEY].includes(key)) {
       res.writeHead(401, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: { message: `Authentication Error, Invalid proxy server token passed. Received API Key = ${key}` } }));
       return;
@@ -140,6 +141,78 @@ describe("LiteLLM proxy", () => {
     const text = await response.text();
     expect(text).not.toContain(USER_KEY);
     expect(text).toContain("[redacted]");
+  });
+});
+
+// A chat that starts in the root of My agent for one project (docs/bonzaiwork/specs/project-chat-root/): the engine asks
+// for inference with the chat's id, and the conversation's home (not where the engine runs it) says whose key it is.
+describe("a chat that runs in the root of My agent", () => {
+  // The three workspaces: My agent itself (its own key), project Alpha (its own key), project Gamma (no key).
+  const homes: Record<string, string | null> = { ses_alpha: "ws_alpha", ses_beta: "ws_beta", ses_gamma: "ws_gamma", ses_agent: "ws_agent", ses_unknown: null };
+  async function projects(mode: "user" | "workspace" = "workspace") {
+    const store = new MemoryKeyStore();
+    await store.set({ kind: "workspace", workspaceId: "ws_agent" }, ROOT_KEY);
+    await store.set({ kind: "workspace", workspaceId: "ws_alpha" }, USER_KEY);
+    await store.set({ kind: "workspace", workspaceId: "ws_beta" }, WORKSPACE_KEY);
+    await store.set({ kind: "user" }, USER_KEY);
+    const resolver = mode === "user" ? new PerUserKeyResolver(store) : new PerWorkspaceKeyResolver(store);
+    return createLiteLLMProxy({ litellmBaseUrl: baseUrl, localToken: LOCAL, resolver, fetch: (input, init) => fetch(input, init), workspaceForSession: async (id) => homes[id] ?? null });
+  }
+  const turn = (session: string, marker: string, headers: Record<string, string> = {}) =>
+    engineRequest("chat/completions", { method: "POST", body: JSON.stringify({ stream: true, marker }), headers: { "x-opencode-session": session, ...headers } });
+  const drain = async (response: Response) => { await response.text(); return response; };
+
+  test("two projects at once: each request carries its own project's key, never the root's or the other's", async () => {
+    const handle = await projects();
+    const before = seen.length;
+    const responses = await Promise.all([
+      drain(await handle(turn("ses_alpha", "alpha-1"), { path: "chat/completions" })),
+      drain(await handle(turn("ses_beta", "beta-1"), { path: "chat/completions" })),
+      drain(await handle(turn("ses_alpha", "alpha-2"), { path: "chat/completions" })),
+      drain(await handle(turn("ses_beta", "beta-2"), { path: "chat/completions" })),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200, 200, 200]);
+    const keyOf = (marker: string) => seen.slice(before).find((entry) => entry.body.includes(`"marker":"${marker}"`))?.authorization;
+    expect([keyOf("alpha-1"), keyOf("alpha-2")]).toEqual([`Bearer ${USER_KEY}`, `Bearer ${USER_KEY}`]);
+    expect([keyOf("beta-1"), keyOf("beta-2")]).toEqual([`Bearer ${WORKSPACE_KEY}`, `Bearer ${WORKSPACE_KEY}`]);
+    expect(seen.slice(before).some((entry) => entry.authorization === `Bearer ${ROOT_KEY}`)).toBe(false);
+  });
+
+  test("a project without a key is refused; no request reaches LiteLLM with another workspace's key", async () => {
+    const handle = await projects();
+    const before = seen.length;
+    const refused = await handle(turn("ses_gamma", "gamma"), { path: "chat/completions" });
+    expect(refused.status).toBe(401);
+    expect((await refused.json()).error.code).toBe("litellm_key_missing");
+    expect(seen.length).toBe(before);
+  });
+
+  test("a chat whose home cannot be told has no key in the per-project mode, rather than the root's or a sibling's", async () => {
+    const handle = await projects();
+    const before = seen.length;
+    const refused = await handle(turn("ses_unknown", "unknown"), { path: "chat/completions" });
+    expect(refused.status).toBe(401);
+    expect((await refused.json()).error.code).toBe("litellm_key_missing");
+    expect(seen.length).toBe(before);
+  });
+
+  test("what the request says about a workspace does not choose the key", async () => {
+    const handle = await projects();
+    const before = seen.length;
+    const misleading = await handle(
+      engineRequest("chat/completions", { method: "POST", body: JSON.stringify({ stream: true, marker: "forged", workspaceId: "ws_agent", metadata: { workspace: "ws_agent" } }),
+        headers: { "x-opencode-session": "ses_alpha", "x-workspace-id": "ws_agent", "x-openwork-workspace-id": "ws_agent", "x-opencode-directory": "/the/root" } }),
+      { path: "chat/completions" },
+    );
+    await misleading.text();
+    expect(seen.slice(before).find((entry) => entry.body.includes('"marker":"forged"'))?.authorization).toBe(`Bearer ${USER_KEY}`);
+  });
+
+  test("with one key per person every chat uses it, in the root or not", async () => {
+    const handle = await projects("user");
+    const before = seen.length;
+    for (const session of ["ses_alpha", "ses_gamma", "ses_unknown", "ses_agent"]) await (await handle(turn(session, `person-${session}`), { path: "chat/completions" })).text();
+    expect(seen.slice(before).map((entry) => entry.authorization)).toEqual(Array(4).fill(`Bearer ${USER_KEY}`));
   });
 });
 

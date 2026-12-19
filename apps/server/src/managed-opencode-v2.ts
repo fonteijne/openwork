@@ -3,7 +3,7 @@ import { startupPhase } from "./startup-phase.js";
 import type { EnginePermissionRule } from "./managed-policy-rules.js";
 import { agentPermissionEngineV2Rules, type AgentPermissionRule, type EngineV2PermissionRule } from "./agent-permission-engine.js";
 import type { OrganizationMcpServers } from "./organization-mcp-names.js";
-import { downstreamEnginePermissions, downstreamEnginePolicies } from "./downstream-hooks.js";
+import { downstreamEnginePermissions, downstreamEnginePlugins, downstreamEnginePolicies } from "./downstream-hooks.js";
 import { nativeModelVariants } from "@openwork/types/cloud-model-fast";
 import { gatewayBase } from "./gateway-quota.js";
 import { openworkAgentPermissionsV2PluginPath, openworkAutoRouteV2PluginPath, openworkContextV2PluginPath, openworkGatewayQuotaV2PluginPath, openworkMcpResultsV2PluginPath, openworkMcpReadinessV2PluginPath, openworkProviderFiltersV2PluginPath, openworkProviderSyncV2PluginPath, openworkVisibleReasoningV2PluginPath } from "./openwork-extensions-plugin-path.js";
@@ -332,6 +332,7 @@ export function renderOpencodeV2Config(input: {
       package: pathToFileURL(input.agentPermissionsPluginDirectory).href,
       options: { rules: input.agentPermissionRules, organizationMcp: input.organizationMcp ?? {} },
     }] : []),
+    ...downstreamEnginePlugins(),
   ];
   // The engine applies the last matching rule, so the managed execution
   // denials come last: an agent permission exception never lifts them. The

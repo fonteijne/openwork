@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,6 +16,7 @@ import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, folderContains, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
+import { markRootChatsUsed, projectContext, projectFolderIn, rootPlacement, scopePluginLatch, scopePluginState, writeScopePlugin, type RootPlacement } from "./project-root.ts";
 import { checkProblemMessage, fetchProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
@@ -143,6 +144,13 @@ export type BrainsHooksOptions = {
   remotePersonalStorage?: boolean;
   /** The home folder the engine stops at (`engineFindsPersonal`); the laptop's own by default. */
   homeDirectory?: string;
+  /**
+   * New chats in a project run in the root of My agent, with the project's hub as context (docs/bonzaiwork/specs/project-chat-root/).
+   * Off by default; never with team knowledge.
+   */
+  projectRootChats?: boolean;
+  /** How long a new chat waits for the engine to say whether the scope plugin runs (default 5 s); a slower engine counts as "no". */
+  pluginCheckMs?: number;
 };
 
 /**
@@ -186,6 +194,9 @@ class TeamContextBlocked extends Error {
 const BODY_LIMIT = 64 * 1024;
 /** How long a finished job can still be asked about. */
 const JOB_KEPT_MS = 60 * 60_000;
+/** How long a new chat waits for the engine to confirm the scope plugin (measured: a location lists it about 300 ms after its first request), and how often it asks. */
+const SCOPE_PLUGIN_CHECK_MS = 5_000;
+const SCOPE_PLUGIN_POLL_MS = 250;
 
 /** One folder, however it is written (`comparablePath`). */
 export function samePath(a: string, b: string, platform: NodeJS.Platform): boolean {
@@ -233,6 +244,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const platform = options.platform ?? process.platform;
   const teamKnowledge = options.teamKnowledge ?? true;
   const remotePersonalStorage = options.remotePersonalStorage ?? true;
+  const projectRootChats = (options.projectRootChats ?? false) && !teamKnowledge;
   const stateDirectory = options.stateDirectory ?? (environment.BONZAIWORK_STATE_DIR?.trim() || join(homedir(), ".bonzaiwork"));
   const gitDirectory = options.gitDirectory ?? (environment.BONZAIWORK_GIT_DIRECTORY?.trim() || undefined);
   // The two BONZAIWORK_TEST_* variables exist for e2e/brains.e2e.ts; a packaged build never sets them.
@@ -246,6 +258,22 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const home = options.homeDirectory ?? homedir();
   const sshOptions: SshOptions = { knownHostsFile: join(stateDirectory, "known_hosts"), platform, environment, ...options.ssh };
   const registry = new BrainRegistry(join(stateDirectory, "brains.json"));
+  // The plugin that keeps the searches of a chat in the root inside its project is loaded when chats are placed, and
+  // stays loaded once they have been: a chat that was placed keeps running in the root after the flag is turned off.
+  // An installation that never used the flag has an engine config exactly as before.
+  let scopePlugin: { package: string } | null = null;
+  let scopePluginProblem: string | null = null;
+  let rootChatsReady = projectRootChats;
+  if (projectRootChats || existsSync(scopePluginLatch(stateDirectory))) {
+    try {
+      scopePlugin = writeScopePlugin(stateDirectory);
+      if (projectRootChats) markRootChatsUsed(stateDirectory);
+    } catch (error) {
+      // Without the plugin a chat in the root could search the whole of My agent: then no chat is placed.
+      rootChatsReady = false;
+      scopePluginProblem = String(error);
+    }
+  }
   // The upstream engine proxy can receive requests while the server is starting. Never let one
   // into a potentially linked workspace before the registry has been read.
   let setContextReady = (_ready: boolean) => {};
@@ -395,6 +423,42 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return ready && git ? handle(request, params) : failure(503, "starting", "BonzaiWork is still starting.");
   };
   const log: Log = (level, message, fields) => host?.log(level, message, fields);
+
+  /**
+   * Whether the engine runs the scope plugin where a chat in the root will run: asked of the engine itself, not assumed
+   * from the config that was written. The first question for a location is answered with an empty list while it
+   * starts (about 300 ms), so an empty or incomplete list is asked again, up to the budget; a plugin the engine reports
+   * as failed is an answer at once. Fails closed: whatever is still unclear at the end counts as "no".
+   */
+  async function scopePluginRunning(workspaceId: string): Promise<boolean> {
+    const ask = host?.engineRequest;
+    const deadline = Date.now() + (options.pluginCheckMs ?? SCOPE_PLUGIN_CHECK_MS);
+    let unclear = ask ? "no answer from the engine" : "the engine cannot be asked";
+    while (ask && Date.now() < deadline) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const answer = await Promise.race([
+          ask.call(host, workspaceId, "GET", "/api/plugin"),
+          new Promise<null>((resolve) => { timer = setTimeout(resolve, Math.max(1, deadline - Date.now()), null); }),
+        ]);
+        if (answer === null) break;
+        const state = answer.status === 200 ? scopePluginState(answer.body) : { state: "waiting" as const, reason: `the engine answered ${answer.status}` };
+        if (state.state === "active") return true;
+        if (state.state === "failed") {
+          log("warn", "The engine could not start the project scope plugin; this chat starts in its project's folder", { workspace: workspaceId, error: state.error });
+          return false;
+        }
+        unclear = state.reason;
+      } catch (error) {
+        unclear = String(error);
+      } finally {
+        clearTimeout(timer);
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(SCOPE_PLUGIN_POLL_MS, Math.max(1, deadline - Date.now()))));
+    }
+    log("warn", "The project scope plugin is not confirmed running in the engine; this chat starts in its project's folder", { workspace: workspaceId, reason: unclear });
+    return false;
+  }
 
   // Never from the git config of this computer (fase 7, C6): without a set author, BonzaiWork records as itself.
   const author = (): Author => registry.author ?? { name: "BonzaiWork", email: "bonzaiwork@localhost" };
@@ -1676,6 +1740,36 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     assertWorkspaceContext,
     enginePolicies,
     enginePermissions: () => teamKnowledge ? ENGINE_PERMISSIONS : PERSONAL_ENGINE_PERMISSIONS,
+    /**
+     * Where a new chat in this project runs (project-root.ts): the root of My agent, with the rules that keep it in its
+     * project. Null for everything else, and always null while the flag is off.
+     */
+    sessionPlacement: async (workspace: { id: string; path: string }): Promise<RootPlacement | null> => {
+      if (!projectRootChats || !rootChatsReady) return null;
+      const placement = await rootPlacement({ root: personal()?.snapshot.path ?? null, workspacePath: workspace.path, samePath: (a, b) => samePath(a, b, platform), platform });
+      if (!placement) return null;
+      // A chat in the root is kept in its project by the rules and by the plugin: without the plugin its searches would
+      // reach all of My agent. So the chat is only placed when the engine reports the plugin as running in the root.
+      const where = personal()?.snapshot.id;
+      if (!where || !(await scopePluginRunning(where))) return null;
+      return placement;
+    },
+    /**
+     * The context of a chat that runs in the root for this workspace's project: asked before each turn, also when the
+     * flag has been turned off since (the chat is still in the root). Null for any other chat.
+     */
+    sessionContext: async (input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null> => {
+      const root = personal()?.snapshot.path;
+      if (!root) return null;
+      // The engine names the folder as it was given to it, a link may be written differently: compare the real folders.
+      const [where, home] = await Promise.all([realpath(input.directory).catch(() => input.directory), realpath(root).catch(() => root)]);
+      if (!samePath(where, home, platform)) return null;
+      const project = projectFolderIn(root, input.workspace.path, (a, b) => samePath(a, b, platform));
+      return project ? projectContext({ workspacePath: input.workspace.path, project }) : null;
+    },
+    enginePlugins: (): Array<{ package: string }> => scopePlugin ? [scopePlugin] : [],
+    /** Chats were placed here (the flag is on, or was): their rules are the server's alone. */
+    managesSessionRules: (): boolean => scopePlugin !== null,
     /** Routines: answer a run's brain-read questions for the brains it names. */
     answerBrainReads: async (workspaceId: string, sessionId: string, allowed: readonly string[]) => {
       if (!teamKnowledge || !host?.engineRequest) return 0;
@@ -1721,6 +1815,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     dreaming,
     async start(next: BrainsHost) {
       host = next;
+      if (scopePluginProblem) log("warn", "The project scope plugin could not be written; new chats start in their project's folder", { error: scopePluginProblem });
       startedAt = Date.now();
       try {
         const loaded = await registry.load();
