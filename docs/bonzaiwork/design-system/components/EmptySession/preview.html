@@ -1,0 +1,16 @@
+<!-- @dsCard group="Shell" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>EmptySession — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.EmptySession, {kicker:'New session', title:'Waar wil je mee beginnen?', text:'Start privé met je eigen context; deel pas wat je bewust kiest.', starters:[
+  {title:'Vat een meeting samen', text:'Plak een transcript uit Teams of MacWhisper.'},
+  {title:'Herschrijf een klantmail', text:'Korter, warmer, zelfde inhoud.'}]})
+  );
+</script>
+</body>
+</html>

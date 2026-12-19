@@ -1,25 +1,33 @@
-# Een gedeeld brein beheren
+# Het brein van een team beheren
 
-Voor wie in een team een **gedeeld brein** opzet en beheert: een git-repo op GitHub of GitLab die
-BonzaiWork per project bijhoudt. Hoe het werkt staat in [`project-breinen-plan.md`](./project-breinen-plan.md);
-dit document is de praktijk.
+Voor wie in een team het **brein van het team** opzet en beheert: een git-repo op GitHub of GitLab die BonzaiWork per
+project ontvangt. In de app heet dat **teamkennis** (in code en in dit document ook "gedeelde laag"). Het model
+staat in [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) (§3a) en in de kennisbank
+([Het projectmodel](./kennisbank/knowledge/architectuur/projectmodel.md),
+[Delen met het team](./kennisbank/knowledge/architectuur/delen.md)); dit document is de praktijk.
 
-Kort: een brein is een gewone private repo. BonzaiWork haalt hem op via SSH met de sleutels die je
-collega's al hebben, haalt vóór elke chatbeurt het nieuwste op, en deelt na elke beurt wat de AI en de
-gebruiker veranderden. Niemand hoeft git te kennen.
+Kort: het brein van het team is een gewone private repo. BonzaiWork haalt hem op via SSH met de sleutels die je
+collega's al hebben en houdt in zijn eigen map een kopie die **alleen ontvangt**: hij wordt bijgewerkt bij het openen,
+elke vijf minuten en vóór elke chatbeurt, en er wordt nooit in vastgelegd. Een collega werkt in een eigen werkmap in
+zijn persoonlijke brein ("Mijn agent"); wat daar ontstaat, blijft van hem. Naar het team gaat alleen wat hij zelf met
+`/delen` kiest en op een kaart goedkeurt. Dan schrijft BonzaiWork het als notities, legt het vast op zijn naam en
+verstuurt het **rechtstreeks naar de standaardbranch**. De AI doet geen git en bewaart geen tokens. Niemand hoeft git te
+kennen.
 
 ## 1. De repo aanmaken
 
 1. Maak een **private** repo aan, op GitHub, GitLab.com of je eigen GitLab. Een naam als `sales-brein`
    werkt goed: BonzaiWork stelt die naam voor als projectnaam.
-2. Laat hem **leeg** (geen README, geen `.gitignore`). De eerste collega die hem in BonzaiWork ophaalt,
-   krijgt het breinsjabloon erin: `AGENTS.md`, `knowledge/` (OKF), `workflows/` (ICM), `_meta/`,
-   `_templates/` en de standaardcommando's `/verwerk`, `/vastleggen`, `/onderhoud` en `/werkwijze`
-   ([plan §6.1](./project-breinen-plan.md#61-structuur)).
-   - Heeft de repo al inhoud, dan blijft die zoals hij is. Je kunt het sjabloon zelf toevoegen of het zo
-     laten; BonzaiWork werkt ook met een gewone map Markdown.
-3. De standaardbranch (meestal `main`) is wat iedereen deelt. BonzaiWork werkt nooit op andere branches,
-   behalve als iemand bij een conflict "Bewaar mijn versie apart" kiest (§5).
+2. Laat hem **leeg** (geen README, geen `.gitignore`). De eerste collega die hem in BonzaiWork aan een project
+   toevoegt ("Teamkennis toevoegen"), richt hem in met het PARACODE-sjabloon, in één commit "Brein ingericht": `AGENTS.md`
+   als router, `_system/Registry.md` en `_system/Index.md`, `HARNESS/` met de werkwijzen en een controlescript,
+   de mappen `00 Inbox/` tot `31 People/`, een `.gitlab-ci.yml` en een checklist voor de beheerder in `README.md`. Dat is
+   het enige wat een gedeelde laag uit zichzelf verstuurt. De commando's (`/capture`, `/delen`, …) en de skill
+   `brein-mensen` zitten in de app en hoeven niet in de repo te staan.
+   - Heeft de repo al inhoud, dan moet er een `_system/Registry.md` in staan (de indeling van het sjabloon):
+     delen schrijft notities volgens de indeling van het brein zelf. Zonder die indeling weigert BonzaiWork hem met
+     "Op deze plek staat geen teambrein". Een gewone map Markdown werkt dus niet.
+3. De standaardbranch (meestal `main`) is wat iedereen deelt. BonzaiWork werkt nooit op andere branches.
 
 ## 2. Toegang
 
@@ -37,11 +45,12 @@ terminal.
 
   | Recht in de repo | In BonzaiWork |
   |---|---|
-  | Lezen (GitHub *Read*, GitLab *Reporter*) | Ophalen en bijwerken; delen lukt niet, de status wordt "Alleen lezen" |
+  | Lezen (GitHub *Read*, GitLab *Reporter*) | Ontvangen en bijwerken. Delen lukt niet: de app weet het vooraf niet, dus de weigering komt na de klik op "Delen", met "je mag niets delen met het team van dit project" |
   | Schrijven (GitHub *Write*, GitLab *Developer*) | Alles, als de branch het toelaat (§3) |
 
 - Collega's plakken gewoon de link uit hun browser (`https://gitlab.com/team/sales-brein`); BonzaiWork
   zet die om naar het SSH-adres.
+- Wie na een weigering toegang krijgt, hoeft niets te doen; de kaart "geen toegang" kan tot tien minuten blijven staan.
 
 ### Eigen GitLab-server
 
@@ -53,112 +62,107 @@ juiste vingerafdruk vooraf, bijvoorbeeld in de uitnodiging:
 ssh-keyscan -t ed25519 git.jouwbedrijf.nl 2>/dev/null | ssh-keygen -lf -
 ```
 
-Verandert de sleutel van de server later (nieuwe server, herinstallatie), dan stopt BonzaiWork met
-synchroniseren en zegt dat de server zich anders meldt. Dat is bewust: vertel je team vooraf dat het
-komt en wat de nieuwe vingerafdruk is.
+Verandert de sleutel van de server later (nieuwe server, herinstallatie), dan stopt BonzaiWork met bijwerken en zegt
+dat de server zich anders meldt. Dat is bewust: vertel je team vooraf dat het komt en wat de nieuwe vingerafdruk is.
+Een collega kan de nieuwe sleutel nu niet in de app bevestigen (afwijking G96): teamkennis weghalen en opnieuw
+toevoegen is de weg, en daar blijft het werk in de eigen werkmap bij bewaard.
 
 ## 3. Branchbeveiliging
 
-In de standaardmodus deelt BonzaiWork na elke beurt **rechtstreeks op de standaardbranch**. De branch
-moet dat dus toelaten voor wie mag schrijven, en mag geschiedenis niet laten herschrijven.
+Delen gaat **rechtstreeks naar de standaardbranch**, zonder merge request of pull request, en iedereen die mag
+schrijven moet dat dus kunnen. De repo van een team zet je zelf zo op (plan §9b); het sjabloon zegt het ook in zijn
+`README.md`.
 
 **GitLab** (Settings → Repository → Protected branches, voor `main`):
 
 - *Allowed to merge*: **Developers + Maintainers**
 - *Allowed to push and merge*: **Developers + Maintainers**
 - *Allowed to force push*: **uit**
+- Geen verplichte goedkeuringen en geen verplichte pipeline vóór een push.
 
 **GitHub** (Settings → Branches of Rules → Rulesets, voor de standaardbranch):
 
-- "Require a pull request before merging" kan, als het team de modus **"Als voorstel, na goedkeuring"**
-  gebruikt (§3.1). Zonder die modus wordt iedereen dan "Alleen lezen".
+- **Geen** "Require a pull request before merging": met die regel wordt iedereen die deelt geweigerd.
 - **Wel** "Block force pushes" en "Restrict deletions".
 - Geen verplichte status checks of ondertekende commits: BonzaiWork ondertekent niet.
 
-### 3.1 Delen als voorstel
+Wil een team juist een controle ná het delen, dan kan dat: de pipeline van het sjabloon controleert de structuur na
+elke push en een mislukte pipeline maakt een share niet ongedaan. Een goedkeuring vóór het delen bestaat er niet; die
+is de kaart waarop de collega zelf bevestigt wat er gaat (in de MVP is goedkeuren in de app door een teamlid een plan
+voor later, zie plan §8).
 
-In de modus **"Als voorstel, na goedkeuring"** (Projectinstellingen → Brein → Delen) gaat het werk van een
-collega na elke beurt naar een eigen branch `bonzaiwork/<naam>/<datum>` met een merge request (GitLab)
-of pull request (GitHub). Na goedkeuring en samenvoegen (ook "squash") volgt de map van die collega weer
-het team. Geweigerde pushes op een beschermde branch bieden in de statuspil "Als voorstel delen" aan.
+Wie alleen mag meelezen, geef je leesrechten. Verandert zo iemand toch iets in de kopie van het team (bijvoorbeeld in
+Obsidian via `_gedeeld`), dan gaat die kopie bij het bijwerken terug naar de stand van het team, nadat de wijziging
+is bewaard in de werkmap van het project, in `_bewaard/`. Er gaat niets verloren en er gaat niets naar het team.
 
-- **GitLab** (ook een eigen server): niets extra; het merge request ontstaat bij de push zelf.
-- **GitHub**: BonzaiWork gebruikt de GitHub CLI (`gh`) die al op de laptop staat, met het account waarmee
-  de collega daar is ingelogd. BonzaiWork bewaart zelf geen token. Eenmalig per laptop:
+Een installatie die als geheel **alleen-lezen** draait (de server staat geen wijzigingen toe), kan niet delen: de route
+weigert met `read_only`.
 
-  ```bash
-  brew install gh
-  ```
-
-  ```bash
-  gh auth login
-  ```
-
-  Zonder `gh` pusht BonzaiWork de branch toch en toont "Voorstel maken" met een link naar GitHub om het
-  pull request daar te openen. Een `gh` op een andere plek wijs je aan met `BONZAIWORK_GH`.
-
-Wie alleen mag meelezen, geef je leesrechten, of zet je in BonzaiWork op **"Nooit (alleen lezen)"**
-(Projectinstellingen → Brein → Delen). Past zo iemand toch een gedeeld bestand aan (zelf, of via de AI),
-dan wordt het brein niet meer bijgewerkt totdat die wijziging terug is gezet of ergens anders bewaard. De
-melding noemt de bestanden. BonzaiWork zet de wijziging niet stilletjes opzij, zodat er niets verloren gaat.
-
-Een installatie die als geheel **alleen-lezen** draait (de server staat geen wijzigingen toe), werkt een
-brein niet bij, ook niet vóór een beurt: bijwerken schrijft in de map. Chatten gaat door op de versie die
-er staat.
-
-Wordt de geschiedenis van de branch toch herschreven (een force push), dan stopt BonzaiWork bij iedereen
-met bijwerken en delen, met de melding dat de gedeelde geschiedenis is herschreven. Er gaat niets
-verloren: wat collega's daarna maakten, blijft lokaal staan. Zet als beheerder de vorige stand terug
-(push de laatste goede commit opnieuw naar de branch); daarna kiest elke collega "Herstellen" in de
-statuspil en loopt alles weer. Was het herschrijven bewust (bijvoorbeeld om een gelekt geheim te
-verwijderen), dan zet elke collega de synchronisatie uit en haalt het brein opnieuw op als nieuw project.
+Wordt de geschiedenis van de branch toch herschreven (een force push), dan stopt het bijwerken bij iedereen, met de
+melding dat de geschiedenis van het team buiten BonzaiWork om is veranderd. Er is niets verstuurd. Een collega kiest
+"Herstellen" en neemt daarmee de stand van het team over: een kopie van het team heeft niets van zichzelf te
+beschermen. Was het herschrijven bewust (bijvoorbeeld om een gelekt geheim te verwijderen), dan is dat de weg. Wat
+collega's al ontvingen, staat nog op hun schijf (een clone is geen opslag die je kunt terughalen).
 
 ## 4. Wat er wel en niet gedeeld wordt
 
-Per beurt deelt BonzaiWork ([plan §4.3](./project-breinen-plan.md#43-vastleggen-en-versturen-per-beurt-b3)):
+Er gaat niets naar het team zonder dat een collega met `/delen` kiest wat er gaat (de hele notitie of losse
+onderwerpen) en op de kaart bevestigt. Wat niet gekozen is, staat niet in wat gedeeld wordt, ook niet als verwijzing
+naar een privébestand. De AI schrijft per gekozen onderdeel een volwaardige notitie op zijn plek in de indeling van het
+brein; de server controleert en schrijft:
 
-- nieuwe en gewijzigde **Markdown**-bestanden;
-- wijzigingen aan bestanden die al gedeeld waren (bijvoorbeeld een script in een skill).
+- alleen **Markdown-notities**, hoogstens 20 per keer, 256 KB per notitie en 1 MB in totaal;
+- niet op een plek die de indeling niet toestaat: geen `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md`, niets in `HARNESS/`,
+  in `_system/` alleen `Index.md`, geen verborgen namen, en een naam zoals de app een projectmap maakt;
+- niet met iets dat op een **geheim** lijkt (een API-sleutel, een privésleutel, een wachtwoord in een URL), niet met
+  onzichtbare tekens en niet met code voor Obsidian (Dataview-code, Templater, knoppen die code draaien).
 
-Niet vanzelf:
+De instructies en de skills en commando's van het team (`AGENTS.md`, `.opencode/skills/`, `.opencode/commands/`) kunnen
+dus niet via de app gedeeld worden: die beheer je zelf in de repo, met git of op de website.
 
-- **nieuwe bestanden die geen Markdown zijn** (een pptx, een afbeelding): de statuspil meldt ze;
-- bestanden **groter dan 10 MB**: git is geen opslag voor grote bestanden;
-- wat in `.gitignore` staat, en de `output/`-mappen van werkwijzen (resultaten per run);
-- iets dat op een **geheim** lijkt (een API-sleutel, een privésleutel, een wachtwoord in een URL): dan
-  stopt het delen voor die beurt met een melding, en blijft het bestand lokaal.
+Naast `/delen` gaan er een paar acties zonder kaart naar het team, elk als één commit met een vaste titel ("Taak
+afgevinkt", "Taak weer open", "Taak gedeeld", "Notitie teruggezet"): een taak van het team afvinken, een eigen taak
+delen (na een voorvertoning) en één notitie terugzetten naar een eerdere versie van het team (na een bevestiging).
 
-Elke wijziging staat in de geschiedenis op naam van de collega (Instellingen → Breinen → Naam in de
-geschiedenis). Wat de AI schreef, heeft de chattitel als bericht, "Via BonzaiWork" en een
-`BonzaiWork-Chat`-regel; wat iemand zelf aanpaste (in Obsidian of een editor), staat in een eigen commit.
+Elke wijziging staat in de geschiedenis op naam van de collega (Instellingen → Breinen → Naam in de geschiedenis; zonder
+naam deelt de app niet). Wat via `/delen` ging, heeft als titel die de collega op de kaart zag, met "Gedeeld via
+BonzaiWork" eronder en zonder chatnaam; wat iemand in de repo zelf doet, staat zoals git het kent. Updates in de app toont van het
+brein alleen wat gedeeld is, en van wie.
 
 ## 5. Conflicten
 
-Twee collega's die tegelijk hetzelfde bestand aanpassen, krijgen een conflict. Er gaat niets verloren:
+Twee collega's die hetzelfde bestand aanpassen, krijgen geen samengevoegd resultaat dat iemand niet zag. Er gaat niets
+verloren en niets van een collega wordt overschreven:
 
-- `knowledge/index.md` en `knowledge/log.md` geven nooit een conflict; BonzaiWork voegt die zelf samen.
-- Voor andere bestanden ziet de collega een kaart "Jij en … wijzigden hetzelfde" met twee keuzes:
-  - **"Laat de AI het samenvoegen"**: beide versies komen in het bestand en een nieuwe chat voegt ze samen
-    zonder informatie te verliezen. Na die beurt deelt BonzaiWork het resultaat, op naam van de collega.
-    Staat er na het samenvoegen iets in dat op een geheim lijkt, dan wordt het niet gedeeld.
-  - **"Bewaar mijn versie apart"**: zijn versie gaat naar de branch `bonzaiwork/<naam>/<datum>`; de map
-    volgt weer het team. Wat nog niet vastgelegd was, staat daarna ook als kopie in de map `_bewaard/<datum>/`
-    van die collega (die map wordt nooit gedeeld).
-- Als beheerder zie je die branches op GitHub of GitLab. Voeg ze samen of verwijder ze als ze verwerkt
-  zijn.
+- Wijzigde een collega dezelfde notitie net eerder, dan wordt de versie van de ander **niet gedeeld**. Hij krijgt een
+  melding met de naam van wie de andere wijziging deed; zijn eigen versie blijft in zijn werkmap, onder `Niet gedeeld/`
+  met de datum. De AI voegt beide samen op verzoek ("Vraag de agent beide samen te voegen en deel opnieuw"). Delen is
+  alles of niets: bij één conflict gaat van die keer niets mee.
+- Voor `taken.md`, de hub van een project en `_system/Index.md`, waar iedereen regels aan toevoegt, blijven **beide**
+  toevoegingen staan.
+- Een taak afvinken of een eigen taak delen leest het bestand opnieuw als het team het intussen wijzigde en probeert
+  het hooguit drie keer; daarna meldt de app dat de taak intussen veranderd is.
+- Er komen geen branches van BonzaiWork op de repo. Er is dus niets op te ruimen.
 
 ## 6. Onderdelen die iets kunnen uitvoeren
 
-Een brein kan meer dan kennis: `opencode.json` (verbindingen/MCP's), plugins in `.opencode/plugins/`,
-agents en commando's die shell-opdrachten uitvoeren. Zulke onderdelen kunnen code draaien op de laptop
-van je collega's. Daarom ([plan §7.1](./project-breinen-plan.md#71-vertrouwen-per-gebruiker-b5)):
+Een repo kan meer dan kennis: `opencode.json` (verbindingen/MCP's), plugins in `.opencode/plugins/`, agents en
+commando's die shell-opdrachten uitvoeren, scripts in `_tools/`. Zulke onderdelen kunnen code draaien op de laptop van
+je collega's. Daarom **laadt BonzaiWork ze nooit uit de gedeelde laag** (geen vraag om "Toestaan", geen
+sparse-checkout meer):
 
-- ze komen pas in de map als **elke collega zelf** "Toestaan" kiest; tot dan werken kennis en chatten al;
-- verandert zo'n onderdeel later, dan vraagt BonzaiWork opnieuw;
-- de AI kan zelf geen git gebruiken en `.git` niet aanpassen.
+- de app koppelt in de werkmap van een project alleen de `AGENTS.md` van het team (vanaf de wortel, hoogstens 64 KB),
+  en de **skills en commando's die uit tekst bestaan**: een skill met alleen Markdown, zonder shell-aanroep, links of
+  `@`-verwijzing, hoogstens 20 bestanden en 256 KB, en een commando van hoogstens 64 KB zonder shell-aanroep, `@`-verwijzing,
+  `{env:…}` of `{file:…}`. Hoogstens 50 skills en 50 commando's, en geen naam die al een onderdeel van de app of een
+  eigen skill van de collega is;
+- wat daar niet aan voldoet, wordt overgeslagen; de app zegt dat bij de teamkennis van het project, met de naam. Heeft een skill of
+  commando een koppeling nodig, dan legt de collega die zelf aan;
+- agents, plugins, MCP-servers en de configuratie van het team worden nooit gekoppeld;
+- de AI kan zelf geen git gebruiken, en kan niet schrijven in `_gedeeld` of in een `opencode.json*`.
 
-Houd ze dus klein en leg in de commit uit waarom ze er zijn. Gewone skills en commando's zonder
-shell-opdrachten hebben geen toestemming nodig.
+Houd skills en commando's van het team dus tekst. Gewone skills en commando's zonder shell-opdrachten hebben geen
+toestemming nodig.
 
 ## 7. Problemen
 
@@ -166,12 +170,23 @@ shell-opdrachten hebben geen toestemming nodig.
 |---|---|---|
 | Je account heeft geen toegang tot dit brein | Geen rechten op de repo, of de SSH-sleutel staat niet bij het account | Rechten geven; sleutel toevoegen |
 | Je SSH-sleutel is vergrendeld | Sleutel met wachtwoord, niet in de agent of sleutelhanger | Ontgrendelen of `ssh-add` |
-| Dit brein bestaat niet (meer) op deze plek | Verkeerde link, of de repo is verplaatst | De nieuwe link geven; opnieuw ophalen |
-| De server van dit brein meldt zich anders dan eerst | De host-sleutel is veranderd | Nagaan of dat klopt (§2); bij twijfel niet doorgaan |
-| Alleen lezen | Leesrechten, of de branch staat directe push niet toe | §2 en §3 |
+| Dit brein bestaat niet (meer) op deze plek | Verkeerde link, of de repo is verplaatst | De nieuwe link geven; opnieuw toevoegen |
+| De server van je team meldt zich anders dan eerst | De host-sleutel is veranderd | Nagaan of dat klopt (§2); bij twijfel niet doorgaan |
+| Op deze plek staat geen teambrein | De repo is niet leeg en heeft geen `_system/Registry.md` | Een lege repo kiezen, of de indeling van het sjabloon erin zetten (§1) |
+| Niet gedeeld: je mag niets delen met het team van dit project | Leesrechten, of de branch staat directe push niet toe | §2 en §3 |
+| Niet gedeeld: iemand van je team wijzigde … net eerder | Een collega deelde dezelfde notitie eerder | Beide samenvoegen en opnieuw delen (§5) |
+| De geschiedenis van je team is buiten BonzaiWork om veranderd | Een force push of een herschreven repo | "Herstellen" (§3) |
 | Dit brein bevat een bestandsnaam die BonzaiWork niet veilig kan verwerken | Een naam met een regeleinde of een spatie aan het eind | Het bestand in de repo hernoemen; daarna werkt bijwerken weer |
-| Deze repository is niet leeg en hoort niet bij dit brein | Een privérepo met andere geschiedenis gekoppeld aan "Mijn brein" | Een lege, private repo kiezen |
-| Geen verbinding | Offline of server onbereikbaar | Niets; BonzaiWork deelt zodra het weer kan |
+| Geen verbinding | Offline of server onbereikbaar | Niets; BonzaiWork werkt bij en verstuurt wat wacht zodra het weer kan |
 
 BonzaiWork levert zijn eigen git mee (git 2.56, zonder HTTPS-ondersteuning); collega's hoeven git niet te
 installeren. Alleen SSH moet er zijn; dat zit standaard in macOS, Windows 10/11 en Linux.
+
+## 8. De onderdelen van BonzaiWork
+
+De commando's (`/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`,
+`/onthoud`, `/delen` en zijn tweede naam `/share`), de skill `brein-mensen` en de agent "Agent" komen uit de app zelf
+(`packages/bonzaiwork-harness`, met een versie) en staan niet in de repo. Elk commando volgt de werkwijze in
+`HARNESS/vault/` van het persoonlijke brein van de collega, en leest `_gedeeld/` (de teamkennis) alleen: pas die
+werkwijzen aan als je team iets anders wil, niet het commando. Staat er toch een skill of commando met dezelfde naam in
+de repo, dan wordt die van het team **overgeslagen**: de namen van de app en van de collega gaan voor.

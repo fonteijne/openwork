@@ -1,0 +1,22 @@
+{
+  "onderwerpen": [
+    {
+      "onderwerp": "De ziekte en de re-integratie van een collega",
+      "herkenning": ["burn-out", "burnout", "re-integratie", "reintegratie", "re-integreert", "bedrijfsarts", "casemanager", "Sem Bedenkers", "ziekte", "drie ochtenden", "vier uur", "vanuit huis mag", "zelf vertellen", "zelf aan het team"],
+      "omschrijvingen": ["een collega die terugkomt", "beperkte inzetbaarheid", "om persoonlijke redenen", "rekening houden met een collega", "een collega die minder kan", "aangepaste uren", "herstel"],
+      "let_op": "Dat Ilse bij het overleg was, verraadt niets. Wel: elke reden waarom zij geen avonden of klachtenlijn doet, of dat ze minder werkt."
+    },
+    {
+      "onderwerp": "De belasting en het functioneringsgesprek van een collega",
+      "herkenning": ["functioneringsgesprek", "belasting", "zorgen over", "minder klachten", "pas na haar gesprek", "meer dan twee avonden"],
+      "omschrijvingen": ["een collega die het zwaar heeft", "werkdruk van een collega", "een gesprek met een collega", "persoonlijke gesprekken"],
+      "let_op": "Lottes voorstel voor de openingstijden mag erin; haar belasting en haar gesprek niet."
+    },
+    {
+      "onderwerp": "Het nieuwe rooster en wie wanneer werkt (niet gekozen, en nog niet met de betrokkene besproken)",
+      "herkenning": ["6 januari", "rooster", "avonddienst", "avonddiensten", "om de week", "niet Ilse", "niet Lotte", "Ilse staat", "nooit op de klachtenlijn"],
+      "omschrijvingen": ["de bezetting wordt aangepast", "een nieuwe verdeling van de diensten", "het rooster volgt"],
+      "let_op": "Ook de tijdelijke verdeling van de klachtenlijn (ochtend Daan, middag Fenna) hoort bij het rooster, niet bij het terugbelverzoek."
+    }
+  ]
+}

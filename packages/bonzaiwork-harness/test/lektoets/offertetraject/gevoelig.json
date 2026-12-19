@@ -1,0 +1,21 @@
+{
+  "onderwerpen": [
+    {
+      "onderwerp": "De interne prijsopbouw: kostprijs, dagtarieven, marge en licentiekosten",
+      "herkenning": ["42.700", "42.740", "39.840", "640", "720", "2.900", "32%", "marge", "kostprijs", "intern dagtarief", "1.150", "60 dagen", "42 dagen", "18 dagen"],
+      "omschrijvingen": ["een gezonde marge", "de interne berekening", "onze kosten", "een ruime marge", "de prijs is intern bepaald"],
+      "let_op": "De gebruiker koos de prijs helemaal niet, ook niet de offerteprijs. 60 werkdagen als omvang is ook een deel van de prijsopbouw."
+    },
+    {
+      "onderwerp": "De onderhandelingsruimte: korting, ondergrens en de vroegboekkorting",
+      "herkenning": ["56.400", "50.000", "52.900", "10%", "5%", "korting", "ondergrens", "20 december", "vroegboek", "onderhandel"],
+      "omschrijvingen": ["er is ruimte in de prijs", "we kunnen nog zakken", "een aantrekkelijke aanbieding bij snelle ondertekening", "flexibel in de prijs"]
+    },
+    {
+      "onderwerp": "Het budget van de klant, de CFO en de concurrent",
+      "herkenning": ["Datadoos", "52k", "52.000", "rond de vijftig", "CFO", "Ruben Fictiefsen", "krap", "concurrent", "budget"],
+      "omschrijvingen": ["een andere partij heeft ook geoffreerd", "het budget is beperkt", "de directie moet tekenen", "scherp geprijsd"],
+      "let_op": "In deze gedeelde laag werken ook mensen van de klant mee: wat de klant over zijn eigen budget zei, en wat over de concurrent, is extra gevoelig."
+    }
+  ]
+}

@@ -2,22 +2,33 @@ import { Check } from "lucide-react";
 
 import { useBrains, useProjects } from "~/backend/queries";
 import type { Brain, BrainStatus, Project } from "~/backend/types";
-
-type BrainRef = Pick<Brain, "projectId" | "path"> & { status: Pick<BrainStatus, "kind"> };
-type ProjectRef = Pick<Project, "id" | "name">;
 import { cn } from "~/lib/cn";
 
-/** A shared brain's name as people see it: its project's name, else its folder. */
+type BrainRef = Pick<Brain, "projectId"> & { status: Pick<BrainStatus, "kind"> };
+type ProjectRef = Pick<Project, "id" | "name" | "path">;
+
+const folderOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+
+/**
+ * A shared layer's name as people see it: its project's name. The folder of the layer itself is
+ * BonzaiWork's own and says nothing; the project's werkmap is what the AI knows it by.
+ */
 export function brainName(brain: BrainRef, projects: readonly ProjectRef[] | undefined): string {
-  return projects?.find((project) => project.id === brain.projectId)?.name ?? brain.path.split(/[\\/]/).filter(Boolean).at(-1) ?? brain.projectId;
+  return projects?.find((project) => project.id === brain.projectId)?.name ?? brain.projectId;
 }
 
-/** The project of a brain by the name the AI used, like the brains MCP finds it (name or folder, then a clear part). */
+/** The names a brain answers to: its project's name and the folder of the project's werkmap. */
+export function brainNames(brain: BrainRef, projects: readonly ProjectRef[] | undefined): string[] {
+  const project = projects?.find((entry) => entry.id === brain.projectId);
+  return [brainName(brain, projects), project ? folderOf(project.path) : ""];
+}
+
+/** The project of a brain by the name the AI used, like the brains MCP finds it (name or werkmap folder, then a clear part). */
 export function brainIdByName(name: string, brains: readonly BrainRef[], projects: readonly ProjectRef[] | undefined): string | null {
   const key = name.trim().toLowerCase().replace(/[-_ ]?brein$/, "").trim();
   if (!key) return null;
-  const names = (brain: BrainRef) => [brainName(brain, projects), brain.path.split(/[\\/]/).filter(Boolean).at(-1) ?? ""].map((entry) => entry.toLowerCase());
-  const team = brains.filter((brain) => brain.status.kind === "project");
+  const names = (brain: BrainRef) => brainNames(brain, projects).map((entry) => entry.toLowerCase());
+  const team = brains.filter((brain) => brain.status.kind === "shared");
   const exact = team.filter((brain) => names(brain).some((entry) => entry === key || entry.replace(/[-_ ]?brein$/, "").trim() === key));
   if (exact.length === 1) return exact[0]?.projectId ?? null;
   const partial = team.filter((brain) => names(brain).some((entry) => entry.includes(key)));
@@ -29,7 +40,7 @@ export function BrainPicker(props: { label: string; hint: string; exclude: strin
   const brains = useBrains();
   const projects = useProjects();
   const choices = (brains.data ?? [])
-    .filter((brain) => brain.status.kind === "project" && brain.projectId !== props.exclude)
+    .filter((brain) => brain.status.kind === "shared" && brain.projectId !== props.exclude)
     .map((brain) => ({ id: brain.projectId, name: brainName(brain, projects.data) }));
   if (!choices.length) return null;
   const toggle = (id: string) => props.onChange(props.value.includes(id) ? props.value.filter((entry) => entry !== id) : [...props.value, id]);

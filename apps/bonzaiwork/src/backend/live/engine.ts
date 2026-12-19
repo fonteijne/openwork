@@ -1,9 +1,13 @@
+import { isReasoningEffort } from "@bonzaiwork/policy";
+
+import { serverError } from "../errors";
 import {
-  BackendError,
+  openableLink,
   type ChatError,
   type ChatStatus,
   type Message,
   type MessagePart,
+  type ModelChoice,
   type PermissionReply,
   type PermissionRequest,
   type ProjectEvent,
@@ -19,9 +23,8 @@ import { data, field, items, list, num, rec, str, strings, type Json } from "./r
 /**
  * A client for one workspace's OpenCode v2 engine, mounted by the OpenWork
  * server at `/workspace/<id>/opencode2` (never `/opencode`: that is v1, which
- * does not enforce the LiteLLM-only policy). Request shapes follow upstream's
- * apps/app/src/app/lib/opencode-v2-adapter.ts, pinned to opencodeV2Version
- * 2.0.26 (openwork constants.json).
+ * does not enforce the LiteLLM-only policy). Request shapes follow the
+ * native API pinned by opencodeV2Version in constants.json.
  */
 
 export const PROVIDER_ID = "litellm";
@@ -35,7 +38,7 @@ export type NativeSession = {
   createdAt: number;
   updatedAt: number;
   parentId: string | null;
-  model: string | null;
+  model: ModelChoice | null;
   revertMessageId: string | null;
 };
 
@@ -63,6 +66,9 @@ export function readSession(value: unknown): NativeSession | null {
   const rawTitle = str(source, "title") ?? "";
   const untitled = !rawTitle.trim() || /^New session - \d{4}-/.test(rawTitle);
   const model = field(source, "model");
+  const modelId = str(model, "id") ?? str(model, "modelID");
+  // The engine's variant is the level; "default" (or none) means the model's own setting.
+  const variant = str(model, "variant");
   return {
     id,
     title: untitled ? "" : rawTitle,
@@ -70,7 +76,7 @@ export function readSession(value: unknown): NativeSession | null {
     createdAt,
     updatedAt,
     parentId: str(source, "parentID") ?? null,
-    model: str(model, "id") ?? str(model, "modelID") ?? null,
+    model: modelId ? { id: modelId, effort: isReasoningEffort(variant) ? variant : null } : null,
     revertMessageId: str(field(source, "revert"), "messageID") ?? null,
   };
 }
@@ -229,7 +235,10 @@ export function readPermission(value: unknown): PermissionRequest | null {
   const resources = strings(source.resources ?? source.patterns);
   // "Always" saves the request's `save` patterns; without any there is nothing to remember.
   const save = source.save === undefined ? null : strings(source.save);
-  return { id, chatId, action, resources, canAlways: save === null || save.length > 0, message: str(source, "message") ?? str(field(source, "metadata"), "message") ?? null };
+  // The scope is what "always" would allow from now on, in the engine's own words; a request
+  // without a pattern (an older engine, a one-off) offers no "always" on Vandaag (ui-ux-overhaul §7).
+  const scope = save?.length ? save.join(", ") : null;
+  return { id, chatId, action, resources, canAlways: save === null || save.length > 0, message: str(source, "message") ?? str(field(source, "metadata"), "message") ?? null, scope };
 }
 
 type FormFields = { request: QuestionRequest; keys: { key: string; multiple: boolean; options: { value: string; label: string }[] }[] };
@@ -284,13 +293,14 @@ export const engine = {
 
   async getSession(target: EngineTarget, sessionId: string): Promise<NativeSession> {
     const session = readSession(await call(target, "GET", `/api/session/${enc(sessionId)}`));
-    if (!session) throw new BackendError("invalid_response", "De engine gaf een onleesbare chat terug.");
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
-  async createSession(target: EngineTarget, model: string, title?: string): Promise<NativeSession> {
-    const session = readSession(await call(target, "POST", "/api/session", { model: { providerID: PROVIDER_ID, id: model }, ...(title ? { title } : {}), location: { directory: target.directory } }));
-    if (!session) throw new BackendError("invalid_response", "De engine gaf een onleesbare chat terug.");
+  async createSession(target: EngineTarget, model: ModelChoice, title?: string): Promise<NativeSession> {
+    const body = { model: { providerID: PROVIDER_ID, id: model.id, ...(model.effort ? { variant: model.effort } : {}) }, ...(title ? { title } : {}), location: { directory: target.directory } };
+    const session = readSession(await call(target, "POST", "/api/session", body));
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
@@ -327,7 +337,9 @@ export const engine = {
     return collected.sort((a, b) => a.createdAt - b.createdAt);
   },
 
-  setModel: (target: EngineTarget, sessionId: string, model: string) => call(target, "POST", `/api/session/${enc(sessionId)}/model`, { model: { providerID: PROVIDER_ID, id: model } }),
+  /** The session's model and level: the engine sends the level as `reasoning_effort`; "default" takes it away. */
+  setModel: (target: EngineTarget, sessionId: string, model: ModelChoice) =>
+    call(target, "POST", `/api/session/${enc(sessionId)}/model`, { model: { providerID: PROVIDER_ID, id: model.id, variant: model.effort ?? "default" } }),
   setAgent: (target: EngineTarget, sessionId: string, agent: string) => call(target, "POST", `/api/session/${enc(sessionId)}/agent`, { agent }),
 
   async prompt(target: EngineTarget, sessionId: string, text: string, skills: string[]) {
@@ -336,8 +348,8 @@ export const engine = {
       // policy hooks) first, as upstream does.
       const check = await call(target, "POST", `/api/session/${enc(sessionId)}/permission`, { action: "skill", resources: skills, save: skills });
       const effect = str(data(check), "effect");
-      if (effect === "ask") throw new BackendError("skill_permission", "Deze skill vraagt eerst toestemming. Er is niets verstuurd; sta de skill toe en verstuur opnieuw.");
-      if (effect !== "allow") throw new BackendError("skill_denied", "Deze skill is in dit project niet toegestaan. Er is niets verstuurd.");
+      if (effect === "ask") throw serverError("skill_permission");
+      if (effect !== "allow") throw serverError("skill_denied");
     }
     return call(target, "POST", `/api/session/${enc(sessionId)}/prompt`, { text, delivery: "steer", ...(skills.length ? { skills: skills.map((id) => ({ id })) } : {}) });
   },
@@ -347,7 +359,7 @@ export const engine = {
 
   async fork(target: EngineTarget, sessionId: string, before: string | null): Promise<NativeSession> {
     const session = readSession(await call(target, "POST", `/api/session/${enc(sessionId)}/fork`, before ? { before } : {}));
-    if (!session) throw new BackendError("invalid_response", "De engine gaf een onleesbare chat terug.");
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
@@ -375,7 +387,7 @@ export const engine = {
     let form = forms.get(requestId);
     if (!form) {
       form = readForm(data(await call(target, "GET", `/api/session/${enc(sessionId)}/form/${enc(requestId)}`))) ?? undefined;
-      if (!form) throw new BackendError("not_found", "Deze vraag is al beantwoord.", 404);
+      if (!form) throw serverError("question_answered", 404);
     }
     if (!answers) {
       await call(target, "DELETE", `/api/session/${enc(sessionId)}/form/${enc(requestId)}`);
@@ -426,6 +438,44 @@ export const engine = {
       if (name && status) statuses.set(name, { status, error: str(field(entry, "status"), "error") ?? null });
     }
     return statuses;
+  },
+
+  /** In v2 an OAuth-capable MCP is an integration; OpenCode owns the callback and credentials. */
+  async signInMcp(target: EngineTarget, name: string, signal: AbortSignal, openBrowser: (url: string) => Promise<void>): Promise<void> {
+    const read = (path: string) => request(target.connection, `${base(target)}${path}`, { signal });
+    signal.throwIfAborted();
+    const integrations = items(await read("/api/integration"));
+    const integration = integrations.find((entry) => str(entry, "name") === name && str(field(entry, "metadata"), "source") === "mcp");
+    const integrationId = str(integration, "id");
+    const methodId = str(list(integration, "methods").find((method) => str(method, "type") === "oauth"), "id");
+    if (!integrationId || !methodId) throw serverError("connection_sign_in_unavailable");
+
+    const path = `/api/integration/${enc(integrationId)}/connect/oauth`;
+    // Keep the response even if the user leaves, so we can cancel the attempt the engine created.
+    signal.throwIfAborted();
+    const attempt = data(await call(target, "POST", path, { methodID: methodId }));
+    const attemptId = str(attempt, "attemptID");
+    if (!attemptId) throw serverError("connection_sign_in_failed");
+    const attemptPath = `${path}/${enc(attemptId)}`;
+    let settled = false;
+    try {
+      signal.throwIfAborted();
+      const url = openableLink(str(attempt, "url"));
+      if (!url || str(attempt, "mode") !== "auto") throw serverError("connection_sign_in_failed");
+      await openBrowser(url);
+      for (;;) {
+        signal.throwIfAborted();
+        const status = str(data(await read(attemptPath)), "status");
+        settled = status === "complete" || status === "expired" || status === "failed";
+        if (status === "complete") return;
+        if (status === "expired") throw serverError("connection_sign_in_expired");
+        if (status !== "pending") throw serverError("connection_sign_in_failed");
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    } finally {
+      // A slow or offline engine need not answer cancellation for us to report the original error.
+      if (!settled) await call(target, "DELETE", attemptPath, undefined, 3_000).catch(() => undefined);
+    }
   },
 
   async info(target: EngineTarget): Promise<string | null> {

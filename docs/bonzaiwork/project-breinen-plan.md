@@ -5,6 +5,18 @@ Status: **voorstel, alle beslissingen genomen** (B1–B6, N1–N6, I1–I3; §9)
 `packages/bonzaiwork-brains`, de UI in `apps/bonzaiwork`, meegeleverde git en
 [`brein-beheer.md`](./brein-beheer.md); de handmatige tests op macOS en Windows (fase 0 §8) staan nog open.
 
+> **Stand na delen op verzoek (16 december 2026).** Dit plan beschrijft het eerste model: een project is de repository van
+> het team, en elke beurt wordt vastgelegd en verstuurd. Dat is vervangen door
+> [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) (§3a, §9, §9a), zonder schakelaar en zonder overgang. Overtroffen
+> zijn: §1 en §4.1 (het project is de kloon), §4.3 en §4.4 (vastleggen en versturen per beurt; de modi `auto`, `manual` en
+> via voorstel), §5.1 ("het persoonlijke brein schrijft nooit naar een projectbrein"), §6 (OKF en ICM: de kennislijst,
+> "Klopt", de werkwijzen in stappen en de bijbehorende controles), §7.1 (vertrouwen per gebruiker: de kaart "Toestaan" en
+> de sparse-checkout) en de fasering in §10. Wat nog geldt: §2 en §3 (synchronisatie is code, de meegeleverde git, alleen
+> SSH, de `Stop`-hook), §4.2 (bijwerken), §4.5 (conflicten, voor het persoonlijke brein), §7.2 tot en met §7.4
+> (geheimen, de grenzen van de breinen-MCP, de AI doet geen git) en §11 (testen). Wat er nu staat: de
+> [kennisbank](./kennisbank/knowledge/architectuur/projectmodel.md), [`brein-beheer.md`](./brein-beheer.md) en de README van
+> `packages/bonzaiwork-brains`.
+
 ## 1. Het idee in één alinea
 
 Een nieuw project kan, behalve een lege map in `~/BonzaiWork/<naam>` of een bestaande map, ook een
@@ -142,6 +154,16 @@ GitHub en GitLab (ook een eigen GitLab-server). Iedereen heeft al een SSH-sleute
 `.interrupted` stuurt, met `sessionID` ([fase 0 §3](./project-breinen-fase0.md#3-weten-wanneer-een-beurt-klaar-is-stop-hook)).
 Een UI-terugval is daardoor niet nodig. `POST /bonzaiwork/brains/:id/sync` blijft voor de knop
 "Wijzigingen delen" (modus handmatig).
+
+De engine speelt events niet opnieuw af: een beurt die loopt voordat de stream van die map open is,
+hoort de server niet. Daarom:
+
+- opent de pull vóór elke beurt de stream van dat project met `followSessions(workspaceId)` en wacht
+  tot hij verbonden is (max. ~3 s). Anders krijgt een project van net pas bij de volgende ronde (elke
+  5 s) een stream;
+- telt de beurt vanaf de pull als lopend. Mist de server de events toch, dan legt de periodieke
+  controle (`runningSessions`, elke 10 s) de beurt alsnog vast, na een korte wachttijd waarin de
+  engine de chat nog moet starten.
 
 Bijwerken vóór de beurt gaat via de UI: `chats.send` wacht op `POST /bonzaiwork/brains/:id/pull` (max.
 ~5 s) voordat de prompt naar de engine gaat. Niet gekozen: een eigen OpenCode v2-plugin met
@@ -422,6 +444,11 @@ paden noemen (§6.5).
 
 ### 6.1 Structuur
 
+> **Bijgewerkt (december 2026):** een nieuw gedeeld projectbrein begint niet meer met deze structuur maar
+> met het PARACODE-sjabloon uit fonteijne/project-brain-template (README, besluit S2), een nieuw persoonlijk
+> brein met het sjabloon uit fonteijne/bonzaiwork-brain (besluit S3, §6.7). Deze structuur geldt nog voor
+> bestaande breinen, met `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` en met `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`.
+
 ```
 AGENTS.md                 ICM-ingang (laag 0): wat dit brein is en waar alles staat; alleen routering
 _meta/
@@ -689,6 +716,13 @@ nieuw; `stale_after` voor tijdgevoelig; `deprecated` in plaats van verwijderen; 
 
 ### 6.7 Het persoonlijke brein
 
+> **Bijgewerkt (december 2026):** een nieuw persoonlijk brein (de hoofdagent) begint met het sjabloon uit
+> fonteijne/bonzaiwork-brain (README, besluit S3): `AGENTS.md` als router, `SOUL.md`, `USER.md`,
+> `_system/`, `HARNESS/` en `00 Inbox/` tot `31 People/`, zonder `knowledge/` en `workflows/`. De persoonlijke
+> instructies zijn `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, binnen N6;
+> `_meta/voorkeuren.md` komt er bij de eerste geaccepteerde voorkeur. Wat hieronder staat geldt voor bestaande persoonlijke breinen en met
+> `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`.
+
 Dezelfde opbouw (`AGENTS.md`, `_meta/`, `knowledge/`, en `workflows/` voor eigen werkwijzen), met deze
 verschillen:
 
@@ -932,7 +966,7 @@ Nog niet gebouwd (stand 30-10):
 | B4 | Rechtstreeks of via branch/PR? | **Rechtstreeks in fase 1**, "via voorstel" als modus in fase 3 |
 | B5 | Vertrouwen per gebruiker of centraal? | **Per gebruiker** |
 | B6 | Brein als project of extra map? | **Een brein is altijd een eigen project, gedeeld met teamleden.** Plus één **persoonlijk brein** per gebruiker dat in elk project meetelt. Andere al-geclonede breinen zijn in een chat te raadplegen (alleen lezen) |
-| N1 | Persoonlijk brein verplicht als privérepo? Kan een bestaand second brain? | **Nee, lokaal is prima.** Koppelen aan een privérepo kan optioneel. Een bestaand second brain wordt **gekozen, niet gekopieerd** (§5.1.1) |
+| N1 | Persoonlijk brein verplicht als privérepo? Kan een bestaand second brain? | **Nee, lokaal is prima.** Koppelen aan een privérepo kan optioneel. ~~Een bestaand second brain wordt gekozen, niet gekopieerd (§5.1.1)~~ **Herzien**: een persoonlijk brein begint schoon in een map die BonzaiWork maakt; zie [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md) |
 | N2 | Mag de AI uit eigen beweging in andere breinen kijken? | **Alleen als de gebruiker erom vraagt, of na een voorstel van de AI** dat de gebruiker goedkeurt (§5.2) |
 | N3 | Persoonlijke instructies altijd volledig in elke chat? | **Ja**, tot de grens van N6 (niet de 192 KiB van de projectinstructies; dat is een gedeeld budget, §5.1) |
 | N4 | Mag de AI bestaande notities in een gekozen second brain wijzigen? | **Ja**, in de hele map (behalve uitgesloten mappen); iedereen migreert naar BonzaiWork. Met een eigen geschiedenis om terug te draaien en zonder werk van de gebruiker te overschrijven (§5.1.1) |

@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
-import { brainIdByName, brainName } from "./brain-picker";
+import { brainIdByName, brainNames } from "./brain-picker";
 
 const KEY = "bonzaiwork.brainReads";
 
@@ -81,7 +81,7 @@ export function BrainPermissionCard(props: { projectId: string; request: Permiss
   const brain = brainOfRequest(props.request, props.messages);
   const brainId = brain ? brainIdByName(brain, brains.data ?? [], projects.data) : null;
   const known = (brains.data ?? []).find((entry) => entry.projectId === brainId) ?? null;
-  const names = known ? [brainName(known, projects.data), known.path.split(/[\\/]/).filter(Boolean).at(-1) ?? ""] : [];
+  const names = known ? brainNames(known, projects.data) : [];
   const automatic = brainId !== null && (userNamedBrain(names, props.messages) || allowedInChat(props.request.chatId).includes(brainId));
   const answered = useRef(false);
 

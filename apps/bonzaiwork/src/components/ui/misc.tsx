@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { CircleAlert, Lock } from "lucide-react";
 
-import type { ChatStatus } from "~/backend/types";
 import { cn } from "~/lib/cn";
 
 /** Loading keeps the destination layout (DESIGN.md States): skeletons, not "Loading…". */
@@ -9,25 +8,41 @@ export function Skeleton(props: { className?: string }) {
   return <span aria-hidden="true" className={cn("block animate-pulse rounded-md bg-muted", props.className)} />;
 }
 
-export function Kbd(props: { children: ReactNode }) {
-  return <kbd className="rounded border border-border bg-background px-1 font-sans text-[11px] leading-4 text-muted-foreground">{props.children}</kbd>;
+/**
+ * One key or chord ("⏎", "⌘⏎", "esc") as a keycap in the surrounding ink (AA at 11px); the border keeps it quiet.
+ * Touch screens have no esc or number keys, so the keycap drops on a coarse pointer; a reference table that must
+ * still list the keys there opts back in with `pointer-coarse:inline-flex`.
+ */
+export function Kbd(props: { children: ReactNode; className?: string }) {
+  return (
+    <kbd className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded border border-current/25 px-1 font-sans text-[11px] leading-none text-current pointer-coarse:hidden", props.className)}>
+      {props.children}
+    </kbd>
+  );
 }
 
-/** Color marks the minority that needs attention (V2): idle chats show nothing. */
-export function StatusDot(props: { status: ChatStatus; className?: string; label?: string }) {
-  if (props.status === "idle") return null;
+export type KbdHint = { keys: ReactNode; label: ReactNode };
+
+/**
+ * A quiet row of chords (DESIGN.md S6, T5): "⏎ bijsturen · ⌘⏎ na afloop · esc annuleren". The
+ * hint belongs to the focused element next to it; the row itself is not interactive. Like `Kbd`, the
+ * whole row drops on touch screens, where labels without their keys would mean nothing.
+ */
+export function KbdRow(props: { hints: readonly KbdHint[]; className?: string }) {
   return (
-    <span
-      role={props.label ? "img" : undefined}
-      aria-label={props.label}
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        props.status === "running" && "bw-pulse bg-electric-9",
-        props.status === "waiting" && "bg-amber-9",
-        props.status === "failed" && "bg-red-9",
-        props.className,
-      )}
-    />
+    <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle-foreground pointer-coarse:hidden", props.className)}>
+      {props.hints.map((hint, index) => (
+        <span key={index} className="inline-flex items-center gap-1.5">
+          {index > 0 ? (
+            <span aria-hidden="true" className="me-0.5">
+              ·
+            </span>
+          ) : null}
+          <Kbd>{hint.keys}</Kbd>
+          <span>{hint.label}</span>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -72,12 +87,53 @@ export function Section(props: { title: ReactNode; children: ReactNode; action?:
   );
 }
 
+/**
+ * A failure where it happened (DESIGN.md T2, C6): the sentence in danger ink, said once to assistive tech, with the fix
+ * beside it when there is one. A toast only confirms (design-system Toast); it never carries an error.
+ */
+export function InlineError(props: { children: ReactNode; action?: ReactNode; className?: string; testId?: string }) {
+  return (
+    <p role="alert" data-testid={props.testId} className={cn("flex flex-wrap items-start gap-x-2 gap-y-1 text-[12.5px] leading-[1.45] text-danger", props.className)}>
+      <CircleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{props.children}</span>
+      {props.action}
+    </p>
+  );
+}
+
 /** P4: presence with a lock beats absence. Neutral ink, never red (C5). */
 export function Locked(props: { children: ReactNode; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", props.className)}>
       <Lock className="size-3.5 shrink-0" />
       {props.children}
+    </span>
+  );
+}
+
+export type MetaPart = ReactNode | null | undefined | false;
+
+/**
+ * A quiet line of facts joined by " · " ("Concept · Markdown", "Alleen jij · Vandaag"). The dots
+ * separate data, so C7 allows them; empty parts are skipped and nothing renders without any.
+ * Screen readers hear a comma instead of the dot. Its numbers, times and dates are tabular (design system README).
+ */
+export function MetaLine(props: { parts: readonly MetaPart[]; size?: "xs" | "sm"; className?: string }) {
+  const parts = props.parts.filter((part) => part !== null && part !== undefined && part !== false && part !== "");
+  if (parts.length === 0) return null;
+  return (
+    <span className={cn("min-w-0 truncate text-subtle-foreground tabular-nums", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="sr-only">, </span>
+            </>
+          ) : null}
+          {part}
+        </Fragment>
+      ))}
     </span>
   );
 }

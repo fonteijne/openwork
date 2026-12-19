@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Hono } from "hono"
-import { toWorkbotPageEvent, workbotOwner, workbotSessionId, workbotCellSessionId } from "@openwork-ee/workbot-server"
+import { toWorkbotPageEvent, workbotOwner, workbotSessionId, workbotCellSessionId, workbotSideChatSessionId } from "@openwork-ee/workbot-server"
 import { createHeadlessRunnerClient } from "@openwork-ee/headless-protocol"
 import { createDen, denSessionSchema } from "../src/server/den.js"
 import { loadConfig } from "../src/server/config.js"
@@ -15,6 +15,53 @@ const member = (id: string, computer = true, browser = computer): Member => ({
   session: { id: `session_${id}`, userId: id, organizationId: "org", tokens: { accessToken: "synthetic", refreshToken: null, expiresAt: Date.now() + 60_000 }, createdAt: Date.now() },
   accessToken: "synthetic",
   den: denSessionSchema.parse({ user: { id, name: "Member", email: `${id}@example.test` }, organization: { id: "org", name: "Workspace", brandAppName: null }, memberId: id, enabled: true, canSchedule: false, computer, browser }),
+})
+
+test("browser live-view compatibility follows browser access without a separate child flag", async () => {
+  let signed = member("browser_member", false, true)
+  const app = new Hono<AppEnv>()
+  registerWorkbotRoutes(app, {
+    config, den: { ...createDen({ apiUrl: config.denApiUrl, publicUrl: config.publicUrl }), session: async () => signed.den },
+    member: async (c, next) => { c.set("member", signed); await next() }, sameOrigin: async (_c, next) => next(),
+  })
+  const me = () => app.request("/v1/workbot/me").then(response => response.json())
+  assert.equal((await me()).browserLiveView, true, "browser access includes the page stream even when Den omits the retired field")
+  signed = member("browser_member", true, false)
+  assert.equal((await me()).browserLiveView, false, "native computer access alone cannot enable browser streaming")
+  signed = member("browser_member", false, true)
+  signed.den.enabled = false
+  assert.equal((await me()).browserLiveView, false, "disabled access remains off for older clients")
+})
+
+test("a cold computer session takes browser recovery from authenticated Den, never the viewer body", async t => {
+  const signed = member("recovery_member")
+  const settings: Record<string, unknown>[] = []
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(url instanceof Request ? url.url : url).pathname
+    if (path === "/v1/sessions") return Response.json({ sessions: [] })
+    if (init?.method === "PUT") {
+      settings.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+      return Response.json({ id: path.split("/").at(-1) })
+    }
+    if (path.endsWith("/desktop/viewer")) return Response.json({ state: "paused" })
+    return Response.json({ error: "unknown_session" }, { status: 404 })
+  })
+  const app = new Hono<AppEnv>()
+  registerWorkbotRoutes(app, {
+    config, den: { ...createDen({ apiUrl: config.denApiUrl, publicUrl: config.publicUrl }), session: async () => signed.den },
+    member: async (c, next) => { c.set("member", signed); await next() }, sameOrigin: async (_c, next) => next(),
+  })
+  const open = (body: unknown) => app.request("/v1/workbot/computer/viewer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+  for (const browserRecovery of [false, true, false]) {
+    signed.den.browserRecovery = browserRecovery
+    settings.length = 0
+    assert.equal((await open({ view: "browser" })).status, 200)
+    assert.ok(settings.length > 0)
+    assert.ok(settings.every(body => body.browserRecovery === browserRecovery))
+  }
+  settings.length = 0
+  assert.equal((await open({ view: "browser", browserRecovery: true })).status, 400)
+  assert.equal(settings.length, 0)
 })
 
 test("an explicit desktop off value preserves side chats on an older runner", async () => {
@@ -117,6 +164,42 @@ test("Computer access uses the signed-in member's conversation and refuses a cal
   }
 })
 
+test("Opening the computer writes the chat's desktop settings, so the next message writes the whole chat again", async (t) => {
+  const writes: unknown[] = []
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    const parsed = new URL(url instanceof Request ? url.url : url)
+    if (parsed.pathname.endsWith("/desktop/viewer")) return json({ state: "connected", url: "wss://viewer.example.test/vnc/synthetic", expiresAt: Date.now() + 60_000, paused: false })
+    if (parsed.pathname.endsWith("/turns")) return json({ state: "accepted" }, 202)
+    if (init?.method === "PUT") {
+      writes.push(typeof init.body === "string" ? JSON.parse(init.body) : null)
+      return json({ id: parsed.pathname.split("/").at(-1) })
+    }
+    return json({ turns: [], messages: [], finalAssistantText: "" })
+  })
+  const signed = member("carol")
+  const app = new Hono<AppEnv>()
+  registerWorkbotRoutes(app, {
+    config, den: { ...createDen({ apiUrl: config.denApiUrl, publicUrl: config.publicUrl }), session: async () => signed.den, runToken: async () => ({ token: "synthetic-turn-token" }) },
+    member: async (c, next) => { c.set("member", signed); await next() }, sameOrigin: async (_c, next) => next(),
+  })
+  const send = (id: string) => app.request("/v1/workbot/messages", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, text: "hello", timeZone: "Europe/Paris" }) })
+  const wholeChat = (value: unknown) => typeof value === "object" && value !== null && "instructions" in value && "timeZone" in value
+  assert.equal((await send("message_001")).status, 202)
+  assert.equal((await send("message_002")).status, 202)
+  assert.equal(writes.length, 1, "an unchanged chat is written once")
+  assert.ok(wholeChat(writes[0]))
+  const opened = await app.request("/v1/workbot/computer/viewer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ view: "browser", control: false }) })
+  assert.equal(opened.status, 200)
+  assert.deepEqual(writes[1], { computer: true, desktop: true, desktopViews: ["browser", "computer"] })
+  // The runner now holds what the view wrote; the message's write is not skipped on the strength of the earlier one.
+  assert.equal((await send("message_003")).status, 202)
+  assert.equal(writes.length, 3)
+  assert.deepEqual(writes[2], writes[0])
+  assert.equal((await send("message_004")).status, 202)
+  assert.equal(writes.length, 3)
+})
+
 test("Computer actions recheck access after resolving a cold session", async t => {
   const signed = member("alice")
   const calls: string[] = []
@@ -161,6 +244,71 @@ test("Computer follows the member's existing session cell after chat storage mig
   assert.equal(response.status, 200)
   assert.ok(calls.includes(`/v1/sessions/${sessionId}/desktop/viewer`))
   assert.ok(!calls.some(path => path.includes(workbotSessionId("org", "cell_member"))))
+})
+
+test("In a side chat, Computer opens and acts on that chat's own computer, never the main chat's", async t => {
+  const chat = "sidechat0computer1"
+  const calls: { method: string; path: string; body: unknown }[] = []
+  let missing = new Set<string>()
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    const parsed = new URL(url instanceof Request ? url.url : url)
+    const method = init?.method ?? "GET"
+    calls.push({ method, path: parsed.pathname, body: typeof init?.body === "string" ? JSON.parse(init.body) : null })
+    if (parsed.pathname === "/v1/sessions") return Response.json({ sessions: [] })
+    if (parsed.pathname.endsWith("/abort")) return Response.json({ accepted: true })
+    if (parsed.pathname.endsWith("/desktop/viewer")) return Response.json({ state: "connected", url: "wss://viewer.example.test/vnc/synthetic", expiresAt: Date.now() + 60_000, paused: false })
+    if (parsed.pathname.endsWith("/desktop/action")) return Response.json({ ok: true })
+    if (method === "PUT") return Response.json({ id: parsed.pathname.split("/").at(-1) })
+    if (missing.has(parsed.pathname)) return Response.json({ error: "unknown_session" }, { status: 404 })
+    return Response.json({ turns: [], messages: [], finalAssistantText: "" })
+  })
+  let signed = member("side_alice")
+  signed.den.sideChats = true
+  const app = new Hono<AppEnv>()
+  registerWorkbotRoutes(app, {
+    config, den: { ...createDen({ apiUrl: config.denApiUrl, publicUrl: config.publicUrl }), session: async () => signed.den },
+    member: async (c, next) => { c.set("member", signed); await next() }, sameOrigin: async (_c, next) => next(),
+  })
+  const post = (operation: string, body: unknown, query = `?chat=${chat}`) =>
+    app.request(`/v1/workbot/computer/${operation}${query}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+  const side = `/v1/sessions/${workbotSideChatSessionId("org", "side_alice", chat)}`
+  const main = `/v1/sessions/${workbotSessionId("org", "side_alice")}`
+
+  assert.equal((await post("viewer", { view: "computer" })).status, 200)
+  assert.ok(calls.some(call => call.path === `${side}/desktop/viewer`))
+  assert.ok(!calls.some(call => call.path.startsWith(main)), "the main chat's computer is never touched")
+
+  // Taking control, pausing and rebuilding stop the side chat's own answer, then act on its computer.
+  calls.length = 0
+  assert.equal((await post("viewer", { view: "computer", control: true })).status, 200)
+  assert.ok(calls.findIndex(call => call.path === `${side}/abort`) < calls.findIndex(call => call.path === `${side}/desktop/viewer`))
+  calls.length = 0
+  assert.equal((await post("action", { action: "pause" })).status, 200)
+  const abort = calls.findIndex(call => call.path === `${side}/abort`)
+  const pause = calls.findIndex(call => call.path === `${side}/desktop/action`)
+  assert.ok(abort !== -1 && abort < pause)
+  assert.deepEqual(calls[pause]?.body, { action: "pause" })
+  assert.ok(!calls.some(call => call.path.startsWith(main)))
+
+  // A malformed chat, or side chats turned off, never reaches the runner.
+  calls.length = 0
+  assert.equal((await post("viewer", { view: "computer" }, "?chat=Not-A-Chat")).status, 400)
+  signed = member("side_alice")
+  assert.equal((await post("viewer", { view: "computer" })).status, 404)
+  assert.equal(calls.length, 0)
+
+  // A side chat with no session yet gets one, kept with its owner and ref, before its computer opens.
+  signed = member("side_bob")
+  signed.den.sideChats = true
+  const fresh = `/v1/sessions/${workbotSideChatSessionId("org", "side_bob", chat)}`
+  missing = new Set([fresh])
+  calls.length = 0
+  assert.equal((await post("viewer", { view: "browser" })).status, 200)
+  const created = calls.find(call => call.method === "PUT" && call.path === fresh)
+  const kept = created?.body as { ref?: string; owner?: string } | undefined
+  assert.equal(kept?.ref, chat)
+  assert.equal(kept?.owner, workbotOwner("org", "side_bob"))
+  assert.ok(calls.some(call => call.path === `${fresh}/desktop/viewer`))
 })
 
 test("Rebuilding the computer stops the running turn before the runner replaces the VM", async t => {
@@ -340,9 +488,9 @@ test("the screen's live view stays up while Workbot works on it, not once it tur
   const step = (extra: { surface?: "browser"; background?: true }, status: "running" | "done" = "done") =>
     ({ label: "step", icon: "computer" as const, status, app: null, startedAt: 1, finishedAt: null, updates: [], ...extra })
   const browsed = [{ kind: "text" as const, text: "Checking listings." }, { kind: "steps" as const, steps: [step({ surface: "browser" })] }, { kind: "text" as const, text: "The browser isn't responding, so I'll pull them another way." }]
-  // Saying what it is doing between browser steps keeps the browser's live view up below its words.
+  // Saying what it is doing between browser steps keeps the browser live at its first action.
   const narrating = computerWork(browsed, { working: true, starting: null, lastIsLive: false })
-  assert.deepEqual([narrating.watch, [...narrating.live], narrating.trailing, narrating.starts], ["browser", ["browser"], ["browser"], null])
+  assert.deepEqual([narrating.watch, [...narrating.live], narrating.trailing, narrating.starts], ["browser", ["browser"], [], null])
   // Commands in the background: only their card is live, and the browser card goes back to where it was used.
   const starting = computerWork(browsed, { working: true, starting: { on: "computer", since: 2, background: true }, lastIsLive: false })
   assert.deepEqual([starting.watch, [...starting.live], starting.trailing, starting.placed.get(1)], [null, ["background"], ["background"], ["browser"]])
@@ -353,9 +501,12 @@ test("the screen's live view stays up while Workbot works on it, not once it tur
   // Still no screen while it says what the background work found.
   const after = computerWork([...browsed, { kind: "steps", steps: [step({ background: true })] }, { kind: "text", text: "Found twelve." }], { working: true, starting: null, lastIsLive: false })
   assert.deepEqual([after.watch, after.live.size], [null, 0])
-  // Back on the screen, its live view returns below Workbot's latest words.
-  const back = computerWork([...browsed, { kind: "steps", steps: [step({ background: true })] }], { working: true, starting: { on: "computer", since: 3 }, lastIsLive: false })
-  assert.deepEqual([back.watch, back.trailing, back.starts], ["browser", ["browser"], "browser"])
+  // Back on the browser, its same anchored card becomes live once the call says which screen.
+  const back = computerWork([...browsed, { kind: "steps", steps: [step({ background: true })] }], { working: true, starting: { on: "computer", since: 3, surface: "browser" }, lastIsLive: false })
+  assert.deepEqual([back.watch, back.trailing, back.starts], ["browser", [], "browser"])
+  // Before it says, nothing guesses: no card is made or brought back for screen work of an unknown kind.
+  const unsaid = computerWork([...browsed, { kind: "steps", steps: [step({ background: true })] }], { working: true, starting: { on: "computer", since: 3 }, lastIsLive: false })
+  assert.deepEqual([unsaid.watch, unsaid.trailing, unsaid.starts, unsaid.cards.size], [null, [], null, 2])
 })
 
 test("the screen is in the chat only while Workbot chooses to show it", () => {
@@ -443,5 +594,10 @@ test("what computer work is doing reaches the page as it starts, and other tools
   assert.deepEqual(tool("desktop", `  Drawing the ground and trunk${" ".repeat(3)}${"x".repeat(100)}`), { type: "working", messageId: "1", step: 2, on: "computer", update: `Drawing the ground and trunk   ${"x".repeat(49)}` })
   assert.deepEqual(tool("bash", "Rendering the scene"), { type: "working", messageId: "1", step: 2, on: "computer", background: true, update: "Rendering the scene" })
   assert.deepEqual(tool("desktop"), { type: "working", messageId: "1", step: 2, on: "computer" })
+  // Which screen it works on reaches the page as soon as the call has said, so the card is right from its first frame.
+  assert.deepEqual(toWorkbotPageEvent({ type: "tool", messageId: "wb_1", step: 2, tool: "desktop", view: "browser" }), { type: "working", messageId: "1", step: 2, on: "computer", surface: "browser" })
+  assert.deepEqual(toWorkbotPageEvent({ type: "tool", messageId: "wb_1", step: 2, tool: "desktop", view: "computer", description: "Opening Blender" }), { type: "working", messageId: "1", step: 2, on: "computer", surface: "computer", update: "Opening Blender" })
+  // Only the desktop has screens: another tool's view never reaches the page.
+  assert.deepEqual(toWorkbotPageEvent({ type: "tool", messageId: "wb_1", step: 2, tool: "bash", view: "browser" }), { type: "working", messageId: "1", step: 2, on: "computer", background: true })
   assert.deepEqual(tool("execute_capability", "Searching Gmail for invoices"), { type: "working", messageId: "1", step: 2, on: "other" })
 })

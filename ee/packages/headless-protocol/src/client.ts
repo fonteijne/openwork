@@ -75,7 +75,7 @@ export type HeadlessRunnerDeps = {
    * to report the session's content-free totals and state to Den's session index.
    */
   mintToken: (
-    input: HeadlessRunnerActor & { ttlMs?: number; sessionId?: string; messageId?: string; readOnly?: boolean; model?: string; modelAccessRequired?: boolean },
+    input: HeadlessRunnerActor & { ttlMs?: number; sessionId?: string; messageId?: string; readOnly?: boolean; scopes?: readonly string[]; model?: string; modelAccessRequired?: boolean },
   ) => Promise<{ token: string; resumeGrant?: string; modelAccess?: HeadlessModelAccess; indexCapability?: string }>
   /** Resolve scoped turns' persisted model before minting, even when today's default is no longer accessible. */
   modelAccessRequired?: (actor: HeadlessRunnerActor) => Promise<boolean> | boolean
@@ -257,6 +257,10 @@ export type RunnerCapabilities = {
   reactions?: boolean
   tasks?: boolean
   documentNavigation?: boolean
+  /** The computer runs through the runner's sandbox gateway (its SANDBOX_GATEWAY) instead of the runner's own provider. */
+  sandboxGateway?: boolean
+  /** Trusted host rollout, not a model argument. */
+  browserRecovery?: boolean
 }
 export const RUNNER_DESKTOP_VIEWS = ["browser", "computer"] as const
 export type RunnerDesktopView = (typeof RUNNER_DESKTOP_VIEWS)[number]
@@ -266,8 +270,9 @@ export type RunnerDesktopView = (typeof RUNNER_DESKTOP_VIEWS)[number]
  * (the caller's id for the conversation) list a person's conversations; `timeZone` dates their messages; `autoTitle`
  * names it after its first answer; `memoryOf` shares memory/ with another of their conversations (legacy chats);
  * `memoryScope: "owner"` keeps memory/ with the owner, shared by all their chats (per-chat session cells).
+ * `maxSteps` is the conversation's own limit on model calls per turn: 0 for no limit, null to go back to the runner's.
  */
-export type RunnerSessionSettings = { owner?: string; ref?: string; timeZone?: string; autoTitle?: boolean; memoryOf?: string; memoryScope?: "owner" }
+export type RunnerSessionSettings = { owner?: string; ref?: string; timeZone?: string; autoTitle?: boolean; memoryOf?: string; memoryScope?: "owner"; maxSteps?: number | null }
 
 const capabilityFields = (input: RunnerCapabilities & RunnerSessionSettings) => ({
   ...(input.files !== undefined ? { files: input.files } : {}),
@@ -277,12 +282,15 @@ const capabilityFields = (input: RunnerCapabilities & RunnerSessionSettings) => 
   ...(input.reactions !== undefined ? { reactions: input.reactions } : {}),
   ...(input.tasks !== undefined ? { tasks: input.tasks } : {}),
   ...(input.documentNavigation !== undefined ? { documentNavigation: input.documentNavigation } : {}),
+  ...(input.sandboxGateway !== undefined ? { sandboxGateway: input.sandboxGateway } : {}),
+  ...(input.browserRecovery !== undefined ? { browserRecovery: input.browserRecovery } : {}),
   ...(input.owner ? { owner: input.owner } : {}),
   ...(input.ref ? { ref: input.ref } : {}),
   ...(input.timeZone ? { timeZone: input.timeZone } : {}),
   ...(input.autoTitle !== undefined ? { autoTitle: input.autoTitle } : {}),
   ...(input.memoryOf ? { memoryOf: input.memoryOf } : {}),
   ...(input.memoryScope ? { memoryScope: input.memoryScope } : {}),
+  ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
 })
 
 /** A runner older than a setting refuses it as an invalid request; any other refusal is real. */
@@ -367,9 +375,27 @@ export function createHeadlessRunnerClient(deps: HeadlessRunnerDeps) {
       const extras = { ...(input.repeats ? { repeats: input.repeats } : {}), ...capabilityFields(input) }
       let { status, payload } = await request(deps, "PUT", sessionPath(id), { ...base, ...extras })
       let compatible: Record<string, unknown> = extras
-      // The newest setting first. An older runner can't limit the desktop to some views, so a conversation allowed fewer
-      // than all of them gets no desktop there rather than every view; it keeps its other settings. Such a conversation
-      // is never saved without turning its desktop off: if the runner won't take that either, the update fails.
+      // An older runner has no per-conversation step limit: the conversation keeps the runner's own, and its other settings.
+      if (unknownSetting(status, payload) && input.maxSteps !== undefined) {
+        const { maxSteps: _steps, ...rest } = compatible
+        compatible = rest
+        ;({ status, payload } = await request(deps, "PUT", sessionPath(id), { ...base, ...compatible }))
+      }
+      // Older runners keep all other settings, without the new read-only recovery behavior.
+      if (unknownSetting(status, payload) && input.browserRecovery !== undefined) {
+        const { browserRecovery: _recovery, ...rest } = compatible
+        compatible = rest
+        ;({ status, payload } = await request(deps, "PUT", sessionPath(id), { ...base, ...compatible }))
+      }
+      // An older runner has no sandbox gateway: the computer stays on the runner's own provider.
+      if (unknownSetting(status, payload) && input.sandboxGateway !== undefined) {
+        const { sandboxGateway: _gateway, ...rest } = compatible
+        compatible = rest
+        ;({ status, payload } = await request(deps, "PUT", sessionPath(id), { ...base, ...compatible }))
+      }
+      // An older runner can't limit the desktop to some views, so a conversation allowed fewer than all of them gets no
+      // desktop there rather than every view; it keeps its other settings. Such a conversation is never saved without
+      // turning its desktop off: if the runner won't take that either, the update fails.
       let limited = false
       if (unknownSetting(status, payload) && input.desktopViews !== undefined) {
         const { desktopViews: _views, ...rest } = compatible
@@ -423,6 +449,14 @@ export function createHeadlessRunnerClient(deps: HeadlessRunnerDeps) {
       return { ok: true, value: { deleted: true } }
     },
 
+    /** The scratch files the agent wrote in the session (memory/ included, wherever it is kept): paths and sizes only. */
+    async listScratchFiles(sessionId: string): Promise<RunnerResult<Array<{ path: string; size: number; updatedAt: number }>>> {
+      const { status, payload } = await request(deps, "GET", `${sessionPath(sessionId)}/files`)
+      const parsed = z.object({ files: z.array(z.object({ path: z.string(), size: z.number(), updatedAt: z.number() })) }).safeParse(payload)
+      if (status !== 200 || !parsed.success) return { ok: false, status, error: errorCode(payload, `headless_scratch_${status}`) }
+      return { ok: true, value: parsed.data.files }
+    },
+
     /** Reads one scratch file the agent wrote in the session. */
     async readFile(sessionId: string, path: string): Promise<RunnerResult<{ content: string }>> {
       const response = await deps.fetch(`${deps.config.url}${sessionPath(sessionId)}/files/content?path=${encodeURIComponent(path)}`, {
@@ -457,6 +491,11 @@ export function createHeadlessRunnerClient(deps: HeadlessRunnerDeps) {
          * keep notes in `memory/` but can't change anything through MCP. `readOnly` also removes the file tools.
          */
         mcpReadOnly?: boolean
+        /**
+         * Extra scopes for the read-scoped token, minted by the trusted caller only (a member's background agent
+         * carries the sources it may read). Ignored without `mcpReadOnly` or `readOnly`.
+         */
+        mcpScopes?: readonly string[]
         interrupt?: boolean
         execution?: "steps"
       },
@@ -472,6 +511,7 @@ export function createHeadlessRunnerClient(deps: HeadlessRunnerDeps) {
           ...(model ? { model } : {}),
           ...(modelAccessRequired ? { modelAccessRequired: true } : {}),
           ...(input.readOnly || input.mcpReadOnly ? { readOnly: true } : {}),
+          ...((input.readOnly || input.mcpReadOnly) && input.mcpScopes?.length ? { scopes: input.mcpScopes } : {}),
         })
         const modelAccess = issued.modelAccess ?? await deps.modelAccess?.(actor, { ...(model ? { model } : {}), ...(modelAccessRequired ? { modelAccessRequired: true } : {}) })
         return { ...issued, modelAccess }

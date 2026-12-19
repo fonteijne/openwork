@@ -8,15 +8,29 @@
  * the browser for previews and design review. Screens never know which one.
  */
 
+import type { ReasoningEffort } from "@bonzaiwork/policy";
+import type { ChatStart as TodayChatStart, DayItem, Focus, TodaySettings, Todo, TodayView } from "@bonzaiwork/today/model";
+
 // ---------------------------------------------------------------------------
 // App, keys and models
 // ---------------------------------------------------------------------------
 
 export type KeyMode = "user" | "workspace";
 
-export type KeyState = { hasKey: boolean; keyHint: string | null };
+/** Whether a key is linked, its last four characters, and the ids of the models it offers. */
+export type KeyState = { hasKey: boolean; keyHint: string | null; models: string[] };
 
-export type Model = { id: string; name: string };
+/** A reasoning level LiteLLM gives a model, from fastest to deepest: a stop of the effort dial. */
+export type Effort = ReasoningEffort;
+
+/** A model a key offers, with its levels from LiteLLM; fewer than two means it has no effort dial. */
+export type Model = { id: string; name: string; efforts: Effort[] };
+
+/**
+ * A model with the level it runs on. The level is null for a model without a dial and for Auto's four, whose slider
+ * picks the model, not a level.
+ */
+export type ModelChoice = { id: string; effort: Effort | null };
 
 export type AppStatus = {
   litellmBaseUrl: string;
@@ -24,15 +38,18 @@ export type AppStatus = {
   /** False on Linux without a keychain: keys live in memory until the app stops. */
   keyStorePersistent: boolean;
   user: KeyState;
+  /** The models of every linked key; a project gets those its own key offers (`KeyState.models`). */
   models: Model[];
   defaultModel: string | null;
+  /** Model ids the build stars before the person stars any, baked in; may include models this key lacks. */
+  preferredModels: string[];
   /** Host actions (create/rename/remove projects, keys) are unavailable. */
   readOnly: boolean;
 };
 
 /**
- * What this backend can do today. Live mode discovers the §7 routes; screens
- * keep a control visible with its reason when a capability is off (P4).
+ * What this backend can do today. Live mode discovers the §7 routes.
+ * Where a feature is part of the installation, permissions can still lock its controls (P4).
  */
 export type Capabilities = {
   routines: boolean;
@@ -44,14 +61,30 @@ export type Capabilities = {
   projectMeta: "server" | "device";
   /** A native folder picker exists (desktop). */
   folderPicker: boolean;
-  /** Can reveal a path in Finder/Explorer. */
+  /** Can reveal a path, or open a folder, in Finder/Explorer. */
   revealPath: boolean;
   /** OS notifications when a routine finishes. */
   notifications: boolean;
   /** Skills and commands for every project can be edited (not only read). */
   globalConfig: boolean;
-  /** Brains: projects that are shared git repositories, and the personal brain (§7.5). */
+  /** Local My agent, project folders and history. */
   brains: boolean;
+  /** Shared knowledge layers, cross-project reads and sharing selected notes or tasks. */
+  teamKnowledge: boolean;
+  /** Linking and syncing My agent to the person's own online storage. */
+  remotePersonalStorage: boolean;
+  /** The personal agent on Vandaag: to-dos, deadlines, mail (docs/bonzaiwork/persoonlijke-agent-plan.md). */
+  today: boolean;
+  /** Recorded meetings ("Opnames") with transcript and report. */
+  recordings: boolean;
+  /** Who else works in a project (Leden); without it the UI shows only the person. */
+  members: boolean;
+  /** A project can be shared with the team ("Delen met team"); without it every project is private. */
+  sharing: boolean;
+  /** Where project links live: on the server, on this device only, or nowhere. */
+  links: "server" | "device" | false;
+  /** The BonzaiWork-onderdelen (brein-harnas-plan): the app's skills, commands and the agent "Agent" in every project, own skills in Mijn agent. */
+  harness: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -77,6 +110,9 @@ export const PROJECT_ICONS = [
 ] as const;
 export type ProjectIcon = (typeof PROJECT_ICONS)[number];
 
+/** Who sees a project, recording or session: only the person, or the project team. */
+export type ProjectVisibility = "private" | "team";
+
 export type Project = {
   id: string;
   name: string;
@@ -88,9 +124,12 @@ export type Project = {
   pinned: boolean;
   archivedAt: number | null;
   key: KeyState;
-  defaultModel: string | null;
-  /** null = every model of the key. */
-  allowedModels: string[] | null;
+  /** The model and level a new session starts on; null when none is stored (then Auto · Executor). */
+  defaultModel: ModelChoice | null;
+  /** The client ("Klant") the project is for, free text; null without one. */
+  client: string | null;
+  /** Always "private" where the backend cannot share (`capabilities.sharing`). */
+  visibility: ProjectVisibility;
 };
 
 export type ProjectSummary = {
@@ -98,6 +137,8 @@ export type ProjectSummary = {
   lastActivityAt: number | null;
   runningCount: number;
   waitingCount: number;
+  /** Chats whose last turn failed and nobody retried (ui-ux-overhaul §9). */
+  failedCount: number;
   /** null when the backend cannot total them cheaply. */
   tokens: { input: number; output: number } | null;
   nextRoutineAt: number | null;
@@ -117,13 +158,18 @@ export type NewProjectInput = {
   description: string | null;
   color: ProjectColor;
   icon: ProjectIcon;
-  /** null = the default folder (~/BonzaiWork/<name>). */
-  folderPath: string | null;
   instructions: string | null;
-  defaultModel: string | null;
+  defaultModel: ModelChoice | null;
+  /** Left out or null: no client. */
+  client?: string | null;
+  /** Left out: "private". "team" only where `capabilities.sharing`. */
+  visibility?: ProjectVisibility;
 };
 
-export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels">> & {
+/** What the first start needs to make the workspace of Mijn agent (delen-op-verzoek fase 3). */
+export type NewPersonalInput = Pick<NewProjectInput, "name" | "color" | "icon" | "defaultModel">;
+
+export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "client" | "visibility">> & {
   archived?: boolean;
 };
 
@@ -141,7 +187,8 @@ export type Chat = {
   untitled: boolean;
   createdAt: number;
   updatedAt: number;
-  model: string | null;
+  /** The model and level the engine runs this session on; null before it has one. */
+  model: ModelChoice | null;
   /** Set for sub-tasks the agent started from another chat. */
   parentId: string | null;
   groupId: string | null;
@@ -153,6 +200,13 @@ export type Chat = {
   revertMessageId: string | null;
   /** The routine whose run started this chat. */
   routineId: string | null;
+  /**
+   * The last assistant text as one plain line (~120 characters, markdown stripped), so a row
+   * reads as a result ("Week 44: 4 offertes verstuurd, 1 akkoord"). Null when the backend cannot
+   * say it cheaply: the live engine's session list carries no text, and reading every chat's
+   * history for a list would cost a request per chat (ui-ux-overhaul §9).
+   */
+  preview: string | null;
 };
 
 export type ChatGroup = { id: string; label: string };
@@ -213,6 +267,12 @@ export type PermissionRequest = {
   resources: string[];
   canAlways: boolean;
   message: string | null;
+  /**
+   * What "Altijd in dit project" would allow from now on, as the engine words it (a path
+   * pattern, a command). Null when the engine gives no pattern: the card then offers no
+   * "always" (ui-ux-overhaul §7; DESIGN.md P9: name the risk before asking for consent).
+   */
+  scope: string | null;
 };
 
 export type QuestionField = {
@@ -228,9 +288,92 @@ export type QuestionRequest = { id: string; chatId: string; fields: QuestionFiel
 
 export type Attachment = { name: string; mime: string; size: number; file: File };
 
+// ---------------------------------------------------------------------------
+// Attention: everything that waits on the person, across projects (ui-ux-overhaul §5, §9)
+// ---------------------------------------------------------------------------
+
+/**
+ * One open decision or failure, as "Voor jou" on Vandaag shows it. `at` is when it started
+ * waiting (the chat's last activity, the run's time, the proposal's time), for ordering only.
+ */
+export type AttentionItem =
+  | { kind: "permission"; projectId: string; chatId: string; chatTitle: string; request: PermissionRequest; at: number }
+  | { kind: "question"; projectId: string; chatId: string; chatTitle: string; request: QuestionRequest; at: number }
+  | { kind: "chat_failed"; projectId: string; chatId: string; chatTitle: string; error: ChatError; at: number }
+  | {
+      kind: "routine";
+      projectId: string;
+      routineId: string;
+      name: string;
+      /** needs_attention: the routine cannot run (fix on the row); failed: its last run failed; missed: the app was closed when it was due. */
+      reason: "needs_attention" | "failed" | "missed";
+      /** The reason or error in the server's own words (Dutch), when it has one. */
+      detail: string | null;
+      /** The routine's current model id, so a fix row can show it without a second list call; null for the project's default. */
+      model: string | null;
+      at: number;
+    }
+  | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
+  /** A file of the server's own that it could not read at its start (G82, G89); `lost` shows at the first start instead. */
+  | { kind: "storage"; notice: ShownStorageNotice; at: number }
+  | { kind: "proposal"; proposal: PreferenceProposal; at: number }
+  /** A share proposal (delen op verzoek, fase 5): one still open, or one whose outcome came while the person was away. */
+  | { kind: "share"; share: ShareProposal; at: number }
+  /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
+  | { kind: "world"; item: DayItem; at: number };
+
+/** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
+// A notice about the server's own files comes right after what stops an agent: it is rare and touches every brain (G82).
+export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "storage", "share", "world", "chat_failed", "routine", "brain", "proposal"];
+const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>["reason"][] = ["needs_attention", "failed", "missed"];
+
+/**
+ * Sorts items as the brief lists them: permissions and questions, failed chats, routines that
+ * need attention, failed runs, missed runs, brain conflict/error, proposals; newest first
+ * within a group. Both backends sort with this so screens never re-sort.
+ */
+export function sortAttention(items: AttentionItem[]): AttentionItem[] {
+  const rank = (item: AttentionItem) => {
+    // Permissions and questions share one group: both stop an agent, newest first.
+    if (item.kind === "permission" || item.kind === "question") return 0;
+    // An appointment that starts soon goes before the messages and promises: it has a clock.
+    if (item.kind === "world") return ATTENTION_ORDER.indexOf("world") * 10 + (item.item.kind === "meeting" ? 0 : item.item.kind === "message" ? 1 : 2);
+    const base = ATTENTION_ORDER.indexOf(item.kind) * 10;
+    return item.kind === "routine" ? base + ROUTINE_REASON_ORDER.indexOf(item.reason) : base;
+  };
+  return [...items].sort((a, b) => rank(a) - rank(b) || b.at - a.at);
+}
+
+/** What "Voor jou" shows of the server's own files (G82, G89): every notice but `lost`, which the first start says. */
+export function storageAttention(storage: readonly StorageNotice[], at: number): AttentionItem[] {
+  return storage.flatMap((notice): AttentionItem[] => (notice.code === "lost" ? [] : [{ kind: "storage", notice, at }]));
+}
+
+/** How long a share's outcome stays on "Voor jou" (and in the chat) after it came. */
+export const SHARE_OUTCOME_VISIBLE_MS = 24 * 60 * 60_000;
+
+/**
+ * The share proposals "Voor jou" lists (R20): one waiting on the person's click, and one that ended in
+ * a conflict or a failure only after waiting for a connection (`outcome.later`), until 24 hours after
+ * that outcome. Everything else the person sees in the chat it came from. Both backends use this,
+ * so the two lists cannot drift apart. `projects`: the projects that still exist.
+ */
+export function shareAttention(shares: readonly ShareProposal[], projects: ReadonlySet<string>, now: number): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  for (const share of shares) {
+    if (!projects.has(share.projectId)) continue;
+    if (share.state === "open") items.push({ kind: "share", share, at: share.at });
+    // An outcome that came while away; also a proposal that failed without a click, after a restart (G89: no notes).
+    else if ((share.state === "conflict" || share.state === "failed") && share.outcome && (share.outcome.later || share.notes.length === 0) && now - share.outcome.at < SHARE_OUTCOME_VISIBLE_MS) {
+      items.push({ kind: "share", share, at: share.outcome.at });
+    }
+  }
+  return items;
+}
+
 export type SendInput = {
   text: string;
-  model: string;
+  model: ModelChoice;
   agent: string | null;
   attachments: Attachment[];
   /** A `/command` picked in the composer; `text` then holds its arguments. */
@@ -287,16 +430,21 @@ export type Connection = {
   error: string | null;
   scope: "project" | "global";
 };
-export type NewConnectionInput =
-  | { name: string; kind: "remote"; url: string }
-  | { name: string; kind: "local"; command: string };
+/** Where a connection points: an address for an online service, a command line for a local program. */
+export type ConnectionTarget = { kind: "remote"; url: string } | { kind: "local"; command: string };
+export type NewConnectionInput = ConnectionTarget & { name: string };
 
 export type RunMode = "default" | "approve" | "run-everything";
 export type RunModeState = { mode: RunMode | null; supported: boolean; reason: string | null };
 
 export type AuditEntry = { id: string; action: string; summary: string; actor: string; at: number };
 
-export type ProjectFile = { path: string; bytes: number; updatedAt: number };
+/**
+ * A file of the project. `layer` "shared": in the project's shared layer, read through the link
+ * `_gedeeld/` in the werkmap (its `path` starts with `_gedeeld/`); the agent reads it, nobody writes
+ * it here. "own": in the werkmap.
+ */
+export type ProjectFile = { path: string; bytes: number; updatedAt: number; layer: "own" | "shared" };
 export type FileContent = { path: string; content: string | null; bytes: number; updatedAt: number | null };
 
 // ---------------------------------------------------------------------------
@@ -350,19 +498,13 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // Brains (docs/bonzaiwork/project-breinen-plan.md §8; frontend-contract §7.5)
 // ---------------------------------------------------------------------------
 
-export type BrainKind = "project" | "personal";
-export type BrainMode = "auto" | "manual" | "read_only" | "proposal";
-/** "Via voorstel": the open merge or pull request; `manual` when the user still has to open it from `url`. */
-export type BrainProposal = { branch: string; url: string | null; manual: boolean };
-export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "needs_trust" | "error";
-
-/** Something a shared brain brings that can run code; it stays out of the folder until trusted (§7.1). */
-export type TrustItem = { path: string; kind: "config" | "plugin" | "agent" | "command" | "script" | "link"; mcpServers: string[] };
+export type BrainKind = "shared" | "personal";
+export type UnsharedReason = "not_markdown" | "too_large" | "unreadable_header" | "runs_code";
+export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 export type BrainStatus = {
   kind: BrainKind;
   state: BrainState;
-  mode: BrainMode;
   /** SSH form; null for a personal brain with history only. */
   remote: string | null;
   branch: string;
@@ -370,21 +512,122 @@ export type BrainStatus = {
   behind: number;
   lastSyncAt: number | null;
   conflictFiles: string[];
-  conflictBy: string | null;
   /** Both versions stand in the conflicting notes, for a chat to merge. */
   merging: boolean;
-  /** Dutch, from the server. */
+  /** Dutch, from the server: only for behind "Technische details", and as the instruction of a chat that fixes the notes. */
   error: string | null;
-  pendingTrust: TrustItem[];
-  unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];
-  excluded: string[];
-  proposal: BrainProposal | null;
+  /**
+   * Why it stopped, as a code (fase 7, B1.3; the server's `errorCode`): the app picks its own sentence for it
+   * (copy/problems.ts), with `errorData` in its places. Null when nothing stopped it.
+   */
+  errorCode: string | null;
+  /** What the sentence of `errorCode` is about; null without. */
+  errorData: BrainErrorData | null;
+  /** The error is about the folder's git setup: "Herstellen" puts it back; any other error takes "Opnieuw proberen". */
+  repairable: boolean;
+  /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
+  fixInNotes: boolean;
+  /**
+   * Files that do not share, and why. For a werkwijze of Mijn agent that the filter refuses (A30): `unreadable_header`
+   * (its header cannot be read, such as `---yaml` or a mark before it) or `runs_code` (it runs something).
+   */
+  unshared: { path: string; reason: UnsharedReason }[];
+  /** Advice that blocks nothing, as codes (B1.3): the app says each in its own sentence. */
+  notices: BrainNotice[];
 };
 
-export type Brain = { projectId: string; path: string; status: BrainStatus };
+/** The data of a status's `errorCode` (frontend-contract, "Codes voor de zinnen van de app"). */
+export type BrainErrorData = {
+  secrets?: { path: string }[];
+  paths?: string[];
+  path?: string;
+  refusal?: string;
+  count?: number;
+  found?: { files: number; bytes: number };
+  limit?: { files: number; bytes: number };
+  /** `host_changed` (G96): the server, what it offers now and what was known, each a line of `ssh-keygen -l`. */
+  hostKeys?: HostKeys;
+};
 
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
+/** `host` as known_hosts names it (`[host]:port` for another port); `offered` empty: the server offered nothing. */
+export type HostKeys = { host: string; offered: string[]; known: string[] };
+
+/**
+ * The answer to confirming a server's new key (G96): stored, and the brain's status after it; the server offers
+ * something else now than what was shown (`mismatch`, nothing changed); or the key had not changed (`not_changed`).
+ */
+export type HostKeyAnswer = { kind: "confirmed"; status: BrainStatus } | { kind: "mismatch"; offered: string[] } | { kind: "not_changed" };
+
+/** Advice beside a brain (B1.3): copies kept apart (`folder` relative to the brain or the werkmap), or a way back that was not taken. */
+export type BrainNotice =
+  | { code: "kept_copies" | "kept_shared"; folder: string }
+  | { code: "not_restored" | "not_reverted" | "revert_conflict" };
+
+/**
+ * How the team knowledge was last linked into the werkmap (A27, A29); null for Mijn agent and before the first link.
+ * `blockedBy`: why it is not linked (`link_taken`: an own folder `_gedeeld` is in the way) or not wholly
+ * (`config_invalid`: the werkmap's settings file cannot be read).
+ */
+export type BrainLink = {
+  state: "linked" | "unlinked" | "blocked";
+  blockedBy: "link_taken" | "config_invalid" | null;
+  /** The werkwijzen of the team that are not loaded (A27), by name; why is the server's, behind its log. */
+  skipped: { kind: "skill" | "command"; name: string }[];
+};
+
+export type HarnessItemKind = "skill" | "command" | "agent";
+
+/** One part of what counts in every project: from BonzaiWork itself, or the user's own (Mijn agent). */
+export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
+
+export type HarnessInfo = {
+  version: string;
+  items: HarnessItem[];
+  /** The personal brain's project id, when there is one. */
+  personalId: string | null;
+};
+
+/**
+ * personal: the Mijn agent folder (shown on Mijn agent). project: the clone of the shared layer;
+ * technical, the app never shows or opens it.
+ */
+export type Brain = { projectId: string; path: string; status: BrainStatus; link: BrainLink | null };
+
+/** A file of the server's own that it could not (wholly) read at its start (G82, G89). */
+export type StorageFile = "brains.json" | "shares.json" | "proposals.json";
+/**
+ * What the server did with it: `restored` (brains.json: the last good version is used, nothing lost), `lost`
+ * (brains.json: no good version, the list is empty; the folders are still there), `kept_aside` (shares.json,
+ * proposals.json: put aside, what was in it is not listed), `not_saved` (could not be read or put aside: changes
+ * are not kept until a restart).
+ */
+export type StorageCode = "restored" | "lost" | "kept_aside" | "not_saved";
+/** Only the combinations the server sends: `restored` and `lost` are about brains.json, `kept_aside` about the other two. */
+export type StorageNotice =
+  | { file: "brains.json"; code: "restored" }
+  | { file: "brains.json"; code: "lost" }
+  | { file: "shares.json" | "proposals.json"; code: "kept_aside" }
+  | { file: StorageFile; code: "not_saved" };
+/** What Voor jou shows: every notice but `lost`, which the first start says. */
+export type ShownStorageNotice = Exclude<StorageNotice, { code: "lost" }>;
+/** `GET /bonzaiwork/brains`: every brain, and what the server found at its start in its own files (empty after a normal start). */
+export type BrainList = { brains: Brain[]; storage: StorageNotice[] };
+
+/** What made a change, as the server names it (B1.5, A9, A34): the app makes the line from it and the note's name. */
+export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
+
+/**
+ * One change. `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to
+ * the app). `kind`: null for a turn of a chat, a share from a card or anything else, whose title shows as it is.
+ */
+/**
+ * One change in a history. `title`: for `turn_reverted` the title of the turn that was undone, without a prefix.
+ * `created`: those of `files` the change made new; putting such a note back would remove it (A36).
+ */
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; created: string[]; mine: boolean; kind: HistoryKind | null };
+
+/** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
+export type BrainHistoryLayer = "own" | "shared";
 
 export type RemoteProblem =
   | "host_unknown" | "host_changed" | "no_access" | "key_locked" | "not_found" | "read_only"
@@ -394,43 +637,85 @@ export type RemoteCheck =
   | { ok: true; sshUrl: string; name: string; empty: boolean }
   | { ok: false; sshUrl: string | null; name: string | null; problem: RemoteProblem | "link"; message: string; host: { name: string; fingerprints: string[] } | null };
 
-export type WorkflowStageState = "waiting" | "ready" | "check" | "done" | "failed";
-export type WorkflowStage = {
-  id: string;
-  task: string;
-  outputs: string[];
-  check: { kind: "person" | "model" | "script"; text: string };
-  state: WorkflowStageState;
-  failure: string | null;
-  missing: string[];
-};
-/** An ICM workflow in the project folder; its status is what is on disk (plan §6.5). */
-export type Workflow = { name: string; title: string; task: string; stages: WorkflowStage[]; runs: string[] };
-export type ChatStart = { title: string; prompt: string };
+/**
+ * The job of `brains.addShared` (a fetch of a shared layer); `status` is the shared layer once it is
+ * linked. `problem`: why it failed, a code (`not_a_brain`, `cancelled`, or a git/ssh problem such as
+ * `offline` or `no_access`). `error`: the sentence to show for it, from the server (or the demo); only
+ * `cancelled` has none, the app says that one itself (B12).
+ */
+export type CloneJob = { state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
-export type BrainCandidate = { repository: { remote: string | null; branch: string | null; ssh: boolean } | null };
-
-export type CloneJob = { state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
-
-export type TrustTier = "unverified" | "machine" | "human" | "human_before_change";
-
-/** A knowledge concept as the sidebar shows it (OKF trust, status, staleness). */
-export type ConceptView = {
-  type: string;
-  title: string | null;
-  description: string | null;
-  tags: string[];
-  status: "draft" | "stable" | "deprecated";
-  stale: boolean;
-  generated: { by: string; at: string | null } | null;
-  verified: { by: string; at: string | null }[];
-  tier: TrustTier;
-  sources: { id: string | null; title: string | null; resource: string | null }[];
-};
-
-export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number };
+/** The files of the personal brain that say who the user is and who the agent is (in every chat). */
+export type IdentityFile = "USER.md" | "SOUL.md";
+/**
+ * A card the user decides on (brains plan §7.3): a preference (`file` null), or a change to
+ * `USER.md` or `SOUL.md` from the nightly dream. `preference` is the proposed text; `replaces` the
+ * passage it replaces, or null when it is added at the end.
+ */
+export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number; file: IdentityFile | null; replaces: string | null };
 
 export type HistoryAuthor = { name: string; email: string };
+
+/** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
+export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
+/** Why nothing was shared. Offline is no problem but the state "waiting". `hidden_characters`: the team's note holds a sign BonzaiWork does not let through, invisible or turning the reading direction (`path`, `line`). */
+export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "hidden_characters" | "restarted" | "unknown";
+/** One note as the card shows it: `path` is in the shared layer, without `_gedeeld/`; `previous` is the team's text now (null: a new note). */
+export type ShareNote = { path: string; content: string; previous: string | null; appends: boolean };
+export type ShareOutcome = {
+  at: number;
+  /** The commit in the team's main branch (state "shared"). */
+  commit: string | null;
+  problem: ShareProblem | null;
+  /** The path the problem is about, and for a secret its line. */
+  path: string | null;
+  line: number | null;
+  /** Who changed the note just before (conflict). */
+  by: string | null;
+  /** Where the user's own versions are now, relative to the werkmap (`Niet gedeeld/<stempel>`); null: nothing was written there. */
+  keptIn: string | null;
+  /** The outcome came after waiting for a connection, not straight after the click. */
+  later: boolean;
+};
+/**
+ * A share proposal (delen op verzoek, fase 5): what the agent offers the team, shown as one card in its own chat
+ * and in "Voor jou". What is on the card is what goes: `notes` hold the whole text, and `version` names exactly this.
+ */
+export type ShareProposal = {
+  /** `share_<12 hex>`. */
+  id: string;
+  projectId: string;
+  chatId: string;
+  /** The subject in the team's history: the title the agent proposed, not the chat's. */
+  title: string;
+  /** Empty after a rejection, and 24 hours after the outcome. */
+  notes: ShareNote[];
+  /** Sent back with the decision; the server refuses (`share_changed`) when it is no longer this proposal's. */
+  version: string;
+  /** Who it will be shared as; null: not set yet (the decision then fails with `author_missing`). */
+  author: HistoryAuthor | null;
+  at: number;
+  state: ShareState;
+  outcome: ShareOutcome | null;
+  /** What a proposal in `waiting` waits for (A48): a connection, or the team knowledge that is briefly not there. Null otherwise. */
+  waitingFor: "connection" | "layer" | null;
+};
+
+/**
+ * Dromen (docs/bonzaiwork/README.md, S4): every night the agent reads the day's chats in every
+ * project and proposes changes to USER.md and SOUL.md as cards. Off until the user turns it on.
+ */
+export type DreamingSettings = {
+  enabled: boolean;
+  /** Turned off for this installation (BONZAIWORK_DREAMING=0): the switch shows a lock (P4). */
+  killed: boolean;
+  /** This server can dream (it runs routines and knows the switch). */
+  available: boolean;
+  /** Up to when the dreams have read the chats; null before the first good dream. */
+  coveredUntil: number | null;
+  /** The routine "Agent: dromen" on the Routines page, where its time and model are chosen. */
+  routine: { id: string; paused: boolean; model: string | null; nextRunAt: number | null } | null;
+};
 
 // ---------------------------------------------------------------------------
 // App settings
@@ -454,13 +739,51 @@ export type FeedbackReport = {
 };
 
 // ---------------------------------------------------------------------------
+// Recordings ("Opnames"), members ("Leden") and links
+// ---------------------------------------------------------------------------
+
+export type RecordingStatus = "processing" | "ready" | "failed";
+
+export type TranscriptLine = {
+  /** Seconds from the start of the recording. */
+  at: number;
+  speaker: string;
+  text: string;
+};
+
+/** A recorded meeting: not a calendar appointment (`Meeting`) and not an AI chat (`Chat`). */
+export type Recording = {
+  id: string;
+  /** null: not linked to a project yet. */
+  projectId: string | null;
+  title: string;
+  recordedAt: number;
+  durationSeconds: number;
+  participants: string[];
+  visibility: ProjectVisibility;
+  status: RecordingStatus;
+  /** The report ("verslag") as markdown, null while processing. */
+  summary: string | null;
+  /** The person checked the report. */
+  reviewed: boolean;
+};
+
+export type RecordingDetail = Recording & { transcript: TranscriptLine[] };
+
+export type MemberRole = "owner" | "member";
+
+export type Member = { id: string; name: string; email: string | null; role: MemberRole; you: boolean };
+
+export type ProjectLink = { id: string; title: string; url: string; addedAt: number };
+
+// ---------------------------------------------------------------------------
 // The interface
 // ---------------------------------------------------------------------------
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 /** The live engine behind chats: up, still starting, or copying older chats over first. */
-export type EngineState = "ready" | "starting" | "migrating" | "failed";
+export type EngineState = "ready" | "starting" | "failed";
 
 export interface Backend {
   readonly mode: "demo" | "live";
@@ -479,10 +802,20 @@ export interface Backend {
 
   projects: {
     list(): Promise<Project[]>;
+    /**
+     * A werkmap in the personal brain: `<Mijn agent>/10 Projects/<folder>/` with its hub (contract B1).
+     * Errors: invalid_name, name_too_long, project_exists, personal_missing. Without
+     * capabilities.brains: unsupported (501).
+     */
     create(input: NewProjectInput): Promise<Project>;
+    /** First start only: the workspace of Mijn agent at `<default folder>/<name>`. Does not register it. */
+    createPersonal(input: NewPersonalInput): Promise<Project>;
     update(projectId: string, patch: ProjectPatch): Promise<Project>;
-    setDefaultModel(projectId: string, model: string | null): Promise<Project>;
-    /** Detaches the project from BonzaiWork; the folder stays on disk. */
+    setDefaultModel(projectId: string, model: ModelChoice | null): Promise<Project>;
+    /**
+     * Detaches the project from BonzaiWork; the folder stays on disk. Always brains.unregister first:
+     * the shared layer goes (the clone too), also one that is still being fetched.
+     */
     remove(projectId: string): Promise<void>;
     summary(projectId: string): Promise<ProjectSummary>;
     usage(projectId: string): Promise<Usage | null>;
@@ -491,10 +824,16 @@ export interface Backend {
 
   chats: {
     list(projectId: string, cursor: string | null): Promise<Page<Chat>>;
-    create(projectId: string, input: { model: string; title?: string }): Promise<Chat>;
+    create(projectId: string, input: { model: ModelChoice; title?: string }): Promise<Chat>;
     rename(projectId: string, chatId: string, title: string): Promise<Chat>;
     remove(projectId: string, chatId: string): Promise<void>;
     setPinned(projectId: string, chatId: string, pinned: boolean): Promise<void>;
+    /**
+     * The project's pinned chats that are not in `except` (the ids of a page already read), so a
+     * pinned chat older than the first page of `list` stays in Vastgemaakt. A pinned chat the
+     * engine no longer has is left out and unpinned.
+     */
+    pinned(projectId: string, except: readonly string[]): Promise<Chat[]>;
     setArchived(projectId: string, chatId: string, archived: boolean): Promise<void>;
     setNote(projectId: string, chatId: string, note: string | null): Promise<void>;
     messages(projectId: string, chatId: string): Promise<Message[]>;
@@ -505,6 +844,21 @@ export interface Backend {
     revert(projectId: string, chatId: string, messageId: string): Promise<void>;
     unrevert(projectId: string, chatId: string): Promise<void>;
     search(projectId: string, query: string): Promise<ChatSearchHit[]>;
+    /**
+     * The newest top-level, unarchived chats across every unarchived project, newest first
+     * (the palette, "Terwijl je weg was"). Cheaper than `list` per project: no run states or
+     * groups are read, so `status` is the last known one.
+     */
+    recent(limit: number): Promise<Chat[]>;
+  };
+
+  attention: {
+    /**
+     * Everything that waits on the person, across projects, already sorted (`sortAttention`).
+     * One poll of this replaces the separate summary, routine, brain and proposal clocks.
+     * A project that fails to answer leaves its items out; the list itself never fails on it.
+     */
+    list(): Promise<AttentionItem[]>;
   };
 
   groups: {
@@ -545,9 +899,12 @@ export interface Backend {
     removeCommand(projectId: string, name: string): Promise<void>;
     connections(projectId: string): Promise<Connection[]>;
     addConnection(projectId: string, input: NewConnectionInput): Promise<void>;
+    /** Points an existing project connection elsewhere; its name, on/off state and other settings stay. */
+    updateConnection(projectId: string, name: string, input: ConnectionTarget): Promise<void>;
     setConnectionEnabled(projectId: string, name: string, enabled: boolean): Promise<void>;
     removeConnection(projectId: string, name: string): Promise<void>;
-    signOutConnection(projectId: string, name: string): Promise<void>;
+    /** Opens the system browser and resolves only when the service confirms sign-in. */
+    signInConnection(projectId: string, name: string, options: { signal: AbortSignal; onBrowserOpened: () => void }): Promise<void>;
     runMode(projectId: string): Promise<RunModeState>;
     setRunMode(projectId: string, mode: RunMode): Promise<RunModeState>;
     folders(projectId: string): Promise<string[]>;
@@ -568,59 +925,78 @@ export interface Backend {
   };
 
   brains: {
-    list(): Promise<Brain[]>;
+    list(): Promise<BrainList>;
     /** Checks the link and access before cloning ("Verbinding testen"). */
-    checkRemote(url: string): Promise<RemoteCheck>;
+    checkRemote(url: string, kind: BrainKind): Promise<RemoteCheck>;
     /** Stores an unknown host after the user compared its fingerprint. */
-    trustHost(url: string, fingerprints: string[]): Promise<void>;
-    /** Clones into `folderPath`, or into a new folder named after the project in the default folder. */
-    clone(url: string, target: { folderPath: string | null; name: string }): Promise<{ jobId: string; folderPath: string }>;
-    /** Waits for the clone; `signal` stops the waiting (the dialog was closed), not the clone. */
+    trustHost(url: string, fingerprints: string[], kind: BrainKind): Promise<void>;
+    /**
+     * G96: trusts the new key of the server of a brain whose status is `host_changed`, with exactly the `offered` the
+     * app showed. Errors: brain_not_found, invalid_body.
+     */
+    confirmHostKey(projectId: string, fingerprints: string[]): Promise<HostKeyAnswer>;
+    /**
+     * "Gedeelde laag toevoegen": the server fetches the team's brain into its own folder and links it
+     * to this project when done. Same jobId while one runs for this project.
+     * Errors: link_*, workspace_not_found, personal_missing, not_a_project_folder, already_shared.
+     */
+    addShared(projectId: string, url: string): Promise<{ jobId: string }>;
+    /**
+     * Waits for the job; `signal` stops the waiting (the dialog was closed), not the job.
+     * 404 job_not_found: interrupted (the server restarted).
+     */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
-    /** Makes a project a brain: after a clone (`jobId`), or as the personal brain in its folder. */
-    register(projectId: string, input: { jobId?: string; kind: BrainKind; mode?: BrainMode; trusted?: string[]; excluded?: string[] }): Promise<BrainStatus>;
+    /** Makes Mijn agent the personal brain, in its folder. A project gets a shared layer through `addShared`. */
+    register(projectId: string): Promise<BrainStatus>;
+    /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */
     reads(projectId: string): Promise<string[]>;
     setReads(projectId: string, brains: string[]): Promise<string[]>;
-    workflows(projectId: string): Promise<Workflow[]>;
-    /** Throws with the missing inputs when the stage cannot start; otherwise the chat to start. */
-    startStage(projectId: string, workflow: string, stage: string): Promise<ChatStart>;
-    checkStage(projectId: string, workflow: string, stage: string, verdict: "pass" | "fail", reason: string | null): Promise<void>;
-    modelCheck(projectId: string, workflow: string, stage: string): Promise<ChatStart>;
-    newRun(projectId: string, workflow: string, subject: string): Promise<void>;
-    /** What a project that is not a brain yet can become: its git repository, if it is one. */
-    candidate(projectId: string): Promise<BrainCandidate>;
-    /** "Als brein synchroniseren": a repository with an SSH link becomes a brain as it is. */
-    adopt(projectId: string): Promise<BrainStatus>;
-    /** "Deel als nieuw brein": the folder goes into an empty repository. */
-    publish(projectId: string, url: string, name: string): Promise<BrainStatus>;
-    /** Puts the brain template in an empty shared brain and shares it (plan §6.1). */
-    setUp(projectId: string, input: { name: string; description: string }): Promise<BrainStatus>;
-    /** Before a turn: updates the project brain and the personal brain (at most ~5 s). */
     /**
-     * `waited`: "updated", or "fetched" (another chat runs: only looked), or "timeout" (it goes on in
-     * the background). `status` says whether it worked (offline, conflict, …).
+     * Before a turn: updates (at most ~5 s). `waited`: "updated", or "fetched" (another chat runs:
+     * only looked), or "timeout" (it goes on in the background). `status` says whether it worked
+     * (offline, conflict, …): the project's shared layer; for Mijn agent itself the personal brain;
+     * else null.
      */
     prepare(projectId: string, chatId: string): Promise<{ waited: "updated" | "fetched" | "timeout"; status: BrainStatus | null }>;
     share(projectId: string): Promise<BrainStatus>;
-    setMode(projectId: string, mode: BrainMode): Promise<BrainStatus>;
-    history(projectId: string): Promise<BrainHistoryEntry[]>;
+    /** For a project: `own` or `shared` (the default); for the personal brain `layer` does nothing. */
+    history(projectId: string, layer?: BrainHistoryLayer): Promise<BrainHistoryEntry[]>;
     keepMineApart(projectId: string): Promise<BrainStatus>;
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
     mergeWithAi(projectId: string): Promise<{ prompt: string | null; status: BrainStatus }>;
-    trust(projectId: string, paths: string[]): Promise<BrainStatus>;
     repair(projectId: string): Promise<BrainStatus>;
-    setExcluded(projectId: string, folders: string[]): Promise<BrainStatus>;
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;
     /** With a path: "Zet deze notitie terug"; without: "Draai deze beurt terug". */
     restore(projectId: string, commit: string, path: string | null): Promise<BrainStatus>;
-    concept(projectId: string, path: string): Promise<ConceptView | null>;
-    verify(projectId: string, path: string): Promise<ConceptView | null>;
-    author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null }>;
+    /**
+     * Fase 6 (H3): one note of the shared layer back to its version before `commit`; the team gets it. `seen`: the top
+     * entry of the shared history the app showed. Errors: note_changed, would_remove, commit_not_found, not_shared and
+     * those of sharing a to-do (offline, author_missing, refused_*, share_failed, …).
+     */
+    restoreShared(projectId: string, input: { commit: string; path: string; seen: string }): Promise<{ commit: string }>;
+    author(): Promise<{ author: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
+    /** Open, busy and waiting share proposals, plus what ended in the last 24 hours; of all chats. */
+    shares(): Promise<ShareProposal[]>;
+    /**
+     * Accept or reject a share proposal; waits until sharing is done (at most ~3 min) and gives the outcome
+     * (also a conflict, a failure or "waiting": those are outcomes, not errors). Errors: invalid_decision,
+     * version_missing, proposal_not_found (also: replaced), share_changed (also: the author changed; the version covers it), share_decided, author_missing, read_only.
+     */
+    decideShare(shareId: string, decision: "accept" | "reject", version: string): Promise<ShareProposal>;
+    /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */
+    harness(): Promise<HarnessInfo>;
+    /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
+    adoptSkill(personalId: string, fromProjectId: string, name: string, move: boolean): Promise<void>;
+    savePersonalSkill(personalId: string, input: { name: string; description: string; content: string }): Promise<void>;
+    removePersonalSkill(personalId: string, name: string): Promise<void>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
+    /** The switch for the nightly dream, in Instellingen → Agent. */
+    dreaming(): Promise<DreamingSettings>;
+    setDreaming(enabled: boolean): Promise<DreamingSettings>;
   };
 
   settings: {
@@ -633,8 +1009,41 @@ export interface Backend {
   desktop: {
     pickFolder(): Promise<string | null>;
     revealPath(path: string): Promise<void>;
+    /** Opens the folder itself in Finder/Explorer/the file manager; rejects when the system could not. */
+    openFolder(path: string): Promise<void>;
     /** Opens a web page in the person's browser. */
     openUrl(url: string): Promise<void>;
+  };
+
+  today: TodayBackend;
+
+  /** Off (`capabilities.recordings`): `list` is empty and `get` throws "unsupported". */
+  recordings: {
+    /** Newest first; null: every recording, linked or not. */
+    list(projectId: string | null): Promise<Recording[]>;
+    get(recordingId: string): Promise<RecordingDetail>;
+    setReviewed(recordingId: string, reviewed: boolean): Promise<Recording>;
+    /** Links the recording to a project, or (null) unlinks it. */
+    assign(recordingId: string, projectId: string | null): Promise<Recording>;
+  };
+
+  /** Off (`capabilities.members`): `list` is empty and the UI shows only the person. */
+  members: {
+    list(projectId: string): Promise<Member[]>;
+  };
+
+  /** Where they live: `capabilities.links`. */
+  links: {
+    /** Newest first. */
+    list(projectId: string): Promise<ProjectLink[]>;
+    /** Rejects (`invalid_url`) a URL that is not http(s). */
+    add(projectId: string, input: { title: string; url: string }): Promise<ProjectLink>;
+    remove(projectId: string, linkId: string): Promise<void>;
+  };
+
+  clients: {
+    /** Every client this person used, distinct, sorted (nl). */
+    list(): Promise<string[]>;
   };
 
   feedback: {
@@ -645,6 +1054,61 @@ export interface Backend {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Vandaag: the personal agent (docs/bonzaiwork/persoonlijke-agent-plan.md)
+// ---------------------------------------------------------------------------
+
+export type {
+  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodoLayer, TodayView, UpcomingBucket, UpcomingRow,
+} from "@bonzaiwork/today/model";
+/** The local day, and the server's own link check for cards stored before it made it: only a web address opens. */
+export { localDate, openableLink } from "@bonzaiwork/today/model";
+
+export type TodaySettingsView = { settings: TodaySettings; /** Turned off for this installation (`BONZAIWORK_TODAY=0`); the switch cannot turn it on. */ killed: boolean };
+
+export type TodayBackend = {
+  /** Everything Vandaag shows from the personal agent, in one poll. */
+  view(): Promise<TodayView>;
+  settings(): Promise<TodaySettingsView>;
+  setSettings(patch: Partial<TodaySettings>): Promise<TodaySettingsView>;
+  /** Tries the calendar and mail connections now. */
+  checkConnectors(): Promise<TodayView["connectors"]>;
+  /** A new to-do in the own list: a project's (`projectId`) or, with null, Mijn agent's. Never in the team's list. */
+  addTodo(input: { text: string; projectId: string | null; due: string | null }): Promise<Todo>;
+  setDone(todoId: string, done: boolean): Promise<void>;
+  /**
+   * "Delen met het team" (fase 6, T5), step one: the line exactly as it would go into the team's `taken.md` (box, text,
+   * owner, date), and a version of it. Refusals: not_own, no_project, no_layer, refused_too_long, refused_content,
+   * refused_secret, refused_hidden_characters.
+   */
+  shareTodoPreview(todoId: string): Promise<{ line: string; version: string }>;
+  /** Step two, after the confirmation: the answer is the team's to-do, with a new id. `todo_changed` when the line is no longer `version`. */
+  shareTodo(todoId: string, version: string): Promise<Todo>;
+  /** "Niet nu": the next to-do in "Start hier". */
+  skip(todoId: string): Promise<void>;
+  /** "Parkeren": the thought goes to the inbox of the personal brain. */
+  park(text: string): Promise<void>;
+  /** "Start": the to-do becomes the focus; `chat` is what the app starts. With a chat id: remembers the chat. */
+  focus(todoId: string, chatId: string | null): Promise<{ focus: Focus; chat: TodayChatStart }>;
+  stopFocus(): Promise<void>;
+  /** "Versturen": the server sends the reply by mail. `text` null sends the draft as it is. */
+  send(key: string, text: string | null): Promise<void>;
+  dismiss(key: string): Promise<void>;
+  /** Hides the card until tomorrow. */
+  later(key: string): Promise<void>;
+  /** A found promise becomes a to-do. */
+  accept(key: string): Promise<Todo>;
+  decidePlan(decision: "approve" | "drop"): Promise<void>;
+  /** "Dag afsluiten": tomorrow starts with `todoId` (null: the agent's own choice). */
+  closeDay(todoId: string | null): Promise<void>;
+  /** The chat that cleans up a brain's to-dos in prose. */
+  cleanup(brainId: string): Promise<TodayChatStart>;
+  runRound(system: string): Promise<void>;
+};
+
+/** A chat Vandaag starts for the person: where, with what title and prompt, on which model (null: the project's). */
+export type { TodayChatStart };
+
 /** A failure the UI explains in its own words (DESIGN.md C6, T2). */
 export class BackendError extends Error {
   constructor(
@@ -653,6 +1117,8 @@ export class BackendError extends Error {
     readonly status: number | null = null,
     /** The server's own (English) sentence, for logs; never shown. */
     readonly detail: string | null = null,
+    /** The whole body of the answer, for a code that carries more (`host_key_mismatch { offered }`). */
+    readonly data: unknown = null,
   ) {
     super(message);
     this.name = "BackendError";

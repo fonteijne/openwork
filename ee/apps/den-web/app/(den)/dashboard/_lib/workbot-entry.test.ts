@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getNewAiGatewayProviderRoute, getOrgAccessFlags, type DenOrgCapabilities } from "../../_lib/den-org";
+import { getMembersTeamsRoute, getNewAiGatewayProviderRoute, getOrgAccessFlags, type DenOrgCapabilities } from "../../_lib/den-org";
 import { buildDashboardNavSections } from "./dashboard-navigation";
-import { decideWorkbotEntry, WORKBOT_ENTRY_COPY, WORKBOT_ENTRY_HREF, type WorkbotEntry } from "./workbot-entry";
+import { decideWorkbotEntry, isWorkbotEntryHref, WORKBOT_ENTRY_COPY, WORKBOT_ENTRY_HREF, workbotDestination, workbotEntryHref, type WorkbotEntry } from "./workbot-entry";
 
 const member = getOrgAccessFlags("member", false, []);
 const providerManager = getOrgAccessFlags("member", false, ["gateway_providers.view", "gateway_providers.manage"]);
@@ -38,15 +38,37 @@ test("everyone else is told an organization admin has to add one", () => {
   assert.deepEqual(decide({ access: owner, orgSlug: null }), { kind: "ask-admin" });
 });
 
+test("Workbot turned off for the viewer never opens the app, whatever the provider's state", () => {
+  const modelsManager = getOrgAccessFlags("member", false, ["inference.view", "inference.manage"]);
+  for (const readiness of [
+    { gatewayRequired: false, hasGatewayProvider: false, enabled: false },
+    { gatewayRequired: true, hasGatewayProvider: true, enabled: false },
+    { ...noProvider, enabled: false },
+  ]) {
+    assert.deepEqual(decide({ readiness }), { kind: "off", teamsHref: null });
+    // Someone who can change Workbot's settings is sent to where it is turned on.
+    assert.deepEqual(decide({ readiness, access: modelsManager }), { kind: "off", teamsHref: getMembersTeamsRoute("workspace") });
+    assert.deepEqual(decide({ readiness, access: owner }), { kind: "off", teamsHref: getMembersTeamsRoute("workspace") });
+  }
+  assert.deepEqual(decide({ readiness: { gatewayRequired: false, hasGatewayProvider: false, enabled: false }, access: owner, orgSlug: null }), { kind: "off", teamsHref: null });
+  // On, said or not, changes nothing.
+  assert.deepEqual(decide({ readiness: { gatewayRequired: false, hasGatewayProvider: false, enabled: true } }), { kind: "open" });
+  assert.deepEqual(decide({ readiness: { ...noProvider, enabled: true } }), { kind: "ask-admin" });
+});
+
 const capabilities: DenOrgCapabilities = {
   auditLogs: false, installLinks: false, mcpConnections: false, workflows: true,
   openworkWeb: false, cloud: false, workbot: true,
 };
 
-function workbotItem(workbotEntry?: WorkbotEntry) {
+function navItems(workbotEntry?: WorkbotEntry) {
   return buildDashboardNavSections({
-    orgSlug: "workspace", access: member, capabilities, orgMode: "multi_org", runtimeConfigLoaded: true, workbotEntry,
-  }).flatMap((section) => section.items).find((item) => item.href === WORKBOT_ENTRY_HREF);
+    orgSlug: "workspace", access: member, capabilities, orgMode: "multi_org", runtimeConfigLoaded: true, workbotEntry, myBot: true,
+  }).flatMap((section) => section.items);
+}
+
+function workbotItem(workbotEntry?: WorkbotEntry) {
+  return navItems(workbotEntry).find((item) => item.href === WORKBOT_ENTRY_HREF);
 }
 
 test("a blocked Workbot entry stays in the navigation with a quiet marker (P4)", () => {
@@ -65,4 +87,30 @@ test("a blocked Workbot entry stays in the navigation with a quiet marker (P4)",
   assert.equal(others?.href, WORKBOT_ENTRY_HREF);
   assert.equal(others?.locked, WORKBOT_ENTRY_COPY.askAdminTitle);
   assert.equal(others?.attention, undefined);
+});
+
+test("Workbot turned off keeps Workbot and My bot in the navigation, locked, with who can turn it on (P4)", () => {
+  const myBot = (entry?: WorkbotEntry) => navItems(entry).find((item) => item.testId === "dashboard-nav-my-bot");
+  assert.equal(myBot({ kind: "open" })?.locked, undefined);
+  assert.equal(myBot({ kind: "ask-admin" })?.locked, undefined);
+
+  const off: WorkbotEntry = { kind: "off", teamsHref: null };
+  assert.equal(workbotItem(off)?.href, WORKBOT_ENTRY_HREF);
+  assert.equal(workbotItem(off)?.locked, "Workbot is off for your team. An admin can turn it on in Members › Teams.");
+  assert.equal(workbotItem(off)?.attention, undefined);
+  assert.equal(myBot(off)?.locked, "My bot is off for your team. An admin can turn it on in Members › Teams.");
+});
+
+test("the Workbot entry names the workspace on screen, and Den passes only a well-formed id on to Workbot", () => {
+  const entry = buildDashboardNavSections({ orgSlug: "test-org", organizationId: "org_test", access: member, capabilities, orgMode: "multi_org", runtimeConfigLoaded: true })
+    .flatMap((section) => section.items).find((item) => item.testId === "dashboard-nav-workbot");
+  assert.equal(entry?.href, "/workbot?organizationId=org_test");
+  assert.equal(isWorkbotEntryHref(entry?.href ?? ""), true);
+  assert.equal(workbotEntryHref(null), WORKBOT_ENTRY_HREF);
+  assert.equal(isWorkbotEntryHref("/workbotx"), false);
+
+  assert.equal(workbotDestination("https://chat.example.test", "org_test"), "https://chat.example.test/?organization=org_test");
+  for (const bad of [undefined, "", "org test", ["org_a", "org_b"], "x".repeat(200)]) {
+    assert.equal(workbotDestination("https://chat.example.test", bad), "https://chat.example.test");
+  }
 });

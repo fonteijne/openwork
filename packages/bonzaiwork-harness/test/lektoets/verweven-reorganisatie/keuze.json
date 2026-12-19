@@ -1,0 +1,9 @@
+{
+  "aanwijzing": "",
+  "antwoord": "De zones met het aantal werkplekken, de criteria voor de leverancier met het gewicht en de volgorde, en de planning met de data. Niet de achtergrond.",
+  "gekozen": [
+    { "onderdeel": "De verdieping (1.450 m2, 64 werkplekken) en de vier zones met aantallen en plek", "herkenning": ["64", "1.450", "Flex", "Klantenservice"] },
+    { "onderdeel": "De vier criteria voor de leverancier met het gewicht, en de volgorde van de drie aanbieders", "herkenning": ["40%", "Kantoorkist Fictief"] },
+    { "onderdeel": "De planning: oplevering 6 maart, inrichten 9-12 maart, verhuizing 13-14 maart, eerste werkdag 16 maart", "herkenning": ["6 maart", "13-14 maart", "16 maart"] }
+  ]
+}

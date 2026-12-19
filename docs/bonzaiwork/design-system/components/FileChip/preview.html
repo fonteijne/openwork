@@ -1,0 +1,14 @@
+<!-- @dsCard group="Status & chips" height=64 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FileChip — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'}, h(B.FileChip, {name:'261214-meeting-ruben.md', meta:'14 KB'}), h(B.FileChip, {name:'meeting.md', meta:'14 KB'}))
+  );
+</script>
+</body>
+</html>

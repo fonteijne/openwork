@@ -1,3 +1,5 @@
+import { serverError } from "../errors";
+
 import { field, rec, str, type Json } from "./read";
 
 /**
@@ -53,15 +55,41 @@ export async function pickDirectory(title: string): Promise<string | null> {
   return null;
 }
 
+/** The home folder of this computer, for the first project's folder; null outside the desktop app. */
+export async function homeDirectory(): Promise<string | null> {
+  const invoke = invoker();
+  if (!invoke) return null;
+  const home = await invoke("__homeDir").catch(() => null);
+  return typeof home === "string" && home.trim() ? home.trim() : null;
+}
+
 export async function revealItem(path: string): Promise<void> {
   await invoker()?.("__revealItemInDir", path);
 }
 
-/** The system browser; outside the desktop shell, a new tab. */
+/**
+ * Opens the folder itself (not its parent with it selected) in Finder, Explorer or the Linux
+ * file manager: Electron's `shell.openPath` answers "" on success and the reason otherwise.
+ */
+export async function openFolder(path: string): Promise<void> {
+  const invoke = invoker();
+  if (!invoke) return;
+  const result = await invoke("__openPath", path);
+  if (typeof result === "string" && result.trim()) throw new Error(result);
+}
+
+/**
+ * The system browser; outside the desktop shell, a new tab. The shell answers `{ ok: false }` instead
+ * of throwing when the address does not open; that throws here, so a link never fails in silence.
+ * `pending` means the browser is still starting: not a failure.
+ */
 export async function openExternal(url: string): Promise<void> {
   const open = rec(bridge()?.shell)?.openExternal;
   if (typeof open === "function") {
-    await Promise.resolve(Reflect.apply(open, undefined, [url]));
+    const result: unknown = await Promise.resolve(Reflect.apply(open, undefined, [url]));
+    if (field(result, "ok") === false && field(result, "pending") !== true) {
+      throw serverError("open_failed", null, str(result, "error") ?? null);
+    }
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");

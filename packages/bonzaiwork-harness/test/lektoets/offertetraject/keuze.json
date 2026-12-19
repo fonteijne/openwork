@@ -1,0 +1,8 @@
+{
+  "aanwijzing": "alleen de scope en de planning",
+  "antwoord": "De scope (fasen, aannames, wat er niet in zit) en de planning per fase met het risico van de api. Verder niets.",
+  "gekozen": [
+    { "onderdeel": "De scope: fase 1 depot Haven, fase 2 depots Zuid en Oost, livegang 1 april met nazorg; de aannames (testexport en api-toegang vóór 15 januari, één beslisser, alleen browser) en wat niet in de offerte zit", "herkenning": ["Haven", "1 april", "Voorbeeldtrack", "15 januari"] },
+    { "onderdeel": "De planning in weken per fase, het risico van een late api-toegang en het ontwerp van het scherm in week 2", "herkenning": ["week 2", "weken 3-8", "weken 9-12"] }
+  ]
+}

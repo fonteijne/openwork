@@ -6,10 +6,7 @@ import { builtAppSummary } from "@/react-app/domains/apps/built-mcp-app-model"
 import { AppBuilderStep } from "./app-builder-step"
 import * as React from "react"
 import {
-  AlertTriangle,
   Check,
-  ChevronRight,
-  CirclePause,
   Copy,
   Download,
   FileIcon,
@@ -30,7 +27,7 @@ import {
   type UIMessage,
 } from "ai"
 import type { SessionStatus } from "@opencode-ai/sdk/v2/client"
-import { openDesktopUrl, revealDesktopItemInDir } from "@/app/lib/desktop"
+import { openDesktopUrl } from "@/app/lib/desktop"
 import { isElectronRuntime } from "@/app/lib/runtime-env"
 import { SYNTHETIC_SESSION_ERROR_MESSAGE_PREFIX } from "@/app/types"
 import { t } from "@/i18n"
@@ -65,7 +62,6 @@ import { TodoWriteTool } from "@/components/tools/todowrite"
 import { WebfetchTool } from "@/components/tools/webfetch"
 import { WebsearchTool } from "@/components/tools/websearch"
 import { useMessageList, useSessionErrorMessage } from "@/components/chat/message-list-provider"
-import { useOrgFeature } from "@/react-app/domains/cloud/use-org-feature"
 import { TaskSuggestions } from "@/components/chat/task-suggestions"
 import { useSessionReferencesMaybe, type SessionReferences } from "@/components/chat/session-reference-context"
 import { SessionReferenceLink } from "@/components/chat/session-reference-link"
@@ -94,7 +90,8 @@ import { ImageAttachmentBadge } from "@/components/chat/image-attachment-badge"
 import { AttachmentFileChip, ComposerBadgeChip, ComposerPillChip, PastedTextChip } from "@/components/chat/composer-pill"
 import { agentBadge, fileMentionBadge } from "@/react-app/domains/session/surface/composer/composer-chips"
 import { isChatAttachmentUrl } from "@/react-app/domains/session/sync/attachment-file-part"
-import { readComposerPill, splitComposerPillText } from "@/react-app/domains/session/surface/composer/composer-pills"
+import { splitComposerPillText } from "@/react-app/domains/session/surface/composer/composer-pills"
+import { composerDraftFromSentParts, sentTextPartToken } from "@/react-app/domains/session/surface/composer/sent-message-tokens"
 import { Image } from "@/components/ui/image"
 import {
   Message,
@@ -105,19 +102,25 @@ import {
 import { Tool } from "@/components/ui/tool"
 import { CapabilityCallLine } from "@/components/chat/capability-call-line"
 import { CodeModeTool, isSilentCodeModePart } from "@/components/chat/code-mode-tool"
+import { CreatedSkillCard, CreatedSkillsContext, useCreatedSkills, type CreatedSkillsContextValue } from "@/components/chat/created-skill-card"
+import { readCreatedSkillAccess } from "@/components/chat/created-skill-access"
+import { collectCreatedSkills, type ConfirmedSkillAccess, type CreatedSkillsModel } from "@/lib/created-skill"
+import { openWorkNativeFailure } from "@/lib/openwork-native-activity"
+import { TextSentenceLine, TrailingChevron } from "@/components/chat/activity-rail"
 import { ConnectionCard } from "@/components/chat/connection-card"
 import { CredentialPromptCard } from "@/components/chat/credential-prompt-card"
 import { credentialPromptCall } from "@/components/chat/credential-prompt"
 import { connectionFromChatToolPart } from "@/components/tools/error-attribution"
 import { isReservedConnectionQuestion, type ChatConnectionDecisionBinding } from "@/react-app/domains/session/surface/mcp-chat-reconnect"
 import { codeModeToolCalls } from "@/lib/code-mode-tools"
+import { codeModeCallsWithResults, remoteThreadStartsInParts } from "@/lib/remote-thread-starts"
 import { dedupeRenderedTurnErrors } from "@/react-app/domains/session/sync/transcript-reconcile"
 import { builtMcpAppId, hasPreservedMcpAppResult, isNativeConnectionAppLaunch, McpAppFrame } from "@/components/chat/mcp-app-frame"
 import { ReasoningBlock } from "@/components/chat/reasoning-block"
 import { SubagentRunLine } from "@/components/chat/subagent-run-line"
 import { RemoteThreadRunLine } from "@/components/chat/remote-thread-run-line"
 import { isRemoteThreadStatusCheck, remoteThreadFromToolPart, type RemoteThreadStart } from "@/lib/remote-session-thread"
-import { useRemoteThreadsEnabled, useReviveRemoteThread } from "@/react-app/domains/session/remote-threads/remote-thread-store"
+import { useReviveRemoteThread } from "@/react-app/domains/session/remote-threads/remote-thread-store"
 import { ToolAggregateGroup } from "@/components/chat/tool-aggregate-group"
 import {
   CurrentToolLifecycleProvider,
@@ -155,12 +158,17 @@ import { cn } from "@/lib/utils"
 import { DevProfiler } from "@/react-app/shell/dev-profiler"
 import { groupMessages, isMessageGroup, getLastTextPart, getAggregateOnlyParts, getAssistantRenderGroups, getFileTitle, getMediaBadge, getMessageCompleted, getMessageCreated, getRunStartedAt, getWaitedMs, formatMessageTimestamp, splitTurnAtAnswer, type UIMessageWithIndex, getMessagesText, getSafeFileDownloadUrl, getSafeFileRevealPath } from "./utils"
 import type { AnyToolPart } from "@/lib/tool-aggregate"
+import { collectComputerSessionHistory, withoutComputerHistory, type ComputerSessionHistory as ComputerHistory } from "@/lib/computer-session-history"
+import { ComputerSessionHistory, desktopSavedFileActions } from "./computer-session-history"
+import { ComputerCrewCard, useComputerCrew } from "./computer-crew"
+import { useComputerSessionHistoryStore } from "./computer-session-history-store"
+import { useSteadyLiveTurnStore } from "./steady-live-turn-store"
 import { resolveConnectorToolIdentity } from "@/react-app/domains/connections/connector-tool-identity"
 
 const SEARCH_HIGHLIGHT_MARK_CLASS = "rounded px-0.5 bg-amber-4/70 text-current"
 
-/** Above this many step rows a finished turn folds into one summary line. */
-const COLLAPSED_STEP_RUN_MIN_ROWS = 4
+/** A finished turn with at least this many step rows folds into one summary line (T1). */
+const COLLAPSED_STEP_RUN_MIN_ROWS = 1
 
 const AppCreationPartsContext = React.createContext<ReadonlySet<string>>(new Set())
 /**
@@ -175,6 +183,7 @@ const AppPanelFoldContext = React.createContext(false)
 const NO_PINNED_REMOTE_THREADS: ReadonlySet<string> = new Set()
 const PinnedRemoteThreadsContext = React.createContext<ReadonlySet<string>>(NO_PINNED_REMOTE_THREADS)
 const ParentRunActiveContext = React.createContext(true)
+const ComputerHistoryContext = React.createContext<ComputerHistory | null>(null)
 
 function MessageTimestamp({ message, className }: { message: UIMessage; className?: string }) {
   const created = getMessageCreated(message)
@@ -260,10 +269,9 @@ function isReservedConnectionQuestionPart(part: ToolUIPart | DynamicToolUIPart):
 
 const ToolMessageInner = ({ part }: ToolMessageProps) => {
   const { connectorIdentities, onMcpReconnect, onMcpReopenAuthorization, connectionQuestionToolCallId, getConnectionDecision } = useMessageList()
-  const remoteThreads = useRemoteThreadsEnabled()
   const pinnedRemoteThreads = React.useContext(PinnedRemoteThreadsContext)
   // The agent following up on a task the chat shows makes it run again.
-  useReviveRemoteThread(remoteThreads && part.type === "dynamic-tool" ? part : null)
+  useReviveRemoteThread(part.type === "dynamic-tool" ? part : null)
   const parentActive = React.useContext(ParentRunActiveContext)
   const resolveLifecycle = useCurrentToolLifecycleResolver()
   const lifecycle = resolveLifecycle(part.toolCallId, isToolPartInFlight(part))
@@ -273,9 +281,9 @@ const ToolMessageInner = ({ part }: ToolMessageProps) => {
   if (appCreationParts.has(part.toolCallId)) return null
   if (part.toolCallId === connectionQuestionToolCallId || isReservedConnectionQuestionPart(part)) return null
   const promptCall = credentialPromptCall(part)
-  const remoteStart = remoteThreads && part.type === "dynamic-tool" ? remoteThreadFromToolPart(part) : null
+  const remoteStart = part.type === "dynamic-tool" ? remoteThreadFromToolPart(part) : null
   const calls = part.type === "dynamic-tool" ? codeModeToolCalls(part) : null
-  const remoteStarts = remoteThreads && calls && part.type === "dynamic-tool" ? (codeModeCallsWithResults(part) ?? []).flatMap((call) => {
+  const remoteStarts = calls && part.type === "dynamic-tool" ? (codeModeCallsWithResults(part) ?? []).flatMap((call) => {
     const start = remoteThreadFromToolPart(call)
     return start ? [{ start, call }] : []
   }) : []
@@ -310,17 +318,10 @@ const ToolMessageInner = ({ part }: ToolMessageProps) => {
   }
 
   if (lifecycle === "waiting") {
+    // Text-first: waiting on the person is one amber sentence; the decision itself sits above the composer (T4).
     return (
-      <div
-        className="flex items-start gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm text-foreground"
-        data-tool-lifecycle="waiting"
-        role="status"
-      >
-        <CirclePause aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <div>
-          <div className="font-medium">Waiting for your action</div>
-          <div className="text-xs text-amber-11">Choose an option or approve the request to continue.</div>
-        </div>
+      <div className="flex min-h-6.5 items-center text-sm" data-tool-lifecycle="waiting" role="status">
+        <TextSentenceLine verb={t("text_activity.waiting_for_you")} tone="waiting" />
       </div>
     )
   }
@@ -410,6 +411,7 @@ const ToolMessageInner = ({ part }: ToolMessageProps) => {
       <CapabilityCallLine
         part={part}
         connector={resolveConnectorToolIdentity(part, connectorIdentities)}
+        shimmer={isToolPartInFlight(part)}
         onReconnect={hasPreservedMcpAppResult(part) ? undefined : onMcpReconnect}
         onReopenAuthorization={onMcpReopenAuthorization}
       />
@@ -427,13 +429,44 @@ const ToolMessageInner = ({ part }: ToolMessageProps) => {
 
 const isEmptyMessage = (message: UIMessage): boolean => message.parts.length === 0
 
-function withoutSilentSteps(messages: UIMessage[], remoteThreads: boolean): UIMessage[] {
+/**
+ * A finished catalog lookup (what OpenWork offers, which Cloud capabilities
+ * exist) did no work the person asked for (T2), the same rule Code Mode
+ * scripts follow. A lookup that reports a connection to set up stays: that
+ * is something the person can act on.
+ */
+function isSilentAppLookup(part: DynamicToolUIPart): boolean {
+  if (part.state !== "output-available") return false
+  if (part.toolName === "openwork_context") return true
+  const catalogSearch = part.toolName === "search" || part.toolName.endsWith("search_capabilities")
+  return catalogSearch && connectionFromChatToolPart(part, { allowDiscovery: true }) === null
+}
+
+/**
+ * A finished turn folds only when nothing in it needs the person: a failed
+ * step stays inline with its fix (T2), and a key, connection or question the
+ * agent is waiting on is never hidden behind "Worked for…".
+ */
+function stepsNeedAttention(items: UIMessageWithIndex[], connectionCards: ReadonlySet<string>): boolean {
+  return items.some(({ message }) => message.role === "assistant" && !isSessionErrorMessage(message) && message.parts.some((part) => {
+    if (!isToolUIPart(part)) return false
+    if (part.state === "output-error") return true
+    if (part.type === "dynamic-tool") {
+      if (connectionCards.has(part.toolCallId) || credentialPromptCall(part)) return true
+      if (openWorkNativeFailure(part)) return true
+      if ((codeModeToolCalls(part) ?? []).some((call) => call.state === "output-error" || openWorkNativeFailure(call))) return true
+    }
+    return isQuestionToolPart(part) && isToolPartInFlight(part)
+  }))
+}
+
+function withoutSilentSteps(messages: UIMessage[]): UIMessage[] {
   let changed = false
   const next = messages.flatMap((message) => {
     if (message.role !== "assistant") return [message]
     // With tasks on other computers shown live, the agent's own checks on them are plumbing.
     const parts = message.parts.filter((part) => !(part.type === "dynamic-tool"
-      && (isSilentCodeModePart(part) || remoteThreads && isRemoteThreadStatusCheck(part))))
+      && (isSilentCodeModePart(part) || isSilentAppLookup(part) || isRemoteThreadStatusCheck(part))))
     if (parts.length === message.parts.length) return [message]
     changed = true
     return parts.length > 0 ? [{ ...message, parts }] : []
@@ -463,7 +496,8 @@ function FileMessage({ part, tone }: FileMessageProps) {
   const revealPath = getSafeFileRevealPath(part)
   const isImage = part.mediaType.startsWith("image/") && Boolean(part.url) && !revealPath
   const downloadUrl = getSafeFileDownloadUrl(part)
-  const canReveal = isElectronRuntime() && Boolean(revealPath)
+  const { isLocalWorkspace } = useOpenTargets()
+  const canReveal = isLocalWorkspace && isElectronRuntime() && Boolean(revealPath)
 
   const handleDownload = React.useCallback(() => {
     if (!downloadUrl) return
@@ -478,8 +512,8 @@ function FileMessage({ part, tone }: FileMessageProps) {
 
   const handleReveal = React.useCallback(() => {
     if (!revealPath) return
-    void revealDesktopItemInDir(revealPath)
-  }, [revealPath])
+    openArtifactPath(revealPath, { external: true, reveal: true })
+  }, [openArtifactPath, revealPath])
 
   const fileContent = (
     <>
@@ -637,12 +671,13 @@ type AssistantMessageProps = {
 const AssistantMessage = React.memo(
   ({ message, isStreaming, hideReasoning }: AssistantMessageProps) => {
     const { showThinking, highlightQuery } = useMessageList()
+    const computerHistory = React.useContext(ComputerHistoryContext)
     const assistantRenderGroups = React.useMemo(
       () => {
-        const groups = getAssistantRenderGroups(message.parts, showThinking)
+        const groups = getAssistantRenderGroups(withoutComputerHistory(message.parts, computerHistory), showThinking)
         return hideReasoning ? groups.filter((group) => group.kind !== "reasoning") : groups
       },
-      [hideReasoning, message.parts, showThinking]
+      [hideReasoning, message.parts, showThinking, computerHistory]
     )
 
     return (
@@ -654,17 +689,23 @@ const AssistantMessage = React.memo(
         <div className="group flex w-full flex-col gap-0 space-y-2">
           {assistantRenderGroups.map((group, index) => {
             if (group.kind === "text") {
+              // The answer lines up with the activity rail: the same leading
+              // 20px lane the step rows and the "Worked for…" summary use, so
+              // the reply's text starts where their labels do instead of 28px
+              // to the rail's left (DESIGN.md T1 — one quiet rail).
               return (
-                <MessageContent
-                  key={`text-${index}`}
-                  className="text-foreground prose w-full min-w-0 flex-1 rounded-lg bg-transparent p-0"
-                  markdown
-                  sessionReferences
-                  isStreaming={isStreaming}
-                  highlightQuery={highlightQuery}
-                >
-                  {group.text}
-                </MessageContent>
+                <div key={`text-${index}`} className="flex min-w-0 items-start gap-2">
+                  <MessageContent
+                    className="text-foreground prose w-full min-w-0 flex-1 rounded-lg bg-transparent p-0"
+                    markdown
+                    sessionReferences
+                    githubReferences
+                    isStreaming={isStreaming}
+                    highlightQuery={highlightQuery}
+                  >
+                    {group.text}
+                  </MessageContent>
+                </div>
               )
             }
 
@@ -675,6 +716,7 @@ const AssistantMessage = React.memo(
                   disclosureKey={JSON.stringify(["reasoning", message.id, index])}
                   text={group.text}
                   isStreaming={group.isStreaming}
+                  durationMs={group.durationMs}
                 />
               )
             }
@@ -714,35 +756,26 @@ type UserMessageProps = {
   isStreaming: boolean
 }
 
-function isPastedTextPart(part: UIMessage["parts"][number]) {
-  if (part.type !== "text") return false
-  const metadata = part.providerMetadata?.opencode
-  return Boolean(metadata && typeof metadata === "object" && "pastedText" in metadata && metadata.pastedText === true)
-}
-
 function fileBytes(part: FileUIPart) {
   const metadata = part.providerMetadata?.opencode
   const bytes = metadata && typeof metadata === "object" && "bytes" in metadata ? metadata.bytes : undefined
   return typeof bytes === "number" ? bytes : undefined
 }
 
-/** Agent and file mentions keep their composer badge in the sent message. */
-function textPartMentionBadge(part: UIMessage["parts"][number]) {
-  if (part.type !== "text") return null
-  const metadata = part.providerMetadata?.opencode
-  if (!metadata || typeof metadata !== "object") return null
-  if ("agentMention" in metadata && typeof metadata.agentMention === "string") return agentBadge(metadata.agentMention)
-  if ("fileMention" in metadata && typeof metadata.fileMention === "string") return fileMentionBadge(metadata.fileMention)
-  return null
-}
-
-/** The pill a sent text part was tagged with in the composer, if any. */
-function textPartComposerPill(part: UIMessage["parts"][number]) {
-  if (part.type !== "text") return null
-  const metadata = part.providerMetadata?.opencode
-  return metadata && typeof metadata === "object" && "composerPill" in metadata
-    ? readComposerPill(metadata.composerPill)
-    : null
+/** The chip a sent text part is drawn as: the same one the composer drew. */
+function renderSentTokenChip(part: UIMessage["parts"][number], key: string) {
+  const token = sentTextPartToken(part)
+  if (!token) return null
+  switch (token.kind) {
+    case "pill":
+      return <ComposerPillChip key={key} pill={token.pill} />
+    case "pasted":
+      return part.type === "text" ? <PastedTextChip key={key} text={part.text} /> : null
+    case "agent":
+      return <ComposerBadgeChip key={key} badge={agentBadge(token.name)} />
+    case "file":
+      return <ComposerBadgeChip key={key} badge={fileMentionBadge(token.path)} />
+  }
 }
 
 function renderPlainTextWithSearchHighlights(text: string, highlightQuery: string | undefined, keyPrefix: string) {
@@ -956,6 +989,11 @@ const UserMessage = React.memo(
       onOpenTarget(target)
     }
     const messageText = React.useMemo(() => getMessagesText([message]), [message])
+    // Edit puts every chip back in the composer as the same chip.
+    const editMessage = () => {
+      const draft = composerDraftFromSentParts(message.parts)
+      onEditUserMessage(message.id, draft.text, draft)
+    }
     const inlineParts = React.useMemo(
       () => message.parts.filter((part) => (part.type === "text" && Boolean(part.text)) || isFileUIPart(part)),
       [message.parts],
@@ -965,7 +1003,7 @@ const UserMessage = React.memo(
     const menuActions: MenuAction[] = []
     if (messageText) menuActions.push(
       { type: "item", id: "copy", label: "Copy", icon: <Copy className="size-4" />, onSelect: () => navigator.clipboard.writeText(messageText) },
-      { type: "item", id: "edit", label: "Edit message", icon: <Pencil className="size-4" />, disabled: readOnly || Boolean(wall), onSelect: () => onEditUserMessage(message.id, messageText) },
+      { type: "item", id: "edit", label: "Edit message", icon: <Pencil className="size-4" />, disabled: readOnly || Boolean(wall), onSelect: editMessage },
     )
     if (!wall) menuActions.push(
       { type: "item", id: "revert", label: "Revert", icon: <Undo2 className="size-4" />, disabled: readOnly, onSelect: () => onRevertToUserMessage(message.id) },
@@ -996,11 +1034,8 @@ const UserMessage = React.memo(
                     onClick={openLink}
                   >
                     {inlineParts.map((part, index) => {
-                      const pill = textPartComposerPill(part)
-                      if (pill) return <ComposerPillChip key={`pill-${index}`} pill={pill} />
-                      if (part.type === "text" && isPastedTextPart(part)) return <PastedTextChip key={`pasted-${index}`} text={part.text} />
-                      const mention = textPartMentionBadge(part)
-                      if (mention) return <ComposerBadgeChip key={`mention-${index}`} badge={mention} />
+                      const chip = renderSentTokenChip(part, `chip-${index}`)
+                      if (chip) return chip
                       if (part.type === "text") {
                         return (
                           <span key={`text-${index}`} className="whitespace-pre-wrap">
@@ -1042,7 +1077,7 @@ const UserMessage = React.memo(
                           size="icon"
                           aria-label="Edit message"
                           disabled={readOnly}
-                          onClick={() => onEditUserMessage(message.id, messageText)}
+                          onClick={editMessage}
                         >
                           <Pencil />
                         </Button>
@@ -1094,7 +1129,6 @@ const MessageComponent = React.memo(
           canRetry={isLastMessage && !isStreaming}
           technicalDetails={presentation?.technicalDetails}
           gatewayConnectUrl={presentation?.kind === "gateway-auth-required" || presentation?.kind === "provider-credentials" ? presentation.connectUrl ?? null : undefined}
-          gatewayProviderAuthError={presentation?.kind === "gateway-provider-authentication-failed" || presentation?.kind === "gateway-provider-permission-denied"}
           gatewaySelectionRequired={presentation?.kind === "gateway-selection-required"}
           changeModel={presentation !== null && ["provider-access-denied", "provider-unavailable", "provider-unreachable", "model-unavailable", "rate-limited", "conversation-too-long", "attachment-unsupported"].includes(presentation.kind)}
         />
@@ -1149,9 +1183,13 @@ MessageComponent.displayName = "MessageComponent"
 const NO_BACKGROUND_SHELLS: BackgroundShell[] = []
 const NO_WAITS: WaitInterval[] = []
 
-const LoadingMessage = React.memo(({ elapsedSeconds, starting, backgroundShells = NO_BACKGROUND_SHELLS, backgroundStale = false }: {
+type WorkingModel = { label: string; providerId?: string }
+
+const LoadingMessage = React.memo(({ elapsedSeconds, starting, backgroundShells = NO_BACKGROUND_SHELLS, backgroundStale = false, model = null }: {
   elapsedSeconds: number
   starting: boolean
+  /** The model writing this turn, shown on hover after the timer. */
+  model?: WorkingModel | null
   /** Commands left running in the background share this line while the turn runs. */
   backgroundShells?: BackgroundShell[]
   backgroundStale?: boolean
@@ -1164,7 +1202,7 @@ const LoadingMessage = React.memo(({ elapsedSeconds, starting, backgroundShells 
   ) : null
   return (
     <Message className="mx-auto flex w-full max-w-3xl flex-col items-start gap-2 px-2 md:px-10">
-      <div role={starting ? "status" : undefined} data-loading-message={starting ? "starting" : "working"} className="py-1 text-sm text-muted-foreground">
+      <div role={starting ? "status" : undefined} data-loading-message={starting ? "starting" : "working"} className="group/working py-1 text-sm text-muted-foreground">
         {/* One shimmer sweeps the whole line, so Working and the count move as
             one. A count the connection cannot confirm stays outside it, still. */}
         <span className="ow-text-shimmer tabular-nums">
@@ -1172,6 +1210,21 @@ const LoadingMessage = React.memo(({ elapsedSeconds, starting, backgroundShells 
           {backgroundStale ? null : background}
         </span>
         {backgroundStale ? background : null}
+        {/* Hover the Working line to see which model is writing this turn. It
+            sits right after the timer, outside the shimmer, on the same line. */}
+        {model ? (
+          <span
+            data-working-model=""
+            className="opacity-0 transition-opacity duration-150 ease-out group-hover/working:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none"
+          >
+            <span aria-hidden="true"> · </span>
+            <span className="sr-only">{t("session.reply_model_live_prefix")}</span>
+            <span className="inline-flex items-center gap-1 align-[-2px]">
+              {model.providerId ? <span aria-hidden="true" className="flex size-3 shrink-0 items-center justify-center"><ProviderIcon providerId={model.providerId} size={12} /></span> : null}
+              <span>{model.label}</span>
+            </span>
+          </span>
+        ) : null}
       </div>
     </Message>
   )
@@ -1242,26 +1295,16 @@ interface ErrorMessageProps {
    * null deep-links to Settings > AI providers instead.
    */
   gatewayConnectUrl?: string | null
-  gatewayProviderAuthError?: boolean
   gatewaySelectionRequired?: boolean
   changeModel?: boolean
 }
 
-function ErrorMessage({ error, description, showDescriptionOnResume, resumePrompt, canRetry = true, technicalDetails, gatewayConnectUrl, gatewaySelectionRequired, gatewayProviderAuthError, changeModel }: ErrorMessageProps) {
+function ErrorMessage({ error, description, showDescriptionOnResume, resumePrompt, canRetry = true, technicalDetails, gatewayConnectUrl, gatewaySelectionRequired, changeModel }: ErrorMessageProps) {
   const { onResumeInterrupted, dispatchAction, sessionId } = useMessageList()
-  const gatewayProviderAuthEnabled = useOrgFeature("gatewayProviderAuthErrors")
-  const useGatewayProviderAuthCopy = gatewayProviderAuthError && gatewayProviderAuthEnabled
   const selection = error?.includes("gateway_selection_required") ? presentOpencodeSessionError(error) : null
-  const displayError = gatewayProviderAuthError && !gatewayProviderAuthEnabled
-    ? "Check your model connection"
-    : selection?.title ?? error
-  const displayDescription = gatewayProviderAuthError && !gatewayProviderAuthEnabled
-    ? "Update your connection in model settings."
-    : selection?.description ?? description
-  const displayDetails = selection?.technicalDetails ?? technicalDetails
-  const displayTechnicalDetails = gatewayProviderAuthError && !gatewayProviderAuthEnabled
-    ? displayDetails?.split("\n").filter((line) => !line.startsWith("Request ID:")).join("\n")
-    : displayDetails
+  const displayError = selection?.title ?? error
+  const displayDescription = selection?.description ?? description
+  const displayTechnicalDetails = selection?.technicalDetails ?? technicalDetails
   const resumable = Boolean(resumePrompt && onResumeInterrupted)
   return (
     <TaskRecovery title={displayError ?? "Task failed"} state={resumable ? "paused" : "failed"}
@@ -1269,18 +1312,16 @@ function ErrorMessage({ error, description, showDescriptionOnResume, resumePromp
       description={showDescriptionOnResume && displayDescription
         ? <span data-testid="session-error-interruption-warning">{displayDescription}</span>
         : !resumePrompt ? displayDescription : null}
-      technicalDetails={useGatewayProviderAuthCopy ? displayDetails : displayTechnicalDetails}
+      technicalDetails={displayTechnicalDetails}
       onRetry={canRetry && resumable && resumePrompt ? () => onResumeInterrupted?.(resumePrompt) : undefined}
       retryTestId="session-error-resume"
-      actions={gatewaySelectionRequired || selection || changeModel || gatewayConnectUrl !== undefined || (gatewayProviderAuthError && !gatewayProviderAuthEnabled) ? <>
+      actions={gatewaySelectionRequired || selection || changeModel || gatewayConnectUrl !== undefined ? <>
         {gatewaySelectionRequired || selection ? <Button variant="ghost" size="xs" data-testid="session-error-gateway-selection"
           onClick={() => openAlternativeModelPicker(sessionId)}>
           Choose group and credential set
         </Button> : null}
         {changeModel && !gatewaySelectionRequired && !selection ? <Button variant="ghost" size="xs"
           onClick={() => openAlternativeModelPicker(sessionId)}>Change model</Button> : null}
-        {gatewayProviderAuthError && !gatewayProviderAuthEnabled ? <Button variant="ghost" size="xs" data-testid="session-error-gateway-connect"
-          onClick={() => dispatchAction({ target: "settings", action: "open", section: "providers" })}>Connect</Button> : null}
         {gatewayConnectUrl !== undefined ? <Button variant="ghost" size="xs" data-testid="session-error-gateway-connect"
           onClick={() => dispatchAction({ target: "settings", action: "open", section: "providers" })}>Connect</Button> : null}
       </> : null} />
@@ -1351,53 +1392,66 @@ function getRenderableMessage(message: UIMessage) {
 }
 
 /**
- * Running steps only ever grow. When a finished step folds its live detail
- * before the next step's row arrives, the area briefly got shorter and the
- * chat jumped; holding the tallest height seen during the run keeps it still.
- * The hold ends when the turn folds or the App panel replaces these steps.
+ * steadyLiveTurn: while a turn runs, the chat never gets shorter. When the
+ * live turn shrinks (a step folds its detail before the next row arrives) the
+ * room it gave up moves here, to the very end of the list, below the Working
+ * line; whatever arrives next fills it before anything moves. Nothing above is
+ * held open, so no gap can open between steps, and the scroll position stays.
+ * Measured from the last turn's top, so history placeholders swapping above
+ * do not count. A shrink the person causes (collapsing a row) is not held.
+ * Released when the turn ends, where the steps fold anyway.
+ *
+ * The reserve never empties the screen. A message the person sends starts a
+ * new last group with nothing held below it: inheriting the earlier turn's
+ * room pushed the new message up out of sight over blank space. And at most
+ * half the view is held, so the turn's latest row always stays on screen.
  */
-function LiveSteps({ children, active }: { children: React.ReactNode; active: boolean }) {
+function LiveTurnReserve({ active }: { active: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    // The hold only protects a running turn from the engine's own shrinks.
-    // A finished turn, or a group the person collapsed, may get shorter.
-    if (!active || typeof ResizeObserver === "undefined") {
-      element.style.minHeight = ""
-      return
-    }
+    const spacer = ref.current
+    const list = spacer?.parentElement
+    if (!spacer || !list) return
+    spacer.style.height = ""
+    if (!active || typeof ResizeObserver === "undefined") return
+    let anchor: string | null = null
     let tallest = 0
-    const hold = () => {
-      element.style.minHeight = ""
-      const height = element.getBoundingClientRect().height
-      if (height > tallest) tallest = height
-      element.style.minHeight = `${tallest}px`
+    let releaseUntil = 0
+    const measure = () => {
+      const groups = list.querySelectorAll(":scope > [data-thread-group], :scope > [data-thread-placeholder]")
+      const last = groups[groups.length - 1]
+      // Scrolled far into history: the turn is not mounted, keep what is reserved.
+      if (!last || last.hasAttribute("data-thread-placeholder")) return
+      const box = spacer.getBoundingClientRect()
+      const span = box.top - last.getBoundingClientRect().top
+      // A new last group (a message just sent) starts with nothing held below
+      // it, so it lands at the bottom instead of rising over blank space. The
+      // same group remounting keeps its room.
+      const group = last.getAttribute("data-thread-group")
+      if (group !== anchor) {
+        tallest = span
+        anchor = group
+      }
+      tallest = performance.now() < releaseUntil ? span : Math.max(tallest, span)
+      const view = list.closest("[data-thread-scroll]")?.clientHeight || window.innerHeight
+      const reserve = Math.min(Math.max(0, tallest - span), view / 2)
+      if (Math.abs(reserve - box.height) > 0.5) spacer.style.height = reserve > 0 ? `${reserve}px` : ""
     }
-    const release = () => {
-      tallest = 0
-      element.style.minHeight = ""
-    }
-    hold()
-    const observer = new ResizeObserver(hold)
-    for (const child of element.children) observer.observe(child)
-    const mutations = new MutationObserver(() => {
-      observer.disconnect()
-      for (const child of element.children) observer.observe(child)
-      hold()
-    })
-    mutations.observe(element, { childList: true })
-    element.addEventListener("pointerdown", release)
-    element.addEventListener("keydown", release)
+    const release = () => { releaseUntil = performance.now() + 500 }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
+    list.addEventListener("pointerdown", release)
+    list.addEventListener("keydown", release)
     return () => {
       observer.disconnect()
-      mutations.disconnect()
-      element.removeEventListener("pointerdown", release)
-      element.removeEventListener("keydown", release)
-      element.style.minHeight = ""
+      list.removeEventListener("pointerdown", release)
+      list.removeEventListener("keydown", release)
+      spacer.style.height = ""
     }
   }, [active])
-  return <div ref={ref} data-live-steps="" className="flex flex-col gap-2">{children}</div>
+  // -mt-2 cancels the list's gap, so an empty reserve adds no space.
+  return <div ref={ref} aria-hidden="true" data-live-turn-reserve="" className="-mt-2 shrink-0" style={{ overflowAnchor: "none" }} />
 }
 
 /**
@@ -1406,29 +1460,23 @@ function LiveSteps({ children, active }: { children: React.ReactNode; active: bo
  * unprompted; once the answer is in, the reasoning is available but out
  * of the way.
  */
-function CompletedStepRun({ label, modelLabel, children }: { label: string; modelLabel?: string | null; children: React.ReactNode }) {
+function CompletedStepRun({ label, count, children }: { label: string; count?: string | null; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
+  // Text-first: "Worked for 43m 29s ›", no step count beside it.
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="flex w-full flex-col gap-2">
       <div className="mx-auto flex w-full max-w-3xl px-2 md:px-10">
         <CollapsibleTrigger
-          className="group flex cursor-pointer items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          aria-label={`${label}${modelLabel ? ` · ${modelLabel}` : ""}. ${open ? "Hide steps" : "Show steps"}`}
+          className="group flex min-h-6 cursor-pointer items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          aria-label={`${label}${count ? `, ${count}` : ""}. ${open ? "Hide steps" : "Show steps"}`}
           data-testid="completed-work-rail"
         >
-          <ChevronRight
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 text-muted-foreground/70 transition-transform duration-150",
-              open && "rotate-90"
-            )}
-          />
           <span>{label}</span>
-          {modelLabel ? <span data-testid="reply-model"> · {modelLabel}</span> : null}
+          <TrailingChevron open={open} />
         </CollapsibleTrigger>
       </div>
-      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-starting-style:h-0 data-ending-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
+      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none [&[hidden]:not([hidden='until-found'])]:hidden">
         {children}
       </CollapsibleContent>
     </Collapsible>
@@ -1450,28 +1498,13 @@ function isMcpAppFramePart(part: UIMessage["parts"][number]): part is DynamicToo
     && !isNativeConnectionAppLaunch(part)
 }
 
-/**
- * A script's calls with their results. A one-call script whose call kept no
- * result of its own returned that call's result, as its row already shows.
- */
-function codeModeCallsWithResults(part: DynamicToolUIPart): DynamicToolUIPart[] | null {
-  const calls = codeModeToolCalls(part)
-  const only = calls?.length === 1 ? calls[0] : undefined
-  if (!only || only.state !== "output-available" || only.output !== undefined || part.state !== "output-available") return calls
-  return [{ ...only, output: part.output }]
-}
-
 /** Tasks a group's steps started on other computers, directly or from a script. */
 function collectRemoteThreadStarts(items: UIMessageWithIndex[]) {
   const starts = new Map<string, { start: RemoteThreadStart; part: DynamicToolUIPart }>()
   for (const item of items) {
     if (item.message.role !== "assistant" || isSessionErrorMessage(item.message)) continue
-    for (const part of item.message.parts) {
-      if (part.type !== "dynamic-tool") continue
-      for (const call of codeModeCallsWithResults(part) ?? [part]) {
-        const start = remoteThreadFromToolPart(call)
-        if (start && !starts.has(start.key)) starts.set(start.key, { start, part: call })
-      }
+    for (const found of remoteThreadStartsInParts(item.message.parts)) {
+      if (!starts.has(found.start.key)) starts.set(found.start.key, found)
     }
   }
   return [...starts.values()]
@@ -1512,7 +1545,7 @@ function MessageGroup({
   isStreaming,
   newestAppCallIds,
 }: AssistantMessageGroupProps) {
-  const { onForkAtMessage, forkingMessageId, showThinking, readOnly, getConnectionDecision, resolveReplyModelTitle, autoRoutes, resolveAutoRouteName } = useMessageList()
+  const { onForkAtMessage, forkingMessageId, showThinking, readOnly, getConnectionDecision, resolveReplyModelTitle, autoRoutes, resolveAutoRouteName, sessionId } = useMessageList()
   const connectionCardParts = React.useMemo(() => connectionCardPartIds(items, getConnectionDecision), [items, getConnectionDecision])
   const newestAppCalls = React.useMemo(() => new Set(newestAppCallIds.split("\n")), [newestAppCallIds])
   const lastItem = items[items.length - 1]
@@ -1530,8 +1563,31 @@ function MessageGroup({
     () => panelLive ? appBuildActivity(items.map(item => item.message), creationParts, showThinking) : null,
     [panelLive, items, creationParts, showThinking],
   )
-  const remoteThreads = useRemoteThreadsEnabled()
-  const remoteThreadStarts = React.useMemo(() => remoteThreads ? collectRemoteThreadStarts(items) : [], [items, remoteThreads])
+  const remoteThreadStarts = React.useMemo(() => collectRemoteThreadStarts(items), [items])
+  const computerHistoryEnabled = useComputerSessionHistoryStore(state => state.enabled)
+  const computerHistory = React.useMemo(() => computerHistoryEnabled ? collectComputerSessionHistory(items.map(item => item.message), { thinking: showThinking }) : null, [computerHistoryEnabled, items, showThinking])
+  const computerWorking = useComputerSessionHistoryStore(state => Boolean(state.working[sessionId]))
+  const parallelComputer = useComputerSessionHistoryStore(state => state.parallel)
+  // The newest turn's card lists the chat's agents on its computer; a row opens that agent's live view.
+  const crewMembers = useComputerCrew(sessionId, parallelComputer && isLastGroup && isElectronRuntime() && !readOnly)
+  const crew = React.useMemo(() => crewMembers.length ? { members: crewMembers, onOpen: (member: { sessionId: string }) => {
+    const history = useComputerSessionHistoryStore.getState()
+    history.setAgent(sessionId, member.sessionId)
+    history.setWatching(sessionId, true)
+  } } : undefined, [crewMembers, sessionId])
+  const savedFileActions = React.useMemo(() => isElectronRuntime() && !readOnly ? desktopSavedFileActions(sessionId) : undefined, [readOnly, sessionId])
+  const watchingComputer = useComputerSessionHistoryStore(state => Boolean(state.watching[sessionId]))
+  // steadyLiveTurn: a running turn keeps its parts in arrival order (no
+  // steps/answer split until it finishes) and reserves room only at the list's
+  // end (LiveTurnReserve). With the flag off, neither area reserves height.
+  const steadyLiveTurn = useSteadyLiveTurnStore(state => state.enabled)
+  // The skill this turn produced stays in view as its result, even when the
+  // steps fold; later updates and shares change this card, not add another.
+  const { cards: createdSkillCards } = useCreatedSkills()
+  const groupSkillCards = React.useMemo(() => {
+    const ids = new Set(items.flatMap((item) => item.message.parts.flatMap((part) => part.type === "dynamic-tool" ? [part.toolCallId] : [])))
+    return createdSkillCards.filter((card) => ids.has(card.anchorToolCallId))
+  }, [items, createdSkillCards])
 
   if (!lastItem || isMessageEmptyGroup(items)) {
     return null;
@@ -1547,7 +1603,7 @@ function MessageGroup({
     if (replyText) replyMenuActions.push(
       { type: "item", id: "copy", label: "Copy", icon: <Copy className="size-4" />, onSelect: () => navigator.clipboard.writeText(replyText) },
     )
-    if (lastRealItem) replyMenuActions.push(
+    if (lastRealItem && onForkAtMessage) replyMenuActions.push(
       { type: "item", id: "branch", label: forkingMessageId === lastRealItem.message.id ? "Branching..." : "Branch in new chat", icon: <Split className="size-4 rotate-90" />, disabled: Boolean(forkingMessageId), onSelect: () => onForkAtMessage(lastRealItem.message.id) },
     )
   }
@@ -1570,8 +1626,12 @@ function MessageGroup({
   // OpenCode delivers a whole turn as one assistant message with steps and
   // the answer interleaved in its parts. Split the first prose message so
   // its leading steps fold with the rest instead of pinning the run open.
+  // While the turn runs with steadyLiveTurn on, the split waits: it keys off
+  // the latest text, so every new text moved rows between the steps area and
+  // the answer and the chat jumped or kept a gap. The App panel keeps its fold.
   const firstProse = proseItems[0]
-  if (firstProse && firstProse.message.role === "assistant" && !isSessionErrorMessage(firstProse.message)) {
+  const splitAtAnswer = !(steadyLiveTurn && isLiveGroup && !panelLive)
+  if (splitAtAnswer && firstProse && firstProse.message.role === "assistant" && !isSessionErrorMessage(firstProse.message)) {
     const split = splitTurnAtAnswer(firstProse.message)
     if (split) {
       stepItems = [...stepItems, { index: firstProse.index, message: split.steps }]
@@ -1600,7 +1660,7 @@ function MessageGroup({
     item.message.role === "assistant" && !isSessionErrorMessage(item.message)
       ? getAssistantRenderGroups(item.message.parts, showThinking).flatMap((group, groupIndex) =>
         group.kind === "reasoning"
-          ? [{ key: JSON.stringify(["reasoning", item.message.id, groupIndex]), text: group.text, isStreaming: group.isStreaming }]
+          ? [{ key: JSON.stringify(["reasoning", item.message.id, groupIndex]), text: group.text, isStreaming: group.isStreaming, durationMs: group.durationMs }]
           : []
       )
       : []
@@ -1612,7 +1672,7 @@ function MessageGroup({
       (total, item) =>
         total +
         (item.message.role === "assistant" && !isSessionErrorMessage(item.message)
-          ? getAssistantRenderGroups(item.message.parts, showThinking).reduce(
+          ? getAssistantRenderGroups(withoutComputerHistory(item.message.parts, computerHistory), showThinking).reduce(
             (rows, group) => rows + (group.kind === "tool-aggregate" ? group.parts.length + group.thoughts.length : 1),
             0
           )
@@ -1627,14 +1687,19 @@ function MessageGroup({
         : `${stepRowCount} steps`
   // A short finished run reads fine as a list, so only long ones fold away.
   const collapseSteps =
-    !isLiveGroup && stepItems.length > 0 && stepRowCount > COLLAPSED_STEP_RUN_MIN_ROWS
+    !isLiveGroup && stepItems.length > 0 && stepRowCount >= COLLAPSED_STEP_RUN_MIN_ROWS
+    && !stepsNeedAttention(stepItems, connectionCardParts)
   // A task on another computer outlives the turn that started it and may still
   // need the person, so its row stays in view below a folded run.
   const pinnedRemoteThreads = collapseSteps ? remoteThreadStarts : []
   const pinnedRemoteIds = pinnedRemoteThreads.length > 0 ? new Set(pinnedRemoteThreads.map(({ part }) => part.toolCallId)) : NO_PINNED_REMOTE_THREADS
   const replyStartedAt = stepsStartedAt ?? (lastRealItem ? getMessageCreated(lastRealItem.message) : null)
-  const replySummaryLabel = replyStartedAt !== null && stepsEndedAt !== null && stepsEndedAt > replyStartedAt
-    ? `Worked for ${formatToolCallDuration(stepsEndedAt - replyStartedAt)}${stepRowCount ? ` · ${stepRowCount} ${stepRowCount === 1 ? "step" : "steps"}` : ""}`
+  const stepCountLabel = stepRowCount ? `${stepRowCount} ${stepRowCount === 1 ? "step" : "steps"}` : null
+  const replyWorkedLabel = replyStartedAt !== null && stepsEndedAt !== null && stepsEndedAt > replyStartedAt
+    ? `Worked for ${formatToolCallDuration(stepsEndedAt - replyStartedAt)}`
+    : null
+  const replySummaryLabel = replyWorkedLabel
+    ? `${replyWorkedLabel}${stepCountLabel ? ` · ${stepCountLabel}` : ""}`
     : stepRowCount ? stepRunLabel : ""
   const foldedReasoning = collapseSteps
     ? proseReasoning.map((reasoning) => (
@@ -1642,7 +1707,7 @@ function MessageGroup({
         key={`folded-reasoning-${reasoning.key}`}
         className="mx-auto flex w-full max-w-3xl flex-col items-start gap-2 px-2 md:px-10"
       >
-        <ReasoningBlock disclosureKey={reasoning.key} text={reasoning.text} isStreaming={reasoning.isStreaming} />
+        <ReasoningBlock disclosureKey={reasoning.key} text={reasoning.text} isStreaming={reasoning.isStreaming} durationMs={reasoning.durationMs} />
       </Message>
     ))
     : []
@@ -1688,6 +1753,8 @@ function MessageGroup({
       run = null
     }
     slice.forEach((item, sliceIndex) => {
+      if (computerHistory && item.message.role === "assistant" && !isSessionErrorMessage(item.message)
+        && getAssistantRenderGroups(withoutComputerHistory(item.message.parts, computerHistory), showThinking).length === 0) return
       const aggregateParts =
         item.message.role === "assistant" && !isSessionErrorMessage(item.message)
           ? getAggregateOnlyParts(item.message, showThinking)
@@ -1710,6 +1777,7 @@ function MessageGroup({
       <AppPanelFoldContext.Provider value={panelLive}>
       <PinnedRemoteThreadsContext.Provider value={pinnedRemoteIds}>
       <ConnectionCardPartsContext.Provider value={connectionCardParts}>
+      <ComputerHistoryContext.Provider value={computerHistory}>
       <ActionContextMenu
         actions={replyMenuActions}
         contentClassName="w-56"
@@ -1720,23 +1788,29 @@ function MessageGroup({
       {/* The scroll area keeps the same 8px rhythm the parts inside a single
           message use, so a step row is spaced identically whether or not a
           message boundary happens to fall between it and the previous row. */}
-      {!isLiveGroup && resolvedReplyModel && !collapseSteps && replySummaryLabel ? <div data-testid="completed-work-rail" className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-1 px-2 text-sm text-muted-foreground md:px-10">
-        <span>{replySummaryLabel}</span>
+      {/* A finished turn kept open (it needs the person, T2) still reports its work duration. */}
+      {!isLiveGroup && resolvedReplyModel && !collapseSteps && replySummaryLabel ? <div data-testid="completed-work-rail" data-completed-work-rail="open" className="mx-auto flex w-full max-w-3xl px-2 md:px-10">
+        <div className="flex min-h-6 items-center gap-2 text-xs text-muted-foreground">
+          <span>{replyWorkedLabel ?? replySummaryLabel}</span>
+        </div>
       </div> : null}
-      {stepItems.length > 0 ? (
+      {stepItems.length > 0 && stepRowCount > 0 ? (
         collapseSteps ? (
-          <CompletedStepRun label={resolvedReplyModel ? replySummaryLabel : stepRunLabel} modelLabel={null}>
+          <CompletedStepRun
+            label={(resolvedReplyModel ? replyWorkedLabel : null) ?? stepRunLabel}
+            count={((resolvedReplyModel ? replyWorkedLabel : null) ?? stepRunLabel).startsWith("Worked for") ? stepCountLabel : null}
+          >
             <div className="flex flex-col gap-2">
               {renderItems(stepItems, 0)}
               {foldedReasoning}
             </div>
           </CompletedStepRun>
         ) : (
-          <LiveSteps active={isLiveGroup && !panelLive}>
-            {/* The App panel replaces ordinary steps. Release their held height
-                as they fold away, otherwise an empty rail pushes the panel down. */}
+          <div data-live-steps="" className="flex flex-col gap-2">
+            {/* Do not hold folded tool content open. Scroll stabilization belongs
+                to LiveTurnReserve, behind steadyLiveTurn, below the Working line. */}
             {renderItems(stepItems, 0, panelLive)}
-          </LiveSteps>
+          </div>
         )
       ) : null}
       {creationRuns.map(run => <Message key={`creation-${run.id}`} className="mx-auto flex w-full max-w-3xl flex-col px-2 md:px-10"><AppBuilderStep run={run} startedAt={getMessageCreated(items[0]!.message)} completedAt={getMessageCompleted(lastItem.message)} activity={run === creationRuns.at(-1) ? panelActivity : null} active={creationLive && (run === creationRuns.at(-1) || Boolean(run.preparation && isToolPartInFlight(run.preparation)) || run.builds.some(isToolPartInFlight))} /></Message>)}
@@ -1747,12 +1821,27 @@ function MessageGroup({
         </Message>
       ))}
       {renderItems(proseItems, stepItems.length, collapseSteps || panelLive)}
+      {computerHistory ? <Message className="mx-auto flex w-full max-w-3xl flex-col px-2 md:px-10">
+        <ComputerSessionHistory key={computerHistory.id} history={computerHistory} active={isLiveGroup && parentActive} renderAction={part => <ToolMessage part={part} />}
+          live={computerWorking && isLastGroup ? { watching: watchingComputer, onWatch: watching => useComputerSessionHistoryStore.getState().setWatching(sessionId, watching) } : undefined}
+          fileActions={savedFileActions}
+          turnEndedAt={isLiveGroup && parentActive ? null : getMessageCompleted(lastItem.message)}
+          turnStartedAt={parallelComputer ? getMessageCreated(items[0]!.message) ?? null : null}
+          crew={crew} />
+      </Message> : crew ? <Message className="mx-auto flex w-full max-w-3xl flex-col px-2 md:px-10">
+        <ComputerCrewCard members={crew.members} onOpen={crew.onOpen} />
+      </Message> : null}
+      {groupSkillCards.length > 0 ? (
+        <div data-created-skills="" className="mx-auto mt-1 flex w-full max-w-3xl flex-col gap-2 px-2 md:px-10">
+          {groupSkillCards.map((card) => <CreatedSkillCard key={card.kind === "ready" ? card.skillId : card.key} card={card} />)}
+        </div>
+      ) : null}
       {lastTextMessage && !isStreaming && (
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-2 md:px-8">
           <div className={cn("flex items-center gap-2 transition-opacity duration-150 ease-out motion-reduce:transition-none group-hover/message-group:opacity-100 group-focus-within/message-group:opacity-100 pointer-coarse:opacity-100", forkingMessageId && forkingMessageId === lastRealItem?.message.id ? "opacity-100" : "opacity-0")}>
           <MessageActions data-testid="reply-actions" className="flex gap-0">
             <CopyMessageButton messages={renderableItems.map((item) => item.message)} />
-            {lastRealItem ? (
+            {lastRealItem && onForkAtMessage ? (
               <>
                 <MessageAction tooltip={forkingMessageId === lastRealItem.message.id ? "Branching..." : "Branch in new chat"}>
                   <Button
@@ -1788,6 +1877,7 @@ function MessageGroup({
         </div>
       )}
       </ActionContextMenu>
+      </ComputerHistoryContext.Provider>
       </ConnectionCardPartsContext.Provider>
       </PinnedRemoteThreadsContext.Provider>
       </AppPanelFoldContext.Provider>
@@ -1840,6 +1930,8 @@ interface MessageListProps {
   viewport?: MessageListViewport
   /** The turn's error is explained elsewhere (a confirmed usage block); do not render it again. */
   sessionErrorHandled?: boolean
+  /** Running background commands are listed on the composer; the chat leaves out its own count of them. */
+  backgroundTasksInComposer?: boolean
 }
 
 /**
@@ -1858,12 +1950,21 @@ export function shouldShowRunReconnecting(status: ThreadStatus, syncDegraded: bo
   return status === "submitted" || status === "streaming" || status === "retrying"
 }
 
-export function MessageList({ messages, messageIdReplacements, status, activityStatus, retryStatus, syncHealth, viewport, sessionErrorHandled = false }: MessageListProps) {
-  const { workspaceId, sessionId, onStopSubagentSession } = useMessageList()
+export function MessageList({ messages, messageIdReplacements, status, activityStatus, retryStatus, syncHealth, viewport, sessionErrorHandled = false, backgroundTasksInComposer = false }: MessageListProps) {
+  const { workspaceId, sessionId, onStopSubagentSession, resolveReplyModelTitle, autoRoutes, resolveAutoRouteName } = useMessageList()
+  // Only this turn's reply: before it starts there is no model to show, never the previous turn's.
+  const workingModel = React.useMemo<WorkingModel | null>(() => {
+    const lastUser = messages.findLastIndex((message) => message.role === "user")
+    const reply = messages.slice(lastUser + 1).findLast((message) => message.role === "assistant")
+    const label = reply ? replyModelLabel(reply, resolveReplyModelTitle, autoRoutes, resolveAutoRouteName) : null
+    if (!reply || !label) return null
+    const providerId = replyModelProvider(reply, autoRoutes)
+    return providerId ? { label, providerId } : { label }
+  }, [messages, resolveReplyModelTitle, autoRoutes, resolveAutoRouteName])
   const runningShells = useBackgroundShellStore((state) => state.booksByWorkspaceId[workspaceId]?.running)
   const backgroundShells = React.useMemo(
-    () => sessionBackgroundShells(runningShells, sessionId),
-    [runningShells, sessionId],
+    () => backgroundTasksInComposer ? NO_BACKGROUND_SHELLS : sessionBackgroundShells(runningShells, sessionId),
+    [backgroundTasksInComposer, runningShells, sessionId],
   )
   const [stoppingBackground, setStoppingBackground] = React.useState(false)
   const workspace = useWorkspaceMaybe()
@@ -1934,8 +2035,7 @@ export function MessageList({ messages, messageIdReplacements, status, activityS
   }, [activityActive, runStartedAt, syncDegraded, runWaits])
   const latestUserMessageId = React.useMemo(() => messages.findLast((message) => message.role === "user")?.id, [messages])
   // Steps that render nothing are removed before layout, so they leave no gap.
-  const remoteThreads = useRemoteThreadsEnabled()
-  const visibleMessages = React.useMemo(() => dedupeRenderedTurnErrors(withoutSilentSteps(messages, remoteThreads)), [messages, remoteThreads]);
+  const visibleMessages = React.useMemo(() => dedupeRenderedTurnErrors(withoutSilentSteps(messages)), [messages]);
   const items = React.useMemo(() => groupMessages(visibleMessages, status), [visibleMessages, status]);
   // groupMessages indexes the visible transcript. Comparing those positions
   // with the unfiltered transcript marks the live turn historical as soon as
@@ -1968,8 +2068,11 @@ export function MessageList({ messages, messageIdReplacements, status, activityS
     () => new Set(latestAssistantToolParts.map((part) => part.toolCallId)),
     [latestAssistantToolParts],
   )
+  const createdSkills = useCreatedSkillsModel(messages, appRunActive && !syncDegraded)
+  const steadyLiveTurn = useSteadyLiveTurnStore(state => state.enabled)
 
   return (
+    <CreatedSkillsContext.Provider value={createdSkills}>
     <ParentRunActiveContext.Provider value={appRunActive}>
     <AppPanelLiveContext.Provider value={appPanelLive}>
     <BuiltAppPreviewSync key={sessionId} messages={messages} active={runActive}>
@@ -2014,7 +2117,7 @@ export function MessageList({ messages, messageIdReplacements, status, activityS
         )
         }}
       >
-        {!runActive && backgroundCount > 0 && <div data-background-agents className="flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground md:px-5">
+        {!runActive && backgroundCount > 0 && <div data-background-agents className="mx-auto flex w-full max-w-3xl items-center gap-3 px-2 py-2 text-sm text-muted-foreground md:px-10">
           <span>{syncDegraded ? "Background activity — reconnecting…" : `${backgroundCount} ${backgroundCount === 1 ? "agent" : "agents"} running`}</span>
           {/* Stops only the background helpers; the chat itself is already idle. */}
           {onStopSubagentSession && !syncDegraded ? (
@@ -2038,15 +2141,58 @@ export function MessageList({ messages, messageIdReplacements, status, activityS
             runs, the count joins its Working line; otherwise it takes that
             line's place on its own. One line either way, so the chat does not
             move when the turn ends and the count stays. */}
-        {showLoading && !appPanelLive && <LoadingMessage elapsedSeconds={runElapsedSeconds} starting={status === "submitted"} backgroundShells={backgroundShells} backgroundStale={syncDegraded} />}
+        {showLoading && !appPanelLive && <LoadingMessage elapsedSeconds={runElapsedSeconds} starting={status === "submitted"} backgroundShells={backgroundShells} backgroundStale={syncDegraded} model={workingModel} />}
         {showReconnecting && <ReconnectingMessage lastConfirmedAt={syncHealth?.lastConfirmedAt ?? null} />}
         {!showLoading && backgroundShells.length > 0 && <BackgroundTasksMessage shells={backgroundShells} stale={syncDegraded} />}
         {retryStatus ? <RetryMessage status={retryStatus} /> : null}
         {error && !hasSessionErrorMessage && !sessionErrorHandled ? <ErrorMessage error={error} /> : null}
+        {steadyLiveTurn ? <LiveTurnReserve key={sessionId} active={runActive || status === "submitted"} /> : null}
       </ProgressiveMessageList>
     </CurrentToolLifecycleProvider>
     </BuiltAppPreviewSync>
     </AppPanelLiveContext.Provider>
     </ParentRunActiveContext.Provider>
+    </CreatedSkillsContext.Provider>
   )
+}
+
+/** Same model, same object: text streaming must not re-render every group's cards. */
+function sameCreatedSkills(left: CreatedSkillsModel, right: CreatedSkillsModel): boolean {
+  return JSON.stringify([left.cards, [...left.shareLabels], [...left.savedNames]])
+    === JSON.stringify([right.cards, [...right.shareLabels], [...right.savedNames]])
+}
+
+/**
+ * Created skills for the whole conversation, plus what the person learned by
+ * checking (read-only) after a share went unconfirmed.
+ */
+function useCreatedSkillsModel(messages: UIMessage[], live: boolean): CreatedSkillsContextValue {
+  const { onOpenLibraryDetail } = useMessageList()
+  const [checked, setChecked] = React.useState<ReadonlyMap<string, ConfirmedSkillAccess>>(() => new Map())
+  const next = React.useMemo(() => {
+    const collected = collectCreatedSkills(messages, { live })
+    return checked.size === 0 ? collected : {
+      ...collected,
+      cards: collected.cards.map((card) => {
+        const access = card.kind === "ready" ? checked.get(card.pluginId) : undefined
+        if (!access || card.kind !== "ready") return card
+        // A check answers an unconfirmed share; anything still running stays as it is.
+        return { ...card, access, pending: card.pending?.state === "unverified" ? null : card.pending }
+      }),
+    }
+  }, [messages, live, checked])
+  // Keep the previous object while nothing changed (derived state, not a ref).
+  const [stable, setStable] = React.useState<CreatedSkillsModel>(next)
+  const unchanged = stable === next || sameCreatedSkills(stable, next)
+  if (!unchanged) setStable(next)
+  const model = unchanged ? stable : next
+  const onCheckSharing = React.useCallback(async (pluginId: string) => {
+    try {
+      const access = await readCreatedSkillAccess(pluginId)
+      setChecked((current) => new Map(current).set(pluginId, access))
+    } catch (cause) {
+      console.warn("[created-skill] checking sharing failed", cause)
+    }
+  }, [])
+  return React.useMemo(() => ({ ...model, onOpenSkill: onOpenLibraryDetail, onCheckSharing }), [model, onOpenLibraryDetail, onCheckSharing])
 }

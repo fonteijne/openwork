@@ -1,0 +1,17 @@
+<!-- @dsCard group="Status & chips" height=72 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SourceChip — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'},
+  h(B.SourceChip, {label:'Gesprek Ruben.md', meta:'14 dec'}),
+  h(B.SourceChip, {label:'Scherm-PRD.md', meta:'open', active:true}),
+  h(B.SourceChip, {label:'example.com', meta:'typografie', icon:'globe'}))
+  );
+</script>
+</body>
+</html>

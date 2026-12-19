@@ -1,0 +1,14 @@
+<!-- @dsCard group="Composer" height=170 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>QueueTray — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.QueueTray, {queue:[{text:'Zet ook de contrastcheck erbij voor de 12px-hulptekst'}, {text:'En vat daarna de open punten voor Ruben samen'}], steps:[{label:'read · Scherm-PRD.md', status:'done'}, {label:'edit · §4 Promptveld', status:'running'}], subagents:[{name:'Figma-reviewer', meta:'1m 12s', status:'running'}]})
+  );
+</script>
+</body>
+</html>

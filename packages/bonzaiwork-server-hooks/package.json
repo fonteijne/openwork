@@ -2,7 +2,7 @@
   "name": "@bonzaiwork/server-hooks",
   "private": true,
   "type": "module",
-  "description": "The one openwork-server hooks module BonzaiWork loads (OPENWORK_SERVER_HOOKS): LiteLLM and brains together.",
+  "description": "The one openwork-server hooks module BonzaiWork loads (OPENWORK_SERVER_HOOKS): LiteLLM, brains, routines, Vandaag and feedback together.",
   "exports": {
     ".": {
       "types": "./src/server-hooks.ts",
@@ -18,7 +18,9 @@
     "@bonzaiwork/brains": "workspace:*",
     "@bonzaiwork/feedback": "workspace:*",
     "@bonzaiwork/litellm": "workspace:*",
-    "@bonzaiwork/routines": "workspace:*"
+    "@bonzaiwork/routines": "workspace:*",
+    "@bonzaiwork/today": "workspace:*",
+    "@openwork/features": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

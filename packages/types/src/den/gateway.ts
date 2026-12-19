@@ -5,6 +5,7 @@ import type {
   InferenceProviderCredentialStatus,
   InferenceProviderStatus,
 } from "./inference.js";
+import type { GatewayCustomProviderStatus } from "./gateway-custom-providers.js";
 
 // Persisted enum values and secret formats are unchanged; Models billing stays
 // in den/inference. Gateway consumers should use these canonical exports.
@@ -43,6 +44,14 @@ export type {
   InferenceRollupGranularity as GatewayRollupGranularity,
   InferenceUsageSource as GatewayUsageSource,
 } from "./inference.js";
+
+/**
+ * Result of sending one test prompt to a provider configuration before it is
+ * saved. `message` is written for the admin and never contains the key.
+ */
+export type GatewayProviderTestResult =
+  | { ok: true; model: string; status: number; code: null; message: null }
+  | { ok: false; model: string; status: number | null; code: string; message: string };
 
 export const GATEWAY_KEY_STATUSES = ["active", "revoked"] as const;
 export type GatewayKeyStatus = (typeof GATEWAY_KEY_STATUSES)[number];
@@ -280,6 +289,8 @@ export interface GatewayProviderDetails extends GatewayProviderSummary {
   credentialSets: GatewayCredentialSet[];
   accessGrants: GatewayAccessGrant[];
   litellm?: GatewayLiteLlmStatus;
+  /** Custom OpenAI-compatible providers, for callers who hold Manage Gateway providers. Never the key. */
+  custom?: GatewayCustomProviderStatus;
 }
 
 export interface GatewayProviderListResponse {

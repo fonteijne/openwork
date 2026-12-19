@@ -1,0 +1,17 @@
+<!-- @dsCard group="Shell" height=330 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Menu — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.Menu, {items:[
+  {icon:'newSession', label:'Rename'}, {icon:'pin', label:'Unpin'}, {icon:'folder', label:'Move to project', submenu:true},
+  'separator', {icon:'users', label:'Visibility', submenu:true}, {icon:'info', label:'Session info'},
+  'separator', {icon:'archive', label:'Archive'}, {icon:'trash', label:'Delete', danger:true}]})
+  );
+</script>
+</body>
+</html>

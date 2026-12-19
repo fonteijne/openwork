@@ -9,7 +9,7 @@ import { createHeadlessThreadClient } from "@openwork/headless-threads"
 import { createSessionRunner, emptyJournal } from "@openwork/remote-sessions"
 import { createDesktopSessionAdapter } from "../electron/session-runner-adapter.mjs"
 import { createDesktopSessionJournal, desktopSessionRunnerPartition } from "../electron/session-runner-journal.mjs"
-import { createDesktopAutomationRunner } from "../electron/automation-runner.mjs"
+import { createDesktopAutomationRunner, watchRemoteSession } from "../electron/automation-runner.mjs"
 import { stageRuntimeNodeModules } from "../scripts/prepare-runtime-node-modules.mjs"
 
 const account = { organizationId: "org_fixture", memberId: "member_fixture", runnerId: "runner_fixture" }
@@ -54,8 +54,10 @@ function nativeFixture() {
   let interrupts = 0
   let active = false
   let pendingPermission = false
+  let pendingForm = false
   let routing = "v2"
   let autoReply = false
+  let replyContent = null
   let loseCreateResponse = false
   let localToken = "local-credential"
   const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
@@ -83,29 +85,53 @@ function nativeFixture() {
     }
     if (path === "/session/active") return response({ data: active ? { [sessionId]: { type: "running" } } : {} })
     if (path === `/session/${sessionId}`) return response({ data: { id: sessionId, metadata: sessionMetadata, title: "Remote fixture", model: { providerID: "fixture", id: "fixture-model" } } })
-    if (path === `/session/${sessionId}/message`) return response({ data: [...messages].reverse() })
+    if (path === `/session/${sessionId}/message`) {
+      // Native pages run newest first, bounded by limit, continued by cursor.
+      const newest = [...messages].reverse()
+      const start = Number(url.searchParams.get("cursor") ?? 0)
+      const limit = Number(url.searchParams.get("limit") ?? newest.length)
+      const end = start + limit
+      return response({ data: newest.slice(start, end), ...(end < newest.length ? { cursor: { next: String(end) } } : {}) })
+    }
     if (path === `/session/${sessionId}/model`) return response({ data: {} })
     if (path === `/session/${sessionId}/prompt`) {
       if (!messages.some((message) => message.id === body.id && body.id)) {
         messages.push({ id: body.id ?? `msg_legacy${messages.length}`, role: "user", text: body.text })
         active = true
         if (autoReply) {
-          messages.push({ id: `msg_reply${messages.length}`, role: "assistant", text: "fixture reply" })
+          messages.push(replyContent
+            ? { id: `msg_reply${messages.length}`, role: "assistant", content: replyContent }
+            : { id: `msg_reply${messages.length}`, role: "assistant", text: "fixture reply" })
           active = false
         }
       }
       return response({ data: {} })
     }
     if (path === `/session/${sessionId}/interrupt`) { interrupts += 1; active = false; return response({ data: { interrupted: true } }) }
-    if (path === `/session/${sessionId}/permission`) return response({ data: pendingPermission ? [{ id: "permission_fixture" }] : [] })
-    if (path === `/session/${sessionId}/form`) return response({ data: [] })
+    if (path === `/session/${sessionId}/permission`) {
+      return response({ data: pendingPermission ? [{ id: "permission_fixture", sessionID: sessionId, action: "bash", resources: ["pnpm test"] }] : [] })
+    }
+    if (path === `/session/${sessionId}/permission/permission_fixture/reply` && method === "POST" && pendingPermission) {
+      pendingPermission = false
+      return response({}, 200)
+    }
+    if (path === `/session/${sessionId}/form`) {
+      return response({ data: pendingForm ? [{ id: "form_fixture", sessionID: sessionId, metadata: { kind: "question" }, fields: [{
+        key: "branch", type: "string", title: "Branch", description: "Which branch should I use?",
+        options: [{ label: "Development", value: "dev", description: "The default branch" }, { label: "Release", value: "main" }], custom: false,
+      }] }] : [] })
+    }
+    if (path === `/session/${sessionId}/form/form_fixture/reply` && method === "POST" && pendingForm) {
+      pendingForm = false
+      return response({}, 200)
+    }
     return response({ message: "unexpected native path" }, 404)
   }
   return {
     calls, messages, fetchImpl, getLocalRuntime: async () => ({ baseUrl: "http://localhost:8787", token: localToken }),
     get created() { return created }, get sessionId() { return sessionId }, get interrupts() { return interrupts },
-    set pendingPermission(value) { pendingPermission = value }, set routing(value) { routing = value },
-    set active(value) { active = value }, set autoReply(value) { autoReply = value },
+    set pendingPermission(value) { pendingPermission = value }, set pendingForm(value) { pendingForm = value }, set routing(value) { routing = value },
+    set active(value) { active = value }, set autoReply(value) { autoReply = value }, set replyContent(value) { replyContent = value },
     set loseCreateResponse(value) { loseCreateResponse = value }, set localToken(value) { localToken = value },
   }
 }
@@ -265,6 +291,75 @@ test("native observation never uses the previous answer for a follow-up and neve
   const page = await adapter.read(receipt, { from: "end", cursor: null, limit: 2 }, signal)
   assert.deepEqual(page.messages.map((message) => message.id), ["msg_newuser", "msg_newreply"])
   assert.equal(page.historyScope, "full")
+})
+
+test("a pending v2 question is read as plain text and answered by field key and option value, once", async () => {
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  await adapter.send(receipt, { prompt: "first turn", messageId: "msg_firstturn", model: null }, signal)
+  native.active = true
+  native.pendingForm = true
+  const pending = {
+    kind: "question", requestId: "form_fixture", questions: [{ header: "Branch", question: "Which branch should I use?", multiple: false, custom: false,
+      options: [{ label: "Development", description: "The default branch" }, { label: "Release", description: "" }] }],
+  }
+  const waiting = await adapter.observe(receipt, signal)
+  assert.equal(waiting.waitingFor, "question")
+  assert.deepEqual(waiting.pending, pending)
+  assert.deepEqual((await adapter.read(receipt, { from: "end", cursor: null, limit: 5 }, signal)).pending, pending)
+  await assert.rejects(adapter.answer(receipt, { kind: "question", requestId: "form_fixture", answers: [["Something else"]] }, signal), { code: "invalid_answer" })
+  await assert.rejects(adapter.answer(receipt, { kind: "question", requestId: "form_old", answers: [["Release"]] }, signal), { code: "stale_request" })
+  assert.equal(native.calls.some((call) => call.path.endsWith("/reply")), false)
+  await adapter.answer(receipt, { kind: "question", requestId: "form_fixture", answers: [["Release"]] }, signal)
+  const replies = native.calls.filter((call) => call.path.endsWith("/reply"))
+  assert.deepEqual(replies.map((call) => call.body), [{ answer: { branch: "main" } }])
+  await assert.rejects(adapter.answer(receipt, { kind: "question", requestId: "form_fixture", answers: [["Release"]] }, signal), { code: "stale_request" })
+})
+
+test("a pending permission is answered once through the native reply, never with always", async () => {
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  await adapter.send(receipt, { prompt: "first turn", messageId: "msg_firstturn", model: null }, signal)
+  native.active = true
+  native.pendingPermission = true
+  assert.deepEqual((await adapter.observe(receipt, signal)).pending,
+    { kind: "permission", requestId: "permission_fixture", title: "Run a command", detail: "", command: "pnpm test" })
+  await adapter.answer(receipt, { kind: "permission", requestId: "permission_fixture", decision: "once" }, signal)
+  const reply = native.calls.find((call) => call.path.endsWith("/permission/permission_fixture/reply"))
+  assert.deepEqual(reply.body, { decision: "once", reply: "once" })
+  await assert.rejects(adapter.answer(receipt, { kind: "permission", requestId: "permission_fixture", decision: "once" }, signal), { code: "stale_request" })
+})
+
+test("a v1 question and permission reply on the workspace's own reply routes", async () => {
+  const calls = []
+  let question = true
+  let permission = true
+  const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
+  const client = createHeadlessThreadClient({
+    baseUrl: "http://localhost:8787", token: "fixture-token", workspaceId: "workspace_fixture", engine: "v1",
+    fetch: async (input, init = {}) => {
+      const url = new URL(String(input))
+      calls.push({ path: url.pathname, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null })
+      if (url.pathname.endsWith("/opencode/permission")) return response(permission ? [{ id: "per_v1", sessionID: "ses_v1", permission: "edit", patterns: ["notes.md"] }, { id: "per_other", sessionID: "ses_other", permission: "bash", patterns: ["rm"] }] : [])
+      if (url.pathname.endsWith("/opencode/question")) return response(question ? [{ id: "que_v1", sessionID: "ses_v1", questions: [{ header: "Size", question: "How long?", options: [{ label: "Short" }, { label: "Long" }], multiple: true }] }] : [])
+      if (url.pathname.endsWith("/opencode/permission/per_v1/reply")) { permission = false; return response(true) }
+      if (url.pathname.endsWith("/opencode/question/que_v1/reply")) { question = false; return response(true) }
+      return response({ message: "unexpected" }, 404)
+    },
+  })
+  assert.deepEqual(await client.getThreadPending("ses_v1"), { kind: "permission", requestId: "per_v1", title: "Edit files", detail: "notes.md" })
+  await assert.rejects(client.answerThread("ses_v1", { kind: "permission", requestId: "per_other", decision: "once" }), { code: "stale_request" })
+  await client.answerThread("ses_v1", { kind: "permission", requestId: "per_v1", decision: "reject" })
+  assert.equal((await client.getThreadPending("ses_v1"))?.kind, "question")
+  await client.answerThread("ses_v1", { kind: "question", requestId: "que_v1", answers: [["Short", "A custom note"]] })
+  assert.deepEqual(calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body]), [
+    ["/workspace/workspace_fixture/opencode/permission/per_v1/reply", { reply: "reject" }],
+    ["/workspace/workspace_fixture/opencode/question/que_v1/reply", { answers: [["Short", "A custom note"]] }],
+  ])
 })
 
 test("native stop compares the current turn; restart probes the original owning engine", async () => {
@@ -478,6 +573,45 @@ test("scheduled Automation execution stays independent with a recovery-capable t
   assert.deepEqual(disk.commands, [])
 })
 
+test("a desktop Automation that could not use a connection fails and names it", async (t) => {
+  const root = await privateDirectory(t)
+  const native = nativeFixture()
+  native.autoReply = true
+  // What OpenWork Cloud returns when a capability call needs the owner to reconnect.
+  const connectionStatus = {
+    version: 1, kind: "connection_action", source: "openwork-cloud", layer: "mcp_connection",
+    connectionId: "mcp_gmail", connectionName: "Gmail", authType: "oauth", credentialMode: "per_member",
+    state: "reauth_required", errorCode: "invalid_grant", message: "Gmail rejected the saved sign-in.", actor: "member",
+    action: { type: "reconnect", label: "Reconnect Gmail", surface: "openwork_your_connections", retry: "search_capabilities", url: "https://den.invalid/dashboard/your-connections?connectionId=mcp_gmail" },
+  }
+  native.replyContent = [
+    { type: "tool", name: "openwork-cloud_execute_capability", callID: "call_gmail", state: { status: "error", input: {}, error: { type: "unknown", message: JSON.stringify({ error: "connection_required", connectionStatus }) } } },
+    { type: "text", text: "I could not send the summary because Gmail needs to be reconnected." },
+  ]
+  const den = runnerFixture(native, {
+    kind: "automation_run", runId: "run_fixture", automationName: "Fixture schedule", attempt: 1,
+    instructions: "scheduled turn", model: { providerId: "fixture", modelId: "fixture-model" }, timeoutMs: 10_000,
+    workspaceId: "workspace_fixture",
+  })
+  const originalFetch = den.fetchImpl
+  den.fetchImpl = async (input, init) => String(input).endsWith("/opencode2/api/model")
+    ? new Response(JSON.stringify({ data: [{ providerID: "fixture", id: "fixture-model" }] }), { status: 200 })
+    : originalFetch(input, init)
+  const runner = desktopRunner(native, den, root)
+  t.after(() => runner.stop())
+  configure(runner, recoveryCapabilities)
+  await eventually(() => den.calls.some((call) => call.path === "/v1/automation-runs/run_fixture/complete"))
+  const complete = den.calls.find((call) => call.path === "/v1/automation-runs/run_fixture/complete")
+  assert.equal(complete.body.status, "failed")
+  assert.equal(complete.body.error.code, "connection_action_required")
+  assert.match(complete.body.error.message, /Reconnect Gmail in OpenWork/)
+  assert.equal(complete.body.resultSummary, "I could not send the summary because Gmail needs to be reconnected.")
+  assert.equal("connectionBlocker" in complete.body, false)
+  const warning = den.calls.find((call) => call.path === "/v1/automation-runs/run_fixture/events" && call.body.type === "warning")
+  assert.equal(warning?.body.payload.connectionName, "Gmail")
+  assert.equal(warning?.body.payload.connectionId, "mcp_gmail")
+})
+
 test("an engine policy the local server cannot take yet never stops the runner from finding work", async (t) => {
   const root = await privateDirectory(t)
   const native = nativeFixture()
@@ -502,4 +636,79 @@ test("an engine policy the local server cannot take yet never stops the runner f
   await eventually(() => den.calls.some((call) => call.path.endsWith("/complete")))
   assert.ok(den.calls.some((call) => call.path.endsWith("/claim")), "the Automation was still claimed")
   assert.deepEqual(policies[0], { upgrade: true }, "the policy was still offered to the local server")
+})
+
+test("native observation reports the step the current turn ran last, only while it works", async () => {
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  await adapter.send(receipt, { prompt: "check the notes", messageId: "msg_steps", model: null }, signal)
+  native.messages.push({ id: "msg_working", role: "assistant", content: [
+    { type: "tool", id: "prt_ls", name: "bash", state: { status: "completed", input: { command: "ls docs", description: "list the release notes" } } },
+  ] })
+  native.active = true
+  const working = await adapter.observe(receipt, signal)
+  assert.equal(working.status, "running")
+  assert.equal(working.latestStep, "Ran List the release notes")
+  native.active = false
+  native.messages.push({ id: "msg_done", role: "assistant", text: "done" })
+  const done = await adapter.observe(receipt, signal)
+  assert.equal(done.status, "idle")
+  assert.equal(done.latestStep, null)
+})
+
+test("a finished long turn reports idle even after its own message left the bounded tail", async () => {
+  // Production: a 246-message remote session finished, but its first user message fell outside the last 200,
+  // so every observation said "running" for the rest of the night.
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  await adapter.send(receipt, { prompt: "open the PRs", messageId: "msg_longturn", model: null }, signal)
+  for (let index = 0; index < 240; index += 1) native.messages.push({ id: `msg_step${index}`, role: "assistant", text: `step ${index}` })
+  native.messages.push({ id: "msg_final", role: "assistant", text: "All PRs merged." })
+  native.active = false
+  const done = await adapter.observe(receipt, signal)
+  assert.equal(done.status, "idle")
+  assert.equal(done.finalText, "All PRs merged.")
+  // Seen once is enough: later observations read only the tail.
+  const reads = native.calls.length
+  const again = await adapter.observe(receipt, signal)
+  assert.equal(again.status, "idle")
+  assert.equal(native.calls.slice(reads).filter((call) => call.path.endsWith("/message")).length, 1)
+})
+
+test("a follow-up not yet in the session is still running, even on a long session", async () => {
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  for (let index = 0; index < 240; index += 1) native.messages.push({ id: `msg_old${index}`, role: index === 0 ? "user" : "assistant", text: `old ${index}` })
+  await adapter.send(receipt, { prompt: "one more thing", messageId: "msg_followup", model: null }, signal)
+  native.messages.pop()
+  native.active = false
+  const pending = await adapter.observe(receipt, signal)
+  assert.equal(pending.status, "running")
+  assert.equal(pending.finalText, undefined)
+})
+
+test("the released watcher also reports a finished long follow-up as idle", async () => {
+  const native = nativeFixture()
+  const adapter = createDesktopSessionAdapter(native)
+  const signal = new AbortController().signal
+  const receipt = await adapter.create(command(), signal)
+  native.messages.push({ id: "msg_turn", role: "user", text: "open the PRs" })
+  for (let index = 0; index < 240; index += 1) native.messages.push({ id: `msg_work${index}`, role: "assistant", text: `step ${index}` })
+  native.messages.push({ id: "msg_answer", role: "assistant", text: "Merged." })
+  native.active = false
+  const reports = []
+  const outcome = await watchRemoteSession({
+    sessionId: receipt.sessionId, workspaceId: receipt.workspaceId, turn: { messageId: "msg_turn", previousUserMessageId: null },
+    getLocalRuntime: native.getLocalRuntime, fetchImpl: native.fetchImpl, signal,
+    timing: { fastPollMs: 1, slowPollMs: 1, maxMs: 2_000 },
+    report: async (body) => { reports.push(body); return true },
+  })
+  assert.equal(outcome, "idle")
+  assert.equal(reports.at(-1).finalText, "Merged.")
 })

@@ -10,6 +10,7 @@ import {
   readSettings,
   type BonzaiworkSettings,
   type LiteLLMModel,
+  type ReasoningEffort,
 } from "@bonzaiwork/policy";
 
 import {
@@ -18,11 +19,12 @@ import {
   PerWorkspaceKeyResolver,
   registeredKeyStore,
   redactSecrets,
+  scopeKey,
   type KeyResolver,
   type KeyScope,
   type KeyStore,
 } from "./keys.ts";
-import { createLiteLLMProxy, LiteLLMError, listLiteLLMModels, type Fetch } from "./proxy.ts";
+import { createLiteLLMProxy, LiteLLMError, listLiteLLMEfforts, listLiteLLMModels, type Fetch } from "./proxy.ts";
 
 /**
  * openwork-server hooks module (OPENWORK_SERVER_HOOKS). These types mirror
@@ -104,6 +106,11 @@ export function createServerHooks(options: ServerHooksOptions = {}): ServerHooks
     return ready ? handle(...args) : failure(503, "starting", "BonzaiWork is still starting.");
   };
   let models: LiteLLMModel[] = [];
+  /**
+   * The model ids each key offers, by the scope it is linked to (`scopeKey`), from the last refresh. LiteLLM may give
+   * keys different models, so a project gets its own key's list (in user mode, everyone gets the person's).
+   */
+  let modelsByScope = new Map<string, string[]>();
   let lastError: string | null = null;
   let refreshing: Promise<void> = Promise.resolve();
 
@@ -127,30 +134,41 @@ export function createServerHooks(options: ServerHooksOptions = {}): ServerHooks
   };
   const proxy = createLiteLLMProxy({ litellmBaseUrl: settings.litellmBaseUrl, localToken, resolver, fetch: fetchImpl, workspaceForSession, log });
 
-  async function linkedKeys(): Promise<string[]> {
-    if (settings.keyMode === "user") {
-      const key = await store.get({ kind: "user" });
-      return key ? [key] : [];
-    }
-    const keys = await Promise.all((host?.workspaces() ?? []).map((workspace) => store.get({ kind: "workspace", workspaceId: workspace.id })));
-    return [...new Set(keys.filter((key): key is string => Boolean(key)))];
+  /** The scopes whose key requests use: the person's, or each project's. */
+  function keyScopes(active: ServerHost): KeyScope[] {
+    if (settings.keyMode === "user") return [{ kind: "user" }];
+    return active.workspaces().map((workspace) => ({ kind: "workspace", workspaceId: workspace.id }));
   }
 
-  /** Re-reads the model list from LiteLLM and rewrites the engine's provider entry. */
+  /** Re-reads each key's models from LiteLLM and rewrites the engine's provider entry with all of them. */
   function refresh(): Promise<void> {
     const run = refreshing.then(async () => {
       const active = host;
       if (!active) return;
-      const keys = await linkedKeys();
-      const seen = new Map<string, LiteLLMModel>();
+      const linked = (await Promise.all(keyScopes(active).map(async (scope) => ({ scope, key: await store.get(scope) }))))
+        .flatMap(({ scope, key }) => (key ? [{ scope, key }] : []));
+      const keys = [...new Set(linked.map((entry) => entry.key))];
+      // One request per key: projects that share a key share its list.
+      const listed = new Map<string, LiteLLMModel[]>();
       lastError = null;
       for (const key of keys) {
         try {
-          for (const model of await listLiteLLMModels(settings.litellmBaseUrl, key, fetchImpl)) seen.set(model.id, model);
+          const [ids, efforts] = await Promise.all([
+            listLiteLLMModels(settings.litellmBaseUrl, key, fetchImpl),
+            // Without them the models still work, only without an effort dial.
+            listLiteLLMEfforts(settings.litellmBaseUrl, key, fetchImpl).catch((error: unknown) => {
+              active.log("warn", "LiteLLM gave no reasoning levels", { reason: redactSecrets(error instanceof Error ? error.message : String(error), keys) });
+              return new Map<string, ReasoningEffort[]>();
+            }),
+          ]);
+          listed.set(key, ids.map((model) => ({ id: model.id, efforts: efforts.get(model.id) ?? [] })));
         } catch (error) {
           lastError = redactSecrets(error instanceof Error ? error.message : String(error), keys);
         }
       }
+      modelsByScope = new Map(linked.map(({ scope, key }) => [scopeKey(scope), (listed.get(key) ?? []).map((model) => model.id)]));
+      const seen = new Map<string, LiteLLMModel>();
+      for (const model of [...listed.values()].flat()) seen.set(model.id, model);
       models = [...seen.values()].sort((a, b) => a.id.localeCompare(b.id));
       if (active.readOnly) return;
       const changed = await active.updateEngineProviders({
@@ -164,21 +182,27 @@ export function createServerHooks(options: ServerHooksOptions = {}): ServerHooks
     return run;
   }
 
+  /** Whether a key is linked there, its last four characters, and the ids of the models it offers. */
+  async function keyState(scope: KeyScope) {
+    const key = await store.get(scope);
+    return { hasKey: Boolean(key), keyHint: keyHint(key), models: modelsByScope.get(scopeKey(scope)) ?? [] };
+  }
+
   async function status(): Promise<Response> {
-    const user = await store.get({ kind: "user" });
-    const workspaces = await Promise.all((host?.workspaces() ?? []).map(async (workspace) => {
-      const key = await store.get({ kind: "workspace", workspaceId: workspace.id });
-      return { id: workspace.id, hasKey: Boolean(key), keyHint: keyHint(key) };
-    }));
+    const workspaces = await Promise.all((host?.workspaces() ?? []).map(async (workspace) => ({
+      id: workspace.id,
+      ...await keyState({ kind: "workspace", workspaceId: workspace.id }),
+    })));
     return json({
       provider: LITELLM_PROVIDER_ID,
       litellmBaseUrl: settings.litellmBaseUrl,
       keyMode: settings.keyMode,
       keyStorePersistent: store.persistent,
-      user: { hasKey: Boolean(user), keyHint: keyHint(user) },
+      user: await keyState({ kind: "user" }),
       workspaces,
       models,
       defaultModel: pickDefaultModel(models, settings.defaultModel),
+      preferredModels: settings.preferredModels,
       lastError,
     });
   }

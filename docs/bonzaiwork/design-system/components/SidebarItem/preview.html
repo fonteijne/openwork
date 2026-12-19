@@ -1,0 +1,21 @@
+<!-- @dsCard group="Shell" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SidebarItem — preview</title></head>
+<body>
+<div id="root" class="bw-pv bw-pv-shell"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {style:{width:216, display:'flex', flexDirection:'column', gap:2}},
+  h(B.SidebarItem, {icon:'forYou', label:'For you'}),
+  h(B.SidebarItem, {icon:'tasks', label:'Tasks'}),
+  h('div', {className:'sb-section'}, 'Pinned'),
+  h(B.SidebarItem, {status:'idle', label:'UX & schermen', active:true}),
+  h('div', {className:'sb-section'}, 'Recent sessions'),
+  h(B.SidebarItem, {status:'waiting', label:'Contoso · STRATA & Velo+ visuals'}),
+  h(B.SidebarItem, {status:'ready', label:'OpenWork vs. T3 Code'}))
+  );
+</script>
+</body>
+</html>

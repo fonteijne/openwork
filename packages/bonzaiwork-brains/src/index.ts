@@ -6,19 +6,18 @@ export {
 } from "./ssh.ts";
 export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
-export { commandRunsShell, findTrustItems, mcpServerNames, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
+export { commandRunsShell } from "./trust.ts";
 export {
-  BrainCloneError, BrainSync, type Author, type BrainKind, type BrainMode, type BrainRecord, type BrainState,
-  type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
+  BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainState,
+  type BrainHistoryEntry, type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
+  type HistoryKind, type StatusErrorCode, type StatusErrorData, type StatusNotice,
 } from "./sync.ts";
 export { BrainRegistry } from "./registry.ts";
 export {
   BASE_ENGINE_POLICIES, createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type BrainsRoute, type BrainsServerHooks,
   ENGINE_PERMISSIONS, type EnginePermission, type EnginePolicy, type SessionActivity,
 } from "./server-hooks.ts";
-export {
-  appendLog, describeConcept, mergeLogs, parseConcept, planKnowledge, renderIndex, renderIndexes, withGenerated, withVerified,
-  type ConceptView, type TrustTier,
-} from "./okf.ts";
-export { checkContract, contentWarnings, isStageContract } from "./icm.ts";
-export { applyTemplate, templateTargets, type TemplateKind } from "./template.ts";
+export { applyTemplate, brainTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind } from "./template.ts";
+export { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
+export { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
+export { composeHarness, isTextFile, materializeHarness, personalItems, withSoul, type ComposedHarness, type HarnessSource, type HarnessView } from "./harness.ts";

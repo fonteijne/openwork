@@ -1,0 +1,21 @@
+<!-- @dsCard group="Actions" height=96 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>IconButton — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'},
+  h(B.IconButton, {icon:'more', label:'More actions'}),
+  h(B.IconButton, {icon:'panel', label:'Open side panel', pressed:true}),
+  h(B.IconButton, {icon:'close', label:'Close panel'}),
+  h('span', {style:{width:1, height:24, background:'var(--ds-border-hairline)', margin:'0 6px'}}),
+  h('span', {className:'bw-pv-row bw-pv-shell', style:{padding:'8px 10px', borderRadius:10}},
+    h(B.IconButton, {variant:'chrome', icon:'search', label:'Search'}),
+    h(B.IconButton, {variant:'chrome', icon:'newSession', label:'New session'})))
+  );
+</script>
+</body>
+</html>

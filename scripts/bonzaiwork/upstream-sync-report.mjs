@@ -30,9 +30,12 @@ if (!args.base || !args.head) {
 // Upstream files our layer leans on without patching them. A change here does
 // not conflict, but can still break the packaged app or the LiteLLM-only policy.
 const WATCH = [
-  ["apps/desktop/electron/main.mjs", "de BonzaiWork-entry laadt deze ongewijzigd (`desktop-main/main.ts`)"],
+  ["apps/desktop/electron/main.mjs", "de BonzaiWork-entry laadt deze ongewijzigd (`desktop-main/main.ts`); de UI roept `__applyBrandAppName` aan voor de naam in de macOS-menubalk (`src/lib/native-app-name.ts`)"],
+  ["apps/desktop/electron/brand-app-name.mjs", "zet de naam in de macOS-menubalk, het app-menu en de venstertitel voor `__applyBrandAppName`"],
+  ["apps/desktop/electron/preload.mjs", "`meta.platform` en `invokeDesktop`: de naam in de macOS-menubalk (`src/lib/native-app-name.ts`) en de desktopbrug"],
   ["apps/desktop/electron/updater.mjs", "updater-feed staat op upstream (werkstroom C)"],
   ["apps/desktop/electron-builder.yml", "`electron-builder.bonzaiwork.mjs` leest deze in"],
+  ["apps/desktop/electron-builder.base.yml", "iconen en `extraResources`: `electron-builder.bonzaiwork.mjs` vervangt de icoonpaden"],
   ["apps/desktop/package.json", "verpakken van de desktop-app"],
   ["apps/server/src/openwork-runtime-config.ts", "provider-mirror; de gate verhuisde hier al eens naartoe"],
   ["apps/server/src/opencode-models-url.ts", "modelcatalogus-URL (geen verkeer naar openworklabs.com)"],
@@ -108,7 +111,7 @@ if (conflicts.length) {
 for (const path of patchedChanged) todo.push(`Onze patch in \`${path}\` naast de upstream-wijziging leggen (zie hieronder) en \`PATCHES.md\` bijwerken als de hook verschoof.`);
 if (!conflicts.length && !patchesOk) todo.push("PATCHES-check groen maken (uitvoer hieronder).");
 for (const [path, why] of watchChanged) todo.push(`\`${path}\` nalopen: ${why}.`);
-if (workflows.some(([, status]) => status === "A")) todo.push("Nieuwe upstream-workflows: controleren of ze uit staan (zie \"Workflows\").");
+if (workflows.some(([, status]) => status === "A")) todo.push("Nieuwe upstream-workflows: na de merge controleren dat de job `fork-workflows` van de BonzaiWork-CI op `nightly` ze heeft uitgezet (zie \"Workflows\").");
 todo.push(
   "BonzaiWork-CI groen: typecheck, unit-tests, engine-E2E en de verpakte smoketest.",
   `\`Stand:\` in \`docs/bonzaiwork/README.md\` bijwerken naar ${args.tag ? `\`${args.tag}\`` : "deze upstream-commit"}.`,

@@ -1,0 +1,60 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bonzai Work</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--ds-bg-shell); color:var(--ds-ink); font-family:var(--font-sans); font-feature-settings:"ss01","cv02"; overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .blue { fill:var(--blue); }
+  .ink { fill:var(--ds-ink); }
+  .canvas { fill:var(--white); }
+  .stone { fill:var(--ds-bg-shell); }
+  .ready { fill:var(--ds-green); }
+  .slab-composer { rx:var(--ds-r-composer); }
+  .slab-shell { rx:var(--ds-r-shell); }
+  .pill16 { rx:16px; }
+  .tag { rx:var(--ds-r-tag); }
+  .words { position:absolute; left:40px; bottom:32px; max-width:440px; }
+  .name { margin:0; font-size:104px; line-height:.95; font-weight:500; letter-spacing:-0.02em; color:var(--ds-ink); }
+  .tag-line { margin:12px 0 0 4px; font-size:14px; line-height:20px; color:var(--ds-ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      blue (Energetic Blue) 144×240 bled off the top, corners ds-r-composer · white workspace slab 320×224 bleeding off the right, corners ds-r-shell · ink pill 144×32 (bw-composer-ctrl-h tall, half-height rx) · ds-green dot r6 once (it only ever means "done") — about a third of 960×288
+  arrangement the app itself: off-white shell ground framing a flat white workspace, the blue CTA slab and dark ink control docked at its left like the sidebar column
+  pattern     pills, from "every button and chip is a pill (ds-r-pill)" and the queue/composer rows: 12px pills (rx ds-r-tag = half height) at a 24px pitch in the shell stone, one row selected in blue, a composer pill with a blue send disc at the bottom
+  scales      gutters 16 / 24 (ds-sp-turn ×2), row pitch 24, composer 32 tall (bw-composer-ctrl-h); corners ds-r-composer 22, ds-r-shell 16, ds-r-tag 6, pills half-height
+-->
+<rect class="blue slab-composer" x="16" y="-24" width="144" height="240" rx="22"/>
+<rect class="ink pill16" x="16" y="232" width="144" height="32" rx="16"/>
+<rect class="canvas slab-shell" x="176" y="40" width="320" height="224" rx="16"/>
+<rect class="stone tag" x="200" y="64" width="144" height="12" rx="6"/>
+<rect class="stone tag" x="352" y="64" width="64" height="12" rx="6"/>
+<rect class="stone tag" x="200" y="88" width="208" height="12" rx="6"/>
+<rect class="blue tag" x="200" y="112" width="96" height="12" rx="6"/>
+<rect class="stone tag" x="304" y="112" width="128" height="12" rx="6"/>
+<rect class="stone tag" x="200" y="136" width="176" height="12" rx="6"/>
+<rect class="stone tag" x="200" y="160" width="120" height="12" rx="6"/>
+<rect class="stone tag" x="328" y="160" width="48" height="12" rx="6"/>
+<circle class="ready" cx="208" cy="190" r="6"/>
+<rect class="stone tag" x="224" y="184" width="96" height="12" rx="6"/>
+<rect class="stone pill16" x="200" y="216" width="296" height="32" rx="16"/>
+<circle class="blue" cx="448" cy="232" r="12"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Bonzai<br>Work</h1>
+<p class="tag-line">Calm desktop sessions — start private, share deliberately.</p>
+</div>
+</div>
+</body>
+</html>

@@ -1,39 +1,47 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { GitMerge, ShieldQuestion, UserRoundPen } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrain, useProposals } from "~/backend/queries";
-import type { PreferenceProposal, TrustItem } from "~/backend/types";
+import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
+import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
+import { Callout } from "~/components/ui/callout";
 import { Textarea } from "~/components/ui/field";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
-import { fileName } from "~/lib/tools";
+import { href } from "~/lib/router";
 
 import { useBrainAction } from "./actions";
+import { attentionKind, brainRecovery, noteTitle, stoppedSentence } from "./model";
+import { HostKeyConfirm, useHostChange } from "./host-key";
+import { ServerSaid } from "./problem-line";
+import { ShareCard } from "./share-card";
+import { shareForChat } from "./share-model";
 import { useStartChat } from "./start-chat";
 
-/** Same shape as the consent card: the decision sits where the user acts (DESIGN.md T4). */
-function Card(props: { icon: ReactNode; title: string; body: ReactNode; actions: ReactNode; label: string; testId: string }) {
-  return (
-    <section aria-label={props.label} data-testid={props.testId} className="bw-enter rounded-window bg-background p-5 ring-1 ring-amber-9/60">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-3 text-amber-11 [&_svg]:size-4">{props.icon}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">{props.title}</p>
-          <div className="mt-0.5 text-sm text-muted-foreground">{props.body}</div>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 sm:ps-10">{props.actions}</div>
-    </section>
-  );
+/**
+ * Chords belong to the focused card, never to `window` (brief §4): ⏎ runs the primary, esc the
+ * quiet choice, and only when the key lands on the card itself, not on a control inside it.
+ */
+function cardKeys(chords: { enter?: () => void; escape?: () => void }) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target !== event.currentTarget) return;
+    if (event.key === "Enter" && chords.enter) {
+      event.preventDefault();
+      chords.enter();
+    } else if (event.key === "Escape" && chords.escape) {
+      event.preventDefault();
+      chords.escape();
+    }
+  };
 }
 
 /**
- * "Laat de AI het samenvoegen" (plan §4.5): both versions go into the notes and
- * a new chat merges them with a fixed instruction; that turn's end shares it.
+ * "Laat de AI het samenvoegen" (plan §4.5): both versions go into the notes and a new chat merges
+ * them with a fixed instruction; that turn's end shares it.
  */
 function useMergeWithAi(projectId: string) {
   const backend = useBackend();
@@ -44,132 +52,237 @@ function useMergeWithAi(projectId: string) {
   };
 }
 
-/** Plan §4.5: nothing is lost; the AI merges, or the user's version goes to a branch of its own. */
-export function ConflictCard(props: { projectId: string }) {
+/**
+ * The one "Actie nodig" object (brief §8): the same Callout on Vandaag, on the Brein tab and above
+ * the chat composer, with its own words for a conflict ("Jij en een collega wijzigden hetzelfde") and for
+ * an error ("Bijwerken is gestopt"). Nothing while the brain is fine.
+ * The card is the focal element while the decision is open (T4) and names action · data · risk (P9).
+ */
+export function BrainAttentionCard(props: { projectId: string; /** Off on the Brein tab itself. */ link?: boolean; className?: string }) {
   const brain = useBrain(props.projectId);
+  const { remotePersonalStorage } = useBackend().capabilities;
   const { busy, run, brains } = useBrainAction(props.projectId);
-  // One busy flag for both buttons (review): the merge runs through the card's own action.
   const merge = useMergeWithAi(props.projectId);
-  if (brain?.status.state !== "conflict") return null;
-  const merging = brain.status.merging;
-  const files = brain.status.conflictFiles.map((file) => fileName(file));
+  const startChat = useStartChat(props.projectId);
+  // A server with another key (G96): its own sentence, and the confirmation when there is something to compare.
+  const host = useHostChange(brain?.status ?? null);
+  if (!brain) return null;
+  const { status } = brain;
+  const kind = attentionKind(status);
+  if (!kind) return null;
+  const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{status.kind === "personal" ? copy.brain.attention.openPersonal : copy.brain.attention.openBrain}</a>;
+  const disabled = busy !== null;
+
+  if (kind === "conflict") {
+    const files = status.conflictFiles;
+    const primary = () => void run("merge", merge, copy.brain.attention.merging);
+    return (
+      <Callout
+        className={props.className}
+        testId="brain-conflict"
+        label={copy.brain.attention.label}
+        decision
+        tabIndex={0}
+        onKeyDown={cardKeys({ enter: primary })}
+        icon={<GitMerge />}
+        title={status.merging ? copy.brain.mergingTitle : copy.attention.brain.conflict}
+        chip={files[0] ? `${noteTitle(files[0])}${files.length > 1 ? ` +${files.length - 1}` : ""}` : undefined}
+        state={status.merging ? copy.brain.attention.mergingState : copy.brain.attention.conflictState(files.length)}
+        actions={
+          <>
+            <Button variant="primary" disabled={disabled} onClick={primary}>
+              {status.merging ? copy.brain.mergeAgain : copy.brain.mergeWithAi}
+            </Button>
+            <Button variant="secondary" disabled={disabled} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), files.length === 1 && files[0] ? copy.brain.keptApart(noteTitle(files[0])) : copy.brain.keptApartAll)}>
+              {copy.brain.keepMineApart}
+            </Button>
+          </>
+        }
+        link={link}
+      />
+    );
+  }
+
+  // Issue 23: only a guarded git error takes "Herstellen"; a content error takes "Opnieuw proberen",
+  // which checks the notes again and shares once they pass (a shared layer: updates).
+  const recovery = status.kind === "personal" && !remotePersonalStorage ? null : brainRecovery(status);
+  const recover =
+    recovery === "repair"
+      ? () => void run("repair", () => brains.repair(props.projectId), copy.brain.attention.repairing)
+      : recovery === "retry"
+        ? // A shared layer only receives: trying again updates it; Mijn agent checks the notes again and shares.
+          status.kind === "shared"
+          ? () => void run("update", () => brains.prepare(props.projectId, ""), copy.brain.updated)
+          : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.keptOwn : undefined)
+        : null;
+  // A problem in the notes (a secret or an unsafe name) goes straight into a chat with the
+  // message as its instruction; that turn's end checks the notes again and shares.
+  const secrets = status.errorCode === "secret" ? (status.errorData?.secrets ?? []).map((secret) => secret.path) : [];
+  const problem = !status.fixInNotes ? null : secrets.length ? { secrets } : status.error ? { said: status.error } : null;
+  const stopped = stoppedSentence(status);
+  const askAgent = problem
+    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: copy.attention.brain.askAgentPrompt(status.kind === "personal", problem) }))
+    : null;
   return (
-    <Card
-      testId="brain-conflict"
-      label={merging ? copy.brain.mergingTitle : copy.brain.conflictTitle(brain.status.conflictBy)}
-      icon={<GitMerge />}
-      title={merging ? copy.brain.mergingTitle : copy.brain.conflictTitle(brain.status.conflictBy)}
-      body={
-        <>
-          {files.length ? (
-            <span className="mb-0.5 block">
-              {files.slice(0, 3).map((file, index) => (
-                <span key={file}>
-                  {index > 0 ? ", " : null}
-                  <code className="rounded bg-muted px-1 py-px font-mono text-[0.85em]">{file}</code>
-                </span>
-              ))}
-            </span>
-          ) : null}
-          {merging ? brain.status.error : copy.brain.conflictBody}
-        </>
-      }
+    <Callout
+      className={props.className}
+      testId="brain-error"
+      label={copy.brain.attention.label}
+      // A server whose new key cannot be confirmed here, or that is still being checked, is no failure: nobody here can
+      // do anything (C5, P4); only a key to compare stays a stopped update.
+      tone={host && host.mode !== "confirm" ? "neutral" : "failure"}
+      tabIndex={0}
+      // Where the notes need fixing, the agent is what helps: it is the main action and takes Enter (review-c 5, P7).
+      onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
+      icon={host?.mode === "admin" ? <Lock /> : host?.mode === "checking" ? <ShieldQuestion /> : <CircleAlert />}
+      title={copy.attention.brain.error}
+      state={host ? host.sentence : stopped.sentence}
       actions={
-        <>
-          <Button variant="primary" disabled={busy !== null} onClick={() => void run("merge", merge)}>
-            {merging ? copy.brain.mergeAgain : copy.brain.mergeWithAi}
-          </Button>
-          <Button variant="secondary" disabled={busy !== null} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), copy.brain.keptApart)}>
-            {copy.brain.keepMineApart}
-          </Button>
-        </>
+        host?.keys ? (
+          <HostKeyConfirm projectId={props.projectId} hostKeys={host.keys} />
+        ) : recover || askAgent ? (
+          <>
+            {askAgent ? (
+              <Button variant="primary" disabled={disabled} onClick={askAgent}>
+                {copy.attention.brain.askAgent}
+              </Button>
+            ) : null}
+            {recover ? (
+              <Button variant={askAgent ? "secondary" : "primary"} disabled={disabled} onClick={recover}>
+                {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
       }
-    />
+      link={link}
+    >
+      <ServerSaid sentence={host ? host.sentence : stopped.sentence} detail={stopped.detail} />
+    </Callout>
   );
 }
 
-function trustLabel(item: TrustItem): string {
-  return copy.brain.trustKinds[item.kind](item.mcpServers);
-}
-
-/** Plan §7.1: what a shared brain brings that can run code, until the user decides. */
-export function TrustCard(props: { projectId: string }) {
-  const brain = useBrain(props.projectId);
-  const { busy, run, brains } = useBrainAction(props.projectId);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  if (brain?.status.state !== "needs_trust" || !brain.status.pendingTrust.length) return null;
-  const items = brain.status.pendingTrust;
-  const signature = items.map((item) => item.path).join("|");
-  if (dismissed === signature) return null;
+/**
+ * S4: a change the nightly dream proposes to USER.md or SOUL.md. It only enters every chat after
+ * the user says so, optionally reworded; the card shows what stands there now and what it becomes.
+ */
+function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: IdentityFile }; className?: string }) {
+  const { proposal } = props;
+  const backend = useBackend();
+  const client = useQueryClient();
+  const refreshAttention = useRefreshAttention();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(proposal.preference);
+  const [busy, setBusy] = useState(false);
+  const decide = async (decision: "accept" | "reject") => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await backend.brains.decide(proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
+      toast(decision === "accept" ? copy.brain.identity.updated(proposal.file) : copy.brain.proposal.rejected);
+    } catch (failure) {
+      reportFailure(errorText(failure));
+    } finally {
+      setBusy(false);
+      await client.invalidateQueries({ queryKey: keys.proposals });
+      await refreshAttention();
+    }
+  };
+  const canUpdate = !busy && (!editing || text.trim().length > 0);
   return (
-    <Card
-      testId="brain-trust"
-      label={copy.brain.trustTitle}
-      icon={<ShieldQuestion />}
-      title={copy.brain.trustTitle}
-      body={
-        <>
-          <ul className="mb-1 flex flex-col gap-0.5">
-            {items.map((item) => (
-              <li key={item.path} className="flex min-w-0 items-baseline gap-2">
-                <span className="text-foreground">{trustLabel(item)}</span>
-                <code className="truncate rounded bg-muted px-1 py-px font-mono text-[0.85em]">{item.path}</code>
-              </li>
-            ))}
-          </ul>
-          {copy.brain.trustBody}
-        </>
-      }
+    <Callout
+      className={props.className}
+      testId="brain-identity-proposal"
+      label={copy.brain.identity.label[proposal.file]}
+      decision
+      tabIndex={0}
+      onKeyDown={cardKeys({ enter: () => { if (canUpdate) void decide("accept"); }, escape: () => void decide("reject") })}
+      icon={<UserRoundPen />}
+      title={copy.brain.identity.title[proposal.file]}
+      chip={proposal.file}
+      state={proposal.reason ? copy.brain.identity.stateWith(proposal.reason) : copy.brain.identity.state}
       actions={
         <>
-          <Button variant="primary" disabled={busy !== null} onClick={() => void run("trust", () => brains.trust(props.projectId, items.map((item) => item.path)), copy.brain.trusted)}>
-            {copy.brain.trustAllow}
+          <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>
+            {copy.brain.identity.update}
           </Button>
-          <Button variant="secondary" disabled={busy !== null} onClick={() => setDismissed(signature)}>
-            {copy.brain.trustLater}
+          {editing ? null : (
+            <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
+              {copy.brain.proposalEdit}
+            </Button>
+          )}
+          <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
+            {copy.brain.proposalReject}
           </Button>
         </>
       }
-    />
+      link={<a href={href({ name: "brain" })}>{copy.brain.proposal.yourBrain}</a>}
+    >
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        {proposal.replaces !== null ? (
+          <>
+            <dt className="text-muted-foreground">{copy.brain.identity.now}</dt>
+            <dd className="min-w-0">
+              <del className="whitespace-pre-wrap break-words text-muted-foreground">{proposal.replaces}</del>
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted-foreground">{proposal.replaces !== null ? copy.brain.identity.becomes : copy.brain.identity.added}</dt>
+        <dd className="min-w-0">
+          {editing ? (
+            <Textarea aria-label={copy.brain.identity.title[proposal.file]} value={text} onChange={(event) => setText(event.target.value)} rows={3} autoFocus />
+          ) : (
+            <ins className="whitespace-pre-wrap break-words text-foreground no-underline">{proposal.preference}</ins>
+          )}
+        </dd>
+      </dl>
+    </Callout>
   );
 }
 
 /** Plan §7.3: a preference only enters every chat after the user says so, optionally reworded. */
-function Proposal(props: { proposal: PreferenceProposal }) {
+export function ProposalCard(props: { proposal: PreferenceProposal; className?: string }) {
+  const { file } = props.proposal;
+  if (file) return <IdentityProposalCard proposal={{ ...props.proposal, file }} className={props.className} />;
+  return <PreferenceProposalCard proposal={props.proposal} className={props.className} />;
+}
+
+function PreferenceProposalCard(props: { proposal: PreferenceProposal; className?: string }) {
   const backend = useBackend();
   const client = useQueryClient();
+  const refreshAttention = useRefreshAttention();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(props.proposal.preference);
   const [busy, setBusy] = useState(false);
   const decide = async (decision: "accept" | "reject") => {
+    if (busy) return;
     setBusy(true);
     try {
       await backend.brains.decide(props.proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
-      if (decision === "accept") toast(copy.brain.proposalAdded);
+      toast(decision === "accept" ? copy.brain.proposalAdded : copy.brain.proposal.rejected);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await client.invalidateQueries({ queryKey: keys.proposals });
+      await refreshAttention();
     }
   };
+  const canAdd = !busy && (!editing || text.trim().length > 0);
   return (
-    <Card
+    <Callout
+      className={props.className}
       testId="brain-proposal"
-      label={copy.brain.proposalTitle}
+      label={copy.brain.proposal.label}
+      decision
+      tabIndex={0}
+      onKeyDown={cardKeys({ enter: () => { if (canAdd) void decide("accept"); }, escape: () => void decide("reject") })}
       icon={<UserRoundPen />}
       title={copy.brain.proposalTitle}
-      body={editing ? (
-        <Textarea aria-label={copy.brain.proposalTitle} value={text} onChange={(event) => setText(event.target.value)} rows={2} className="mt-1" autoFocus />
-      ) : (
-        <>
-          <span className="block text-foreground">{props.proposal.preference}</span>
-          {props.proposal.reason ? <span className="block">{props.proposal.reason}</span> : null}
-        </>
-      )}
+      state={props.proposal.reason ?? copy.brain.proposal.state}
       actions={
         <>
-          <Button variant="primary" disabled={busy || (editing && !text.trim())} onClick={() => void decide("accept")}>
+          <Button variant="primary" disabled={!canAdd} onClick={() => void decide("accept")}>
             {copy.brain.proposalAdd}
           </Button>
           {editing ? null : (
@@ -182,22 +295,75 @@ function Proposal(props: { proposal: PreferenceProposal }) {
           </Button>
         </>
       }
-    />
+      link={<a href={href({ name: "brain" })}>{copy.brain.proposal.yourBrain}</a>}
+    >
+      {editing ? (
+        <Textarea aria-label={copy.brain.proposalTitle} value={text} onChange={(event) => setText(event.target.value)} rows={2} autoFocus />
+      ) : (
+        <p className="text-sm text-foreground">{props.proposal.preference}</p>
+      )}
+    </Callout>
   );
 }
 
-export function ProposalCard() {
+/** The newest open proposal, if any; the rest follow once it is decided. */
+export function ProposalCards(props: { className?: string; /** Every proposal (Jouw brein) instead of the first. */ all?: boolean }) {
   const proposals = useProposals();
-  const first = proposals.data?.[0];
-  return first ? <Proposal key={first.id} proposal={first} /> : null;
+  const list = props.all ? (proposals.data ?? []) : (proposals.data ?? []).slice(0, 1);
+  if (!list.length) return null;
+  return (
+    <>
+      {list.map((proposal) => (
+        <ProposalCard key={proposal.id} proposal={proposal} className={props.className} />
+      ))}
+    </>
+  );
 }
 
-/** The cards above the composer, at most one at a time, most urgent first. */
+/**
+ * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
+ * decision (a shared layer that stopped would make a share fail without saying why, B11), then a
+ * preference proposal. The share proposal is not here: its card can be long and stands in the chat
+ * itself (`ChatShareCard`), where the page scrolls, not in a box with a scrollbar of its own (U2).
+ */
 export function BrainCards(props: { projectId: string }) {
   const brain = useBrain(props.projectId);
-  const proposals = useProposals();
-  if (brain?.status.state === "conflict") return <ConflictCard projectId={props.projectId} />;
-  if (proposals.data?.length) return <ProposalCard />;
-  if (brain?.status.state === "needs_trust") return <TrustCard projectId={props.projectId} />;
-  return null;
+  const kind = brain ? attentionKind(brain.status) : null;
+  if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
+  return <ProposalCards />;
+}
+
+/** The share proposal this chat shows as its card: none while the brain's own decision comes first (B11). */
+function useChatShare(projectId: string, chatId: string): ShareProposal | null {
+  const brain = useBrain(projectId);
+  const shares = useShares();
+  const kind = brain ? attentionKind(brain.status) : null;
+  return kind === null ? shareForChat(shares.data ?? [], chatId) : null;
+}
+
+/**
+ * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
+ * the brain's own decision comes first (B11). `onCard` is told the card's element when a proposal
+ * appears, in the same layout pass as the chat places its answer, so the chat can bring the card's top
+ * into view whatever loaded first (V4); and null once it is gone.
+ */
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onCard?: (card: HTMLElement | null) => void }) {
+  const share = useChatShare(props.projectId, props.chatId);
+  const holder = useRef<HTMLDivElement>(null);
+  const id = share?.id ?? null;
+  const onCard = useRef(props.onCard);
+  onCard.current = props.onCard;
+  useLayoutEffect(() => {
+    const element = holder.current;
+    if (id === null || !element) return;
+    onCard.current?.(element);
+    return () => onCard.current?.(null);
+  }, [id]);
+  if (!share) return null;
+  // No key: a new proposal in the same place is a change on the same card, which says so (B3).
+  return (
+    <div ref={holder}>
+      <ShareCard share={share} projectName={props.projectName} />
+    </div>
+  );
 }

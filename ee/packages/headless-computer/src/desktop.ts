@@ -2,13 +2,18 @@
 import identity from "../dist/desktop-identity.mjs"
 import guestBundle from "../dist/desktop-guest-bundle.mjs"
 import { createHash, randomUUID } from "node:crypto"
-import { shellQuote, type SandboxHandle, type SandboxProvider } from "@openwork/sandbox"
+import { isSandboxError, shellQuote, type SandboxHandle, type SandboxProvider } from "@openwork/sandbox"
 import { z } from "zod"
 import { DESKTOP_PROTOCOL } from "./desktop-protocol.mjs"
 
 const BRIDGE = "/usr/local/sbin/openwork-desktop-bridge"
 /** Files the runner hands the helper live in the provider account's home, which only that account can write. */
 const UPLOADS = "/home/ubuntu"
+/**
+ * On a replacement that came up on an older image: the image it was made for and when. On the computer itself because
+ * the process that made it rarely outlasts an idle chat.
+ */
+const REPLACED_NOTE = `${UPLOADS}/.openwork-replaced-on-older-image`
 /** The most either carried archive may be (desktop-bridge.py's MAX_CARRIED_BYTES). */
 const MAX_CARRIED_BYTES = 100 * 1024 * 1024
 const viewerSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), paused: z.boolean() })
@@ -67,13 +72,20 @@ export class Desktop {
       await this.install(box)
       started = await this.launch(box, this.image, this.guest)
     }
+    if (!started.ok && started.timedOut) {
+      // A timeout can leave startup running: only recheck health, never automatically replay start.
+      if ((await this.health(box))?.version === version) return "current"
+    }
     if (started.ok) {
       await this.healthy(box)
       return "current"
     }
     // A helper from before images and guests had their own identities refuses two of them; another image says so.
     if (!/out of date|start VERSION/i.test(started.detail)) {
-      throw new Error(`The computer needs a desktop snapshot built for this runner, including its restricted desktop helper.${started.detail ? ` ${started.detail}` : ""}`)
+      if (started.missingHelper) {
+        throw new Error(`The computer needs a desktop snapshot built for this runner, including its restricted desktop helper. ${started.detail}`)
+      }
+      throw new DesktopError("desktop_unresponsive", `The computer's desktop didn't start. Try reconnecting.${started.detail ? ` ${started.detail}` : ""}`)
     }
     // Another image: keep driving its own desktop while it speaks this runner's protocol.
     let own = ready
@@ -103,8 +115,19 @@ export class Desktop {
   }
 
   private async launch(box: SandboxHandle, image: string, guest: string) {
-    const result = await this.bridge(box, `start ${image} ${guest}`, 45_000)
-    return { ok: result.exitCode === 0, detail: result.stderr.trim().slice(0, 300) }
+    try {
+      const result = await this.bridge(box, `start ${image} ${guest}`, 45_000)
+      const detail = result.stderr.trim()
+      return {
+        ok: result.exitCode === 0,
+        detail: detail.slice(0, 300),
+        timedOut: /timed?\s*out|timeout/i.test(detail),
+        missingHelper: detail.includes(BRIDGE) && /command not found|no such file or directory|not found/i.test(detail),
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      return { ok: false, detail: detail.slice(0, 300), timedOut: (isSandboxError(error) && error.code === "timeout") || /timed?\s*out|timeout/i.test(detail), missingHelper: false }
+    }
   }
 
   /** The image and guest this computer was built with, or null from a helper that predates in-place updates. */
@@ -112,6 +135,19 @@ export class Desktop {
     const result = await this.bridge(box, "versions", 10_000).catch(() => null)
     const parsed = result?.exitCode === 0 ? versionsSchema.safeParse(safeJson(result.stdout)) : null
     return parsed?.success ? parsed.data : null
+  }
+
+  /** Notes on `box`, a replacement made just now, that it came up on an older image than this runner's. */
+  async noteReplacement(box: SandboxHandle) {
+    const versions = await this.versions(box)
+    if (versions && versions.image !== this.image) await this.provider.blocks?.run?.(box, { command: `echo ${this.image} ${Date.now()} > ${REPLACED_NOTE}`, activity: "maintenance", timeoutMs: 10_000 })
+  }
+
+  /** Whether `box` came up on an older image within the last `withinMs` when replaced for this runner's: another try would gain nothing. */
+  async replacedInVain(box: SandboxHandle, withinMs: number) {
+    const note = await this.provider.blocks?.run?.(box, { command: `cat ${REPLACED_NOTE} 2>/dev/null`, activity: "maintenance", timeoutMs: 10_000 }).catch(() => null)
+    const [image, at] = note?.stdout.trim().split(" ") ?? []
+    return image === this.image && Date.now() - Number(at) < withinMs
   }
 
   /** Hands the helper this runner's guest bundle; it checks the checksum and that the image is its own. */

@@ -1,0 +1,331 @@
+/* Bonzai Work — generated from tokens.json */
+:root, [data-theme="light"] {
+  --bw-white: #ffffff; /* Primitive · primitive.color.white. Referenced by semantic tokens only; don't use directly in components. */
+  --bw-stone-50: #faf9f7; /* Primitive · stone.50. Top stop of the side-panel porcelain; file-output card and spec footers. */
+  --bw-stone-100: #f5f3ef; /* Primitive · stone.100. Bottom stop of the side-panel porcelain; model-trigger fill in the composer. */
+  --bw-stone-125: #f4f2ee; /* Primitive · stone.125. Sticky user prompt fill. */
+  --bw-stone-150: #f3f2ef; /* Primitive · stone.150. Copy, code and command-output surfaces. */
+  --bw-stone-200: #ebe8e3; /* Primitive · stone.200. iO Off-White shell; disabled CTA fill. */
+  --bw-stone-600: #6b6760; /* Primitive · stone.600. Kicker / micro-label ink. */
+  --bw-stone-700: #52504c; /* Primitive · stone.700. Muted ink. */
+  --bw-stone-900: #22211f; /* Primitive · stone.900. Warm anthracite body prose. */
+  --bw-stone-950: #181818; /* Primitive · stone.950. Primary ink. */
+  --bw-blue-500: #1b1bef; /* Primitive · blue.500. Top stop of the CTA gradient. */
+  --bw-blue-600: #0000d2; /* Primitive · blue.600. Energetic Blue. */
+  --bw-green-600: #128547; /* Primitive · green.600. Done / connected. */
+  --bw-amber-600: #b46a00; /* Primitive · amber.600. Waiting status icon. */
+  --bw-amber-700: #8c5200; /* Primitive · amber.700. Amber text on amber tints (pending badges). */
+  --bw-red-600: #b92525; /* Primitive · red.600. Danger / error. */
+  --ds-bg-shell: var(--bw-stone-200); /* semantic.surface.shell · Window chrome, sidebar and tab bar around the white workspace. Never put cards on it. */
+  --ds-bg-header: rgba(255, 255, 255, 0.90); /* Workspace and side-panel header strip (52px), paired with ds-header-blur. */
+  --ds-bg-input: var(--bw-white); /* Composer box and browser URL field. */
+  --ds-bg-popover: var(--bw-white); /* Every floating layer: model popover, menus, session info, OAuth dialog. Always opaque white. */
+  --ds-bg-subtle: var(--bw-stone-125); /* semantic.surface.subtle · The user's prompt block (flat; shadow only when stuck). */
+  --ds-bg-code: var(--bw-stone-150); /* semantic.surface.code · Copyable drafts, code cards and command output; carries an icon-only copy button top-right. */
+  --ds-bg-approval: #fdfaf2; /* Flat fill of the permission (approval) card as shipped; the :root gradient ds-bg-pref is overridden by this. */
+  --ds-ink: var(--bw-stone-950); /* semantic.ink.primary · Headings, labels, button text and strong emphasis, on white, ds-bg-shell, ds-bg-subtle and ds-bg-code (≥14.5:1). */
+  --ds-ink-body: #262626; /* Body text in cards and the side-panel Markdown, on white and the panel porcelain. */
+  --ds-t-body-ink: var(--bw-stone-900); /* semantic.ink.body · Assistant prose (body, lead, lists) on the white canvas. */
+  --ds-ink-muted: var(--bw-stone-700); /* semantic.ink.muted · Secondary text, metadata, quiet buttons, on white, shell, panel, subtle and code fills (≥6.5:1). */
+  --ds-ink-kicker: var(--bw-stone-600); /* semantic.ink.kicker · 11–12px uppercase kickers, section labels and timestamps on white and porcelain (≥5.0:1); on ds-bg-shell 4.6:1, so keep it at 11px+ bold there. */
+  --ds-cta-disabled-bg: var(--bw-stone-200); /* Fill of a disabled primary CTA. */
+  --ds-cta-disabled-ink: #7c7872; /* Label of a disabled primary CTA (3.6:1 on its fill — acceptable for a disabled control only). */
+  --ds-pill-border: rgba(36, 36, 36, 0.09); /* Border of jump pills and segmented pills. */
+  --ds-pill-active-ink: #ffffff; /* Text and icons on any Energetic Blue fill: primary CTA, send button, active pill, checked radio (10.9:1). */
+  --ds-badge-border: rgba(36, 36, 36, 0.07); /* Border of neutral badges. */
+  --ds-danger: var(--bw-red-600); /* semantic.status.error · Destructive actions, error status icon, Stop and Retry labels, on white (6.2:1). */
+  --ds-danger-border: rgba(185, 37, 37, 0.18); /* Border of error alerts. */
+  --ds-green: var(--bw-green-600); /* semantic.status.ready · Done status, connected MCP chips, approved state, as text on white (4.7:1). On green-soft it measures 4.1:1 — the prototype's connected chip and Done pill keep that pair; prefer white grounds for green text. Always pair with ✓ or a word. */
+  --ds-amber: var(--bw-amber-600); /* semantic.status.waiting · Waiting-for-you status icon (icon only, 4.2:1 on white). */
+  --ds-amber-ink: var(--bw-amber-700); /* Amber text: Pending badges and approval titles, on ds-bg-approval and amber tints (≥5.5:1). */
+  --ds-border-hairline: rgba(36, 36, 36, 0.07); /* Dividers inside cards, header bottoms, table rows. */
+  --ds-border-card: rgba(36, 36, 36, 0.09); /* Outline of inline cards, the workspace and active tabs. */
+  --ds-border-warm: rgba(36, 36, 36, 0.07); /* Outline of warm surfaces (prompt, highlight). */
+  --ds-border-control: rgba(36, 36, 36, 0.11); /* Outline of secondary buttons, inputs, radio options and source chips. */
+  --ds-border-hover: rgba(0, 0, 210, 0.30); /* Hover outline of interactive cards and chips. */
+  --ds-border-pref: rgba(180, 120, 20, 0.24); /* Outline of preference / approval surfaces (source :root value). */
+  --ds-border-approval: rgba(180, 106, 0, 0.28); /* Outline of the approval card as shipped. */
+  --white: #ffffff; /* Workspace canvas: chat column, cards, popovers. */
+  --offwhite: #ebe8e3; /* Legacy alias of the shell colour; inactive pill tabs and the visibility pill. */
+  --beige: #dccfc2; /* Profile avatar fill in the sidebar. */
+  --field: #f8f8f8; /* Hover fill of rows, menu items, quiet buttons and queue rows. */
+  --user-bg: #f5f3ef; /* Original user-prompt fill (superseded by ds-bg-subtle); kept for prototype CSS. */
+  --user-rule: #e2dfd9; /* Border of file chips inside the user prompt. */
+  --ink: #242424; /* Legacy ink; still used by dark tooltips, toasts and the step tooltip fill. */
+  --muted: #5e5e5e; /* Legacy muted ink: placeholders and small helper text on white (6.4:1). */
+  --blue: var(--bw-blue-600); /* semantic.accent.primary · Energetic Blue. Reserved for active selection, running state, focus ring and the single primary CTA. As text on white: 10.9:1. */
+  --blue-soft: rgba(0, 0, 210, 0.08); /* Tint behind blue text: selected chips, shared visibility, Send now. */
+  --periwinkle: #ccccf6; /* Slider track border, connecting-chip border, model-trigger hover border. */
+  --rule: #d9d9d9; /* Legacy hairline: tables in chat, popover borders before ds-border-card. */
+  --green: var(--bw-green-600); /* Alias kept for prototype CSS: connected MCP chips and Done pills. */
+  --green-soft: rgba(18, 133, 71, 0.10); /* Tint behind green text and recovered tool errors. */
+  --diff-del-ink: #8f1d1d; /* Removed lines in a diff and tool-error names, on their red tint (≥7:1). */
+  --diff-add-ink: #0e6b39; /* Added lines in a diff, on their green tint (≥6:1). */
+  --retry-ink: #9a5b13; /* ↻ retried notes in Worked traces, on white and porcelain (5.3:1). */
+  --panel-body-ink: #2c2b28; /* Paragraphs and list items in side-panel Markdown, on the panel porcelain. */
+  --callout-rule: #b5a38e; /* 2.5px left rule of the warm editorial callout. */
+  --quote-rule: #c6c2ba; /* 2.5px left rule of a Markdown blockquote on white. */
+  --callout-bg: #faf9f6; /* Fill of the warm editorial callout. */
+  --ds-shadow-shell: none; /* The workspace stays flat. */
+  --ds-shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 7px 20px rgba(24, 24, 27, 0.05), inset 0 1px 0 #ffffff; /* Starter chips and quote drafts only; inline cards ship flat. */
+  --ds-shadow-card-hover: 0 2px 6px rgba(0, 0, 210, 0.06), 0 14px 28px rgba(0, 0, 210, 0.10), inset 0 1px 0 #ffffff; /* Hover of starter chips. */
+  --ds-shadow-control: 0 1px 2px rgba(24, 24, 27, 0.05), inset 0 1px 0 #ffffff; /* Secondary buttons and 32px canvas icon buttons. */
+  --ds-shadow-active-nav: 0 1px 3px rgba(24, 24, 27, 0.06), 0 4px 10px rgba(24, 24, 27, 0.04), inset 0 1px 0 #ffffff; /* Active window tab, panel tab and sidebar item. */
+  --ds-shadow-dock: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 30px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff; /* The composer box. */
+  --ds-shadow-float: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 42px rgba(15, 23, 42, 0.13), 0 4px 14px rgba(0, 0, 210, 0.05); /* Every floating layer: popovers, menus, session info, dialogs. */
+  --ds-shadow-cta: 0 1px 2px rgba(0, 0, 210, 0.28), 0 6px 16px rgba(0, 0, 210, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.26); /* Primary CTA and send button. */
+  --ds-focus-ring: 0 0 0 3px rgba(0, 0, 210, 0.08), 0 12px 32px rgba(0, 0, 210, 0.10); /* Composer box while focused (focus-within). Keyboard focus elsewhere is a 2px solid blue outline, 2px offset. */
+}
+:root {
+  --ds-sp-thread: 48px; /* semantic.rhythm.betweenTurns · Gap between conversation turns. */
+  --ds-sp-turn: 12px; /* semantic.rhythm.promptToReply · Gap between a user prompt and its reply. */
+  --ds-sp-body: 20px; /* semantic.rhythm.insideReply · Gap between blocks inside a reply. */
+  --ds-r-pill: 999px; /* Every button, chip and pill: CTAs, secondary, ghost, badges, tabs inside segmented controls. */
+  --ds-r-composer: 22px; /* component.composer.radius · The prompt box. */
+  --ds-r-input: 18px; /* Top corners of the queue tray docked on the composer. */
+  --ds-r-shell: 16px; /* The white workspace and the side-panel when floating. */
+  --ds-r-card: 14px; /* semantic.radius.card · Inline cards, the user prompt, image frames. */
+  --ds-r-row: 9px; /* semantic.radius.row · Window tabs, panel tabs, sidebar items, menu items, queue rows, radio options. */
+  --ds-r-tag: 6px; /* Static metadata tags (plan tags, pending pill) — square-ish so they never read as buttons. */
+  --ds-bg-panel: linear-gradient(180deg, #faf9f7 0%, #f5f3ef 100%); /* semantic.surface.panelTop → panelBottom · Side-panel porcelain and browser toolbar. */
+  --ds-bg-surface: linear-gradient(180deg, #ffffff 0%, #f9f7f4 100%); /* Starter chips and quote drafts (inline agent cards ship flat white). */
+  --ds-bg-surface-subtle: linear-gradient(180deg, #faf9f8 0%, #f4f2ee 100%); /* Card heads and footers (diff, plan, draft) and the queue tray. */
+  --ds-bg-surface-warm: linear-gradient(135deg, #faf8f4 0%, #f2eee8 100%); /* Warm highlight blocks in browser previews. */
+  --ds-bg-surface-hover: linear-gradient(180deg, #ffffff 0%, #f4f4fe 100%); /* Hover of starter chips. */
+  --ds-bg-control: linear-gradient(180deg, #ffffff 0%, #f9f8f6 100%); /* Secondary buttons, compact inline buttons and 32px icon buttons. */
+  --ds-bg-active-nav: linear-gradient(180deg, #ffffff 0%, #fbfaf8 100%); /* Active window tab, panel tab and sidebar item. */
+  --ds-bg-pref: linear-gradient(135deg, #fdfbf6 0%, #f5efe3 100%); /* Source preference surface; the shipped approval card flattens it to ds-bg-approval. */
+  --ds-cta-bg: linear-gradient(180deg, #1b1bef 0%, #0000d2 100%); /* The single primary CTA and the send button. Label ds-pill-active-ink. */
+  --ds-cta-bg-hover: linear-gradient(180deg, #2525f6 0%, #0000d2 100%); /* Hover of the primary CTA. */
+  --ds-pill-bg: linear-gradient(180deg, #ffffff 0%, #f5f3ef 100%); /* Jump pills on overview pages. */
+  --ds-pill-active-bg: linear-gradient(180deg, #1b1bef 0%, #0000d2 100%); /* Selected pill in a pill group. */
+  --ds-badge-bg: linear-gradient(180deg, #f7f5f1 0%, #efece6 100%); /* Neutral badges. */
+  --ds-danger-soft: linear-gradient(180deg, rgba(185, 37, 37, 0.055) 0%, rgba(185, 37, 37, 0.03) 100%); /* Error alert fill. */
+  --ds-t-h1-size: 28px; /* semantic.typography.h1.fontSize */
+  --ds-t-h2-size: 19.5px; /* semantic.typography.h2.fontSize */
+  --ds-t-h3-size: 16.5px; /* semantic.typography.h3.fontSize */
+  --ds-t-h4-size: 14px; /* semantic.typography.h4.fontSize */
+  --ds-t-lead-size: 17px; /* semantic.typography.lead.fontSize */
+  --ds-t-body-size: 16px; /* semantic.typography.body.fontSize */
+  --ds-t-body-lh: 1.7; /* semantic.typography.body.lineHeight */
+  --ds-t-body-fw: 400; /* semantic.typography.body.fontWeight — 400 for prose; 500 is for UI. */
+  --ds-t-prompt-size: 15px; /* User prompt and composer input size. */
+  --ds-fw-h1: 500; /* H1 weight. */
+  --ds-ls-h1: -0.015em; /* H1 tracking. */
+  --ds-fw-kicker: 600; /* Weight of sidebar section labels and group labels. */
+  --ds-ls-kicker: 0.025em; /* Tracking of sidebar section labels and group labels. */
+  --bw-sidebar-width: 240px; /* component.shell.sidebarWidth */
+  --bw-header-height: 52px; /* component.shell.headerHeight · Workspace, side-panel and settings headers share this horizon. */
+  --ds-t-measure: 720px; /* component.readingColumn.base · Chat reading column and composer width. */
+  --bw-reading-wide: 780px; /* component.readingColumn.wide · When the chat pane is ≥900px. */
+  --bw-reading-xl: 840px; /* component.readingColumn.xl · When the chat pane is ≥1120px. */
+  --bw-panel-min: 380px; /* Side-panel minimum width (440px ≥1360px viewport, 520px ≥1720px). Markdown max 680px. */
+  --bw-composer-ctrl-h: 32px; /* component.composer.controlHeight · +, model trigger, mic and send align at 32px. */
+  --bw-control-h-card: 34px; /* Primary, secondary and ghost buttons inside cards. */
+  --bw-control-h-compact: 28px; /* Compact inline buttons, chrome icon buttons, Copy. */
+  --bw-worked-max-h: 280px; /* component.worked.maxHeight · Scroll cap of an expanded Worked log. */
+  --ds-header-blur: blur(10px); /* backdrop-filter of the 52px headers over scrolling content. */
+  --ds-hover-lift: -1.5px; /* translateY of starter chips on hover. */
+  --font-sans: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --text-h1: 500 28px/1.28 var(--font-sans); /* Main outcome of a reply. ds-ink. */
+  --text-h2: 600 19.5px/1.42 var(--font-sans); /* Sections in a reply; 22px above, 4px below. ds-ink. */
+  --text-h3: 600 16.5px/1.48 var(--font-sans); /* Sub-topics. ds-ink. */
+  --text-h4: 600 14px/1.5 var(--font-sans); /* Sub-labels. ds-ink. */
+  --text-lead: 400 17px/1.6 var(--font-sans); /* Optional intro paragraph. ds-t-body-ink. */
+  --text-body: 400 16px/1.7 var(--font-sans); /* Running prose, lists, explanations. ds-t-body-ink; strong = 600 ds-ink. 720px measure. */
+  --text-prompt: 500 15px/1.5 var(--font-sans); /* The user's own prompt and the composer input. ds-ink. */
+  --text-stream: 400 15.5px/1.68 var(--font-sans); /* Mid-turn updates and streaming text. */
+  --text-panel-h1: 500 19px/26px var(--font-sans); /* Document title in the side panel. */
+  --text-panel-h2: 600 14.5px/21px var(--font-sans); /* Document sections. */
+  --text-panel-h3: 700 13.5px/20px var(--font-sans); /* Document sub-sections. */
+  --text-panel-body: 400 14px/1.68 var(--font-sans); /* Paragraphs and lists, panel-body-ink. */
+  --text-panel-meta: 600 11.5px/1.4 var(--font-sans); /* File path above a panel document. ds-ink-kicker. */
+  --text-display: 500 30px/38px var(--font-sans); /* Settings / overview page titles only. */
+  --text-page-h2: 600 20px/28px var(--font-sans); /* Section titles on settings pages; side-panel title. */
+  --text-card-title: 700 13.5px/1.45 var(--font-sans); /* Titles of approval, plan and tool cards. */
+  --text-nav: 600 13px/1.4 var(--font-sans); /* Sidebar items, crumbs, card names. */
+  --text-control: 600 12.5px/1.2 var(--font-sans); /* 34px card buttons. */
+  --text-label: 600 12px/1.4 var(--font-sans); /* Tabs, chips, compact 28px buttons, Worked summary. */
+  --text-caption: 500 12px/1.45 var(--font-sans); /* Card metadata and helper text. ds-ink-muted. */
+  --text-micro: 500 11.5px/1.4 var(--font-sans); /* Timestamps, durations (tabular numerals). */
+  --text-kicker: 700 11px/15px var(--font-sans); /* Set in UPPERCASE. Section labels and kickers, ds-ink-kicker (blue only for decision kickers). */
+  --text-code: 400 12px/1.6 var(--font-mono); /* Code cards and panel code blocks. */
+  --text-code-sm: 500 11.5px/1.55 var(--font-mono); /* Command output, approval params, diff file names. */
+  --text-inline-code: 500 0.84em/1.4 var(--font-mono); /* Inline code inside prose: 1px×4.5px padding, 5px radius, 5% ink fill. */
+}
+.h1 {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 1.28;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.h2 {
+  font-family: var(--font-sans);
+  font-size: 19.5px;
+  line-height: 1.42;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.h3 {
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  line-height: 1.48;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.h4 {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.lead {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.7;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.prompt {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.stream {
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.68;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.panel-h1 {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.panel-h2 {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 21px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.panel-h3 {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.panel-body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.68;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.panel-meta {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.page-h2 {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.card-title {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.nav {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.control {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.micro {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.kicker {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.code-sm {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+}

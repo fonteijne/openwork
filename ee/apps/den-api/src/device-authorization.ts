@@ -2,6 +2,7 @@ import { and, eq, isNull } from "@openwork-ee/den-db/drizzle"
 import { DeviceCodeTable, MemberTable } from "@openwork-ee/den-db/schema"
 import { normalizeDenTypeId } from "@openwork-ee/utils/typeid"
 import { db } from "./db.js"
+import { readSessionSsoProof } from "./organization-sso-access.js"
 
 /**
  * OAuth 2.0 Device Authorization Grant (RFC 8628) for command-line sign-in.
@@ -23,7 +24,7 @@ export function normalizeDeviceUserCode(userCode: string): string {
   return userCode.replace(/[\s-]/g, "").toUpperCase()
 }
 
-type PendingDeviceOrganization = { userId: string; organizationId: string }
+export type PendingDeviceOrganization = { userId: string; organizationId: string; ssoProviderId: string | null; ssoAuthenticatedAt: Date | null }
 
 // Filled by the `/device/token` before-hook when the code is approved and read
 // by the session-create hook in the same request; the after-hook always clears
@@ -31,11 +32,14 @@ type PendingDeviceOrganization = { userId: string; organizationId: string }
 const pendingDeviceOrganizations = new Map<string, PendingDeviceOrganization>()
 
 export async function stageDeviceSessionOrganization(deviceCode: string): Promise<void> {
-  const [row] = await db
+  // primary: the CLI's poll can arrive right after approval.
+  const [row] = await db.$primary
     .select({
       status: DeviceCodeTable.status,
       userId: DeviceCodeTable.userId,
       organizationId: DeviceCodeTable.organizationId,
+      ssoProviderId: DeviceCodeTable.ssoProviderId,
+      ssoAuthenticatedAt: DeviceCodeTable.ssoAuthenticatedAt,
     })
     .from(DeviceCodeTable)
     .where(eq(DeviceCodeTable.deviceCode, deviceCode))
@@ -43,7 +47,7 @@ export async function stageDeviceSessionOrganization(deviceCode: string): Promis
   if (!row || row.status !== "approved" || !row.userId || !row.organizationId) {
     return
   }
-  pendingDeviceOrganizations.set(deviceCode, { userId: row.userId, organizationId: row.organizationId })
+  pendingDeviceOrganizations.set(deviceCode, { userId: row.userId, organizationId: row.organizationId, ssoProviderId: row.ssoProviderId, ssoAuthenticatedAt: row.ssoAuthenticatedAt })
 }
 
 export function clearDeviceSessionOrganization(deviceCode: string): void {
@@ -55,7 +59,8 @@ async function isActiveMember(input: { userId: string; organizationId: string })
 }
 
 async function activeMemberId(input: { userId: string; organizationId: string }): Promise<string | null> {
-  const [member] = await db
+  // primary: a person removed moments ago must not land in the organization.
+  const [member] = await db.$primary
     .select({ id: MemberTable.id })
     .from(MemberTable)
     .where(and(
@@ -72,13 +77,13 @@ async function activeMemberId(input: { userId: string; organizationId: string })
  * default. Membership is re-checked at token time so a person removed between
  * approval and the next poll never lands in that organization.
  */
-export async function takeDeviceSessionOrganization(input: { deviceCode: string; userId: string }): Promise<string | null> {
+export async function takeDeviceSessionOrganization(input: { deviceCode: string; userId: string }): Promise<PendingDeviceOrganization | null> {
   const pending = pendingDeviceOrganizations.get(input.deviceCode)
   pendingDeviceOrganizations.delete(input.deviceCode)
   if (!pending || pending.userId !== input.userId) {
     return null
   }
-  return await isActiveMember(pending) ? pending.organizationId : null
+  return await isActiveMember(pending) ? pending : null
 }
 
 export type DeviceCodeLookup =
@@ -87,7 +92,8 @@ export type DeviceCodeLookup =
 
 /** What the verification page shows before the person decides. Never exposes the device code. */
 export async function lookupDeviceUserCode(userCode: string, now = new Date()): Promise<DeviceCodeLookup> {
-  const [row] = await db
+  // primary: the code is usually opened right after the CLI created it.
+  const [row] = await db.$primary
     .select({ status: DeviceCodeTable.status, clientId: DeviceCodeTable.clientId, expiresAt: DeviceCodeTable.expiresAt })
     .from(DeviceCodeTable)
     .where(eq(DeviceCodeTable.userCode, normalizeDeviceUserCode(userCode)))
@@ -113,6 +119,7 @@ export async function decideDeviceUserCode(input: {
   userCode: string
   userId: string
   decision: "approve" | "deny"
+  approvingSessionId?: string | null
   organizationId?: string | null
   now?: Date
   /** Runs once the chosen organization's active membership is verified, before any write; a Response refuses the decision. */
@@ -129,7 +136,7 @@ export async function decideDeviceUserCode(input: {
     const blocked = input.beforeEffect ? await input.beforeEffect({ organizationId, memberId, userId }) : null
     if (blocked) return { ok: false, response: blocked }
   }
-  const [row] = await db
+  const [row] = await db.$primary
     .select({ id: DeviceCodeTable.id, status: DeviceCodeTable.status, userId: DeviceCodeTable.userId, expiresAt: DeviceCodeTable.expiresAt })
     .from(DeviceCodeTable)
     .where(eq(DeviceCodeTable.userCode, normalizeDeviceUserCode(input.userCode)))
@@ -140,12 +147,17 @@ export async function decideDeviceUserCode(input: {
   if (row.status !== "pending") {
     return { ok: false, status: 409, error: "already_decided", message: "This code was already used. Start sign-in again from your terminal." }
   }
+  // Snapshot actual approval-time proof even when SSO is optional. A policy
+  // change between approval and polling must never turn a password into SSO.
+  const proof = organizationId && input.approvingSessionId
+    ? await readSessionSsoProof({ sessionId: input.approvingSessionId, userId, organizationId })
+    : null
   const status = input.decision === "approve" ? "approved" : "denied"
   // Guarded write: only a still-pending code that is unbound or bound to this
   // person changes, so two tabs racing cannot both decide.
   const result = await db
     .update(DeviceCodeTable)
-    .set({ status, userId, organizationId })
+    .set({ status, userId, organizationId, ssoProviderId: proof?.providerId ?? null, ssoAuthenticatedAt: proof?.authenticatedAt ?? null })
     .where(and(
       eq(DeviceCodeTable.id, row.id),
       eq(DeviceCodeTable.status, "pending"),

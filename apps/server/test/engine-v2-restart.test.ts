@@ -43,6 +43,8 @@ async function profile(failFirstStart: boolean, run: (config: ServerConfig, capt
     XDG_DATA_HOME: join(root, "data"),
     XDG_STATE_HOME: join(root, "state"),
     XDG_CACHE_HOME: join(root, "cache"),
+    OPENCODE_CONFIG_DIR: join(root, "config", "opencode"),
+    OPENCODE_DB: join(root, "data", "opencode", "opencode.db"),
     OPENWORK_RUNTIME_DB: join(root, "runtime.sqlite"),
     OPENWORK_OPENCODE2_BIN: binary,
     // Chats run on v2, the case where a missing engine strands the app.
@@ -114,6 +116,20 @@ test("a failed start is reported by its first line and retried until the engine 
       assert.deepEqual(captured.map(event => event.route), ["engine.v2.start"]);
       assert.match(captured[0]!.message, /^OpenCode v2 did not start: OpenCode v2 server exited with code 1$/);
       assert.doesNotMatch(captured[0]!.message, /engine output/, "engine output never leaves the machine");
+    } finally { await engine.stop(); }
+  });
+});
+
+test("a failed start under the v2-only rollout retries without falling back to v1", { timeout: 30_000 }, async () => {
+  await profile(true, async (config, captured) => {
+    const engine = createEngineV2Preview({ config, waits, deferStart: true });
+    try {
+      await engine.setV2Only(true);
+      await waitFor(() => engine.status().running, "the v2-only engine recovers from its failed start");
+      assert.equal(engine.status().v2Only, true);
+      assert.equal(engine.status().chatRouting, true);
+      assert.equal(engine.status().lastError, undefined);
+      assert.deepEqual(captured.map(event => event.route), ["engine.v2.start"]);
     } finally { await engine.stop(); }
   });
 });

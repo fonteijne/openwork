@@ -30,6 +30,7 @@
     "@opentelemetry/semantic-conventions": "1.42.0",
     "@openwork-ee/telemetry-contracts": "workspace:*",
     "@openwork-ee/utils": "workspace:*",
+    "@openwork/enterprise-mcp-client": "workspace:*",
     "@openwork/features": "workspace:*",
     "@openwork/types": "workspace:*",
     "@openwork/ui": "workspace:*",
@@ -43,7 +44,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "recharts": "3.10.1",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

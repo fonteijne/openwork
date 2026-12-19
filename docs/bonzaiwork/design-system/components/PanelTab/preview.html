@@ -1,0 +1,17 @@
+<!-- @dsCard group="Shell" height=80 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PanelTab — preview</title></head>
+<body>
+<div id="root" class="bw-pv bw-pv-panel"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'},
+  h(B.PanelTab, {label:'Scherm-PRD.md', selected:true}),
+  h(B.PanelTab, {label:'Gesprek Ruben.md'}),
+  h(B.PanelTab, {label:'example.com', icon:'globe'}))
+  );
+</script>
+</body>
+</html>

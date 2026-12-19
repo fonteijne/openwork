@@ -1,0 +1,17 @@
+<!-- @dsCard group="Agent cards" height=260 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PlanCard — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.PlanCard, {title:'Handoff-checklist OpenWork · v1 sessies', items:[
+  {text:'Adaptieve lees- en promptkolom (720–840px) + 52px headerlijn', tag:'Shell', done:true},
+  {text:'Auto-slider (Sneller → Slimmer) + losse modelpicker achter één klik', tag:'Promptbalk', done:true},
+  {text:'Goedkeuringskaart & Clarify-states aansluiten op tool-events', tag:'Tool-events', active:true}]})
+  );
+</script>
+</body>
+</html>

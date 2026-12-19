@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
-import type { Context, Hono, MiddlewareHandler } from "hono"
+import type { Context, ErrorHandler, Hono, MiddlewareHandler } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
+import { routePath } from "hono/route"
 import { z } from "zod"
 import type { Config } from "./config.js"
-import { DenRateLimitedError, DenSignedOutError, type Den, type DenSession } from "./den.js"
+import { DenRateLimitedError, DenSignedOutError, DenUnavailableError, WorkbotTurnAccessError, type Den, type DenSession } from "./den.js"
 import { reportError } from "./error-reporting.js"
 import { createSealer, MAX_COOKIE_VALUE, randomToken, sessionSchema, type Tokens } from "./sealed.js"
 
@@ -17,7 +18,9 @@ export type Session = { id: string; userId: string; organizationId: string; toke
 export type Member = { session: Session; accessToken: string; den: DenSession }
 export type AppEnv = { Variables: { member: Member } }
 
-const loginSchema = z.object({ state: z.string(), verifier: z.string(), returnTo: z.string(), createdAt: z.number() })
+const loginSchema = z.object({ state: z.string(), verifier: z.string(), returnTo: z.string(), createdAt: z.number(), organizationId: z.string().optional() })
+/** An organization id from a link (Den's Workbot entry), never trusted beyond choosing whether to sign in again. */
+const organizationIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const SESSION_PURPOSE = "workbot-session-v1"
 const LOGIN_PURPOSE = "workbot-login-v1"
 
@@ -25,6 +28,14 @@ const LOGIN_PURPOSE = "workbot-login-v1"
 const REFRESH_MARGIN_MS = 2 * 60_000
 /** How long Den's answer about who someone is (and whether Workbot is on) is reused. */
 const DEN_SESSION_CACHE_MS = 30_000
+/**
+ * While Den can't be reached (no answer, or 5xx), its last answer for the same sign-in and token stands in for at
+ * most this long after Den gave it. Anything Den does answer replaces it at once.
+ */
+const DEN_SESSION_STAND_IN_MS = 2 * 60_000
+/** After Den couldn't be reached, requests covered by that answer don't ask again for this long. */
+const DEN_SESSION_RETRY_MS = 10_000
+const DEN_SESSIONS_KEPT = 10_000
 /** A sign-in must finish within this long. */
 const LOGIN_TTL_MS = 10 * 60_000
 /** Den's refresh tokens last 30 days, and so does the cookie; each refresh starts it again. */
@@ -62,9 +73,10 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 /** What sign-in needs from Den. */
 export type DenAuth = Pick<Den, "authorizeUrl" | "exchangeCode" | "session" | "refresh" | "revoke"> & Partial<Pick<Den, "recordSignIn">>
 
-export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCookies" | "sessionSecret">; den: DenAuth; now?: () => number }) {
+export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCookies" | "sessionSecret">; den: DenAuth; now?: () => number; report?: typeof reportError }) {
   const { config, den } = input
   const now = input.now ?? Date.now
+  const report = input.report ?? reportError
   const sealer = createSealer(config.sessionSecret)
   // Over plain http (local), cookies are shared by every port of a host, so each Workbot names its own by port:
   // two local Workbots on 127.0.0.1 must never read or replace each other's sign-in.
@@ -77,7 +89,10 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
   const refreshed = new Map<string, { at: number; tokens: Tokens }>()
   /** Refresh tokens Den asked Workbot to wait on, and until when: no call reaches Den before then. */
   const coolingDown = new Map<string, number>()
-  const denSessions = new Map<string, { at: number; tokenHash: string; value: DenSession }>()
+  /** Den's last answer per sign-in: when Den gave it, for which token, and when Den last couldn't be reached. */
+  const denSessions = new Map<string, { at: number; tokenHash: string; value: DenSession; failedAt?: number }>()
+  /** The check in flight per sign-in and token, shared by concurrent requests. */
+  const denSessionChecks = new Map<string, Promise<DenSession>>()
 
   const readSession = (c: Context) => sealer.open(SESSION_PURPOSE, getCookie(c, sessionCookie), sessionSchema)
   const writeSession = (c: Context, session: Session) => {
@@ -122,7 +137,7 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
         }, (error: unknown) => {
           if (error instanceof DenRateLimitedError) {
             coolingDown.set(key, now() + error.retryAfter * 1000)
-            reportError("token_refresh_failed", error, { response: "den_unavailable", reason: "rate_limited" })
+            report("token_refresh_failed", error, { response: "den_unavailable", reason: "rate_limited" })
           }
           throw error
         })
@@ -132,16 +147,50 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
     return pending
   }
 
-  const denSession = async (sessionId: string, accessToken: string) => {
+  const denSession = (sessionId: string, accessToken: string): Promise<DenSession> => {
     const tokenHash = hashToken(accessToken)
     const cached = denSessions.get(sessionId)
-    if (cached && cached.tokenHash === tokenHash && now() - cached.at < DEN_SESSION_CACHE_MS) return cached.value
-    const value = await den.session(accessToken)
-    denSessions.set(sessionId, { at: now(), tokenHash, value })
-    if (denSessions.size > 10_000) {
-      for (const [entry, cachedValue] of denSessions) if (now() - cachedValue.at >= DEN_SESSION_CACHE_MS) denSessions.delete(entry)
+    if (cached && cached.tokenHash === tokenHash) {
+      if (now() - cached.at < DEN_SESSION_CACHE_MS) return Promise.resolve(cached.value)
+      // Den couldn't be reached a moment ago and this answer still covers the person: don't pile onto Den.
+      if (cached.failedAt !== undefined && now() - cached.failedAt < DEN_SESSION_RETRY_MS && now() - cached.at < DEN_SESSION_STAND_IN_MS) return Promise.resolve(cached.value)
     }
-    return value
+    const key = `${sessionId}:${tokenHash}`
+    let pending = denSessionChecks.get(key)
+    if (!pending) {
+      pending = den
+        .session(accessToken)
+        .then((value) => {
+          denSessions.delete(sessionId)
+          denSessions.set(sessionId, { at: now(), tokenHash, value })
+          if (denSessions.size > DEN_SESSIONS_KEPT) {
+            for (const [entry, kept] of denSessions) if (now() - kept.at >= DEN_SESSION_STAND_IN_MS) denSessions.delete(entry)
+            // Still full: the oldest answers go first.
+            for (const entry of denSessions.keys()) {
+              if (denSessions.size <= DEN_SESSIONS_KEPT) break
+              denSessions.delete(entry)
+            }
+          }
+          return value
+        }, (error: unknown) => {
+          const last = denSessions.get(sessionId)
+          // Only Den not answering is covered, only by its own recent answer for this same sign-in and token, and
+          // never for longer: `at` stays when Den gave the answer.
+          if (error instanceof DenUnavailableError && last && last.tokenHash === tokenHash && now() - last.at < DEN_SESSION_STAND_IN_MS) {
+            last.failedAt = now()
+            console.error("[workbot] den unavailable, using its recent answer", { error: error.message })
+            report("den_unavailable", error, { response: "recent_session" })
+            return last.value
+          }
+          // Den answered (signed out, not a member, something unreadable), or its last answer is too old or for
+          // another token: nothing remembered may speak for the person.
+          denSessions.delete(sessionId)
+          throw error
+        })
+        .finally(() => denSessionChecks.delete(key))
+      denSessionChecks.set(key, pending)
+    }
+    return pending
   }
 
   /** Requires a current session; a scope-bound tab may only see its original identity. */
@@ -195,10 +244,33 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
         return c.json({ error: "den_unavailable" }, 503, { "Retry-After": String(error.retryAfter) })
       }
       console.error("[workbot] den unavailable", { error: error instanceof Error ? error.message : "unknown" })
-      reportError(stage === "refresh" ? "token_refresh_failed" : "den_unavailable", error, { response: "den_unavailable" })
+      report(stage === "refresh" ? "token_refresh_failed" : "den_unavailable", error, { response: "den_unavailable" })
       return c.json({ error: "den_unavailable" }, 503)
     }
     await next()
+  }
+
+  /**
+   * What a route that threw answers. Den refusing the person's token, or not answering, on a route's own call reads
+   * as it does at sign-in (`signed_out`, `den_unavailable`), so the page handles it the same way; only a failure
+   * nobody expected is a 500 and a `route_error`.
+   */
+  const onError: ErrorHandler<AppEnv> = (error, c) => {
+    if (error instanceof WorkbotTurnAccessError) return error.response()
+    if (error instanceof DenSignedOutError) {
+      // The next request asks Den who this is rather than trust what it said before; that check ends the sign-in.
+      const session = readSession(c)
+      if (session) denSessions.delete(session.id)
+      return c.json({ error: "signed_out" }, 401)
+    }
+    if (error instanceof DenUnavailableError) {
+      console.error("[workbot] den unavailable", { path: c.req.path, error: error.message })
+      report("den_unavailable", error, { response: "den_unavailable", route: routePath(c), method: c.req.method })
+      return c.json({ error: "den_unavailable" }, 503)
+    }
+    console.error("[workbot] request failed", { path: c.req.path, error: error.message })
+    report("route_error", error, { route: routePath(c), method: c.req.method })
+    return c.json({ error: "internal_error" }, 500)
   }
 
   /** Changes to a conversation must come from Workbot's own page (on top of SameSite=Lax cookies). */
@@ -211,17 +283,36 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
   }
 
   const register = (app: Hono<AppEnv>) => {
+    // Den's Workbot entry names the workspace it was opened from. A page opened that way while this browser is
+    // signed in to another workspace signs in again (Den answers for its active workspace) instead of quietly
+    // showing the other workspace's Workbot. The hint only ever leads to sign-in; it never selects data.
+    app.use("*", async (c, next) => {
+      const wanted = c.req.query("organization")
+      const path = c.req.path
+      if (c.req.method !== "GET" || wanted === undefined || path.startsWith("/auth/") || path.startsWith("/v1/") || path.startsWith("/assets/")) return next()
+      const url = new URL(c.req.url)
+      url.searchParams.delete("organization")
+      const target = safeReturnPath(`${url.pathname}${url.search}`, config.publicUrl)
+      const organizationId = organizationIdSchema.safeParse(wanted)
+      if (!organizationId.success || readSession(c)?.organizationId === organizationId.data) return c.redirect(target, 302)
+      return c.redirect(`/auth/login?${new URLSearchParams({ organization: organizationId.data, return: target })}`, 302)
+    })
+
     app.get("/auth/login", async (c) => {
       const state = randomToken()
       const verifier = randomToken()
+      const organizationId = organizationIdSchema.safeParse(c.req.query("organization"))
       // Ties the sign-in to this browser, so a link someone else started can't sign it in as them.
-      const login = { state, verifier, returnTo: safeReturnPath(c.req.query("return"), config.publicUrl), createdAt: now() }
+      const login = {
+        state, verifier, returnTo: safeReturnPath(c.req.query("return"), config.publicUrl), createdAt: now(),
+        ...(organizationId.success ? { organizationId: organizationId.data } : {}),
+      }
       setCookie(c, loginCookie, sealer.seal(LOGIN_PURPOSE, login), { ...cookieOptions, maxAge: LOGIN_TTL_MS / 1000 })
       try {
         return c.redirect(await den.authorizeUrl({ state, verifier, chooseWorkspace: c.req.query("workspace") === "choose" }), 302)
       } catch (error) {
         console.error("[workbot] sign-in unavailable", { error: error instanceof Error ? error.message : "unknown" })
-        reportError("sign_in_unavailable", error)
+        report("sign_in_unavailable", error)
         return c.html(page("Workbot can't reach OpenWork", "Signing in isn't working right now. Try again in a minute.", { href: "/auth/login", label: "Try again" }), 503)
       }
     })
@@ -237,6 +328,12 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
       try {
         const tokens = await den.exchangeCode(code, login.verifier)
         const who = await den.session(tokens.accessToken)
+        if (login.organizationId && who.organization.id !== login.organizationId) {
+          // Den signed in to a different workspace than the one Workbot was opened from: let the person choose
+          // rather than open the wrong workspace's Workbot. Never loops: the chooser sign-in names no workspace.
+          if (tokens.refreshToken) await den.revoke(tokens.refreshToken).catch(() => undefined)
+          return c.redirect(`/auth/login?${new URLSearchParams({ workspace: "choose", return: login.returnTo })}`, 302)
+        }
         const id = randomToken()
         writeSession(c, { id, userId: who.user.id, organizationId: who.organization.id, tokens, createdAt: now() })
         void den.recordSignIn?.(tokens.accessToken, id).catch(() => undefined)
@@ -244,18 +341,25 @@ export function createAuth(input: { config: Pick<Config, "publicUrl" | "secureCo
       } catch (error) {
         console.error("[workbot] sign-in failed", { error: error instanceof Error ? error.message : "unknown" })
         // Den refusing the code (a reused or expired link) is tagged apart from Den failing.
-        reportError("sign_in_failed", error, { reason: error instanceof DenSignedOutError ? "rejected" : "error" })
+        report("sign_in_failed", error, { reason: error instanceof DenSignedOutError ? "rejected" : "error" })
         return c.html(page("Let's try that again", "OpenWork didn't finish signing you in.", { href: "/auth/login", label: "Sign in" }), 400)
       }
     })
 
     app.post("/auth/logout", sameOrigin, async (c) => {
       const session = readSession(c)
-      if (session?.tokens.refreshToken) await den.revoke(session.tokens.refreshToken)
+      // Revoking is best effort: Den being unreachable must never keep the person signed in here.
+      if (session?.tokens.refreshToken) await den.revoke(session.tokens.refreshToken).catch(() => undefined)
       endSession(c, session?.id ?? null)
       return c.json({ ok: true })
     })
+
+    // Where Sign out lands. Not /auth/login: that would sign the person straight back in with Den's own session.
+    app.get("/auth/signed-out", (c) => {
+      c.header("cache-control", "no-store")
+      return c.html(page("You're signed out of Workbot", "Sign in again to get back to your chat.", { href: "/auth/login", label: "Sign in" }))
+    })
   }
 
-  return { member, sameOrigin, register }
+  return { member, sameOrigin, register, onError }
 }

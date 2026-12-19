@@ -9,8 +9,22 @@ const HOVER = "(hover: hover) and (pointer: fine)";
 /** Base UI's tooltip, off the first load: fetched in idle time, and only on screens that hover. */
 const primitives = lazyModule(() => import("@base-ui/react/tooltip").then((module) => module.Tooltip));
 
-/** A short label on hover or focus; shows the keyboard chord when there is one (DESIGN.md S6). */
-export function Tooltip(props: { label: ReactNode; shortcut?: string; children: ReactElement<Record<string, unknown>>; side?: "top" | "bottom" | "left" | "right" }) {
+/**
+ * A short label on hover or focus; shows the keyboard chord when there is one (DESIGN.md S6).
+ *
+ * `children` must be one element that forwards its ref and handlers to a DOM node: an intrinsic
+ * element, `Button`, or a `forwardRef` component that spreads its props. Base UI's trigger renders
+ * through the child, so a composite such as `Select` drops the anchor and the popup loses its
+ * place. Wrap the composite's own trigger instead, or put the hint inside its list.
+ */
+export function Tooltip(props: {
+  label: ReactNode;
+  shortcut?: string;
+  children: ReactElement<Record<string, unknown>>;
+  side?: "top" | "bottom" | "left" | "right";
+  /** How long the pointer rests before it opens; a rail of small targets (the turn rail) opens at once. */
+  delay?: number;
+}) {
   // Touch screens never hover: the control's own aria-label carries the name, and no popup store is built.
   const hover = useMediaQuery(HOVER);
   const idle = useIdleReady(hover);
@@ -40,12 +54,12 @@ export function Tooltip(props: { label: ReactNode; shortcut?: string; children: 
   }
   return (
     <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger ref={trigger} delay={400} render={props.children} />
+      <TooltipPrimitive.Trigger ref={trigger} delay={props.delay ?? 400} render={props.children} />
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Positioner side={props.side ?? "top"} sideOffset={6} collisionPadding={8} className="z-50">
-          <TooltipPrimitive.Popup className="flex items-center gap-2 rounded-full bg-ink-12 px-2.5 py-1 text-xs text-ink-1 shadow-popover transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 dark:bg-ink-5 dark:text-ink-12">
+          <TooltipPrimitive.Popup className="flex items-center gap-2 rounded-[8px] bg-inverse px-2 py-1 text-[11.5px] font-semibold text-inverse-foreground shadow-float transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
             {props.label}
-            {props.shortcut ? <kbd className="font-sans opacity-60">{props.shortcut}</kbd> : null}
+            {props.shortcut ? <kbd className="font-sans text-inverse-muted-foreground">{props.shortcut}</kbd> : null}
           </TooltipPrimitive.Popup>
         </TooltipPrimitive.Positioner>
       </TooltipPrimitive.Portal>

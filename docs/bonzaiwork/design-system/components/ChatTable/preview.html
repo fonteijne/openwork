@@ -1,0 +1,16 @@
+<!-- @dsCard group="Conversation" height=190 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ChatTable — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.ChatTable, {columns:['Onderdeel','Eerste testversie','Later'], rows:[
+  ['Chatschermen & promptbalk','Volledig uitgewerkt incl. queue en MCP-detectie','Verfijning op basis van testweek'],
+  ['Meetings & transcripten','Plakken of uploaden in bestaande chat','Eigen opnameflow + tijdgebonden highlights']]})
+  );
+</script>
+</body>
+</html>

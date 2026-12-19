@@ -26,8 +26,22 @@ export type RoutineRun = {
   scheduledAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  /** Why the run failed, as a code (`RunProblem`); the app says it in its own words. Older runs may hold a sentence. */
   error: string | null;
 };
+
+/**
+ * Why a run failed or a routine needs attention, as a code: the app gives the sentence (its copy), the details go to
+ * the log. `workspace_not_found` is the server's code for a project that is gone.
+ */
+type RunProblem = "run_interrupted" | "run_start_failed" | "run_prompt_failed" | "run_lost" | "workspace_not_found";
+
+/** A run that could not start, with what the engine said, for the log only. */
+class RunProblemError extends Error {
+  constructor(readonly code: RunProblem, detail: string) {
+    super(detail);
+  }
+}
 export type Routine = {
   id: string;
   workspaceId: string;
@@ -43,7 +57,15 @@ export type Routine = {
   updatedAt: number;
   /** Brains (workspace ids) this routine reads without asking. */
   brains: string[];
+  /**
+   * Set for a routine BonzaiWork keeps itself (the personal agent's rounds, "agent.ochtend"):
+   * its prompt and brains follow the app, its schedule, model and state stay the user's.
+   */
+  system: string | null;
 };
+
+/** What `ensureSystem` keeps up to date; the schedule and model only count when the routine is new. */
+export type SystemRoutineSpec = { system: string; workspaceId: string; name: string; prompt: string; schedule: RoutineSchedule; model: string | null; brains: string[] };
 
 type Activity = { workspaceId: string; sessionId: string; state: "running" | "idle"; outcome?: "succeeded" | "failed" | "interrupted" };
 
@@ -55,6 +77,8 @@ export type RoutinesHost = {
   onSessionActivity(listener: (activity: Activity) => void): () => void;
   /** Chats running in a workspace now, or null when the engine cannot say. */
   runningSessions?(workspaceId: string): Promise<string[] | null>;
+  /** The model and level a new chat in this workspace starts on (its default model), or null when none is set. */
+  workspaceDefaultModel?(workspaceId: string): Promise<{ providerID: string; modelID: string; variant?: string } | null>;
   log(level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>): void;
 };
 
@@ -115,6 +139,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
   let stopActivity: (() => void) | null = null;
   const live = new Map<string, { run: RoutineRun; routine: Routine }>();
   let ticking = false;
+  let loaded = false;
   let saving: Promise<void> = Promise.resolve();
 
   async function load(): Promise<void> {
@@ -129,7 +154,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       const brains = Array.isArray(value.brains) ? value.brains.filter((entry): entry is string => typeof entry === "string") : [];
       const state = STATES.find((entry) => entry === value.state) ?? "inactive";
       return [{
-        id, workspaceId, schedule, state, brains,
+        id, workspaceId, schedule, state, brains, system: text(value, "system"),
         name: text(value, "name") ?? "", prompt: text(value, "prompt") ?? "", model: text(value, "model"),
         needsAttentionReason: text(value, "needsAttentionReason"),
         nextRunAt: typeof value.nextRunAt === "number" ? value.nextRunAt : null, lastRun: null,
@@ -149,7 +174,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       return [{
         id, routineId, trigger, status: interrupted ? "cancelled" : status, skippedReason: value.skippedReason === "app_closed" ? "app_closed" : null,
         chatId: text(value, "chatId"), scheduledAt: number("scheduledAt") ?? 0, startedAt: number("startedAt"), finishedAt: number("finishedAt") ?? (interrupted ? now() : null),
-        error: interrupted ? "De app werd gesloten tijdens deze run." : text(value, "error"),
+        error: interrupted ? "run_interrupted" : text(value, "error"),
       }];
     });
   }
@@ -197,32 +222,44 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
 
   const sessionIdOf = (body: unknown) => text(body, "id") ?? text(record(body)?.data, "id");
 
+  /**
+   * The model a run starts on: the routine's own, else the project's default model with its level, so a routine on
+   * "Default model" follows the project. With neither the engine picks.
+   */
+  async function runModel(routine: Routine): Promise<{ providerID: string; id: string; variant?: string } | null> {
+    if (routine.model) return { providerID: providerId, id: routine.model };
+    const chosen = await host?.workspaceDefaultModel?.(routine.workspaceId).catch(() => null);
+    if (!chosen || chosen.providerID !== providerId) return null;
+    return { providerID: providerId, id: chosen.modelID, ...(chosen.variant ? { variant: chosen.variant } : {}) };
+  }
+
   /** A run is a new chat in the project with the routine's name, then its prompt (contract §5.6). */
   async function start(routine: Routine, trigger: RoutineRun["trigger"], scheduledAt: number): Promise<RoutineRun> {
     const run: RoutineRun = { id: `run_${randomBytes(6).toString("hex")}`, routineId: routine.id, trigger, status: "running", skippedReason: null, chatId: null, scheduledAt, startedAt: now(), finishedAt: null, error: null };
     addRun(run);
-    const fail = (error: string) => { run.status = "failed"; run.finishedAt = now(); run.error = error; };
+    const fail = (code: RunProblem) => { run.status = "failed"; run.finishedAt = now(); run.error = code; };
     const workspace = host?.workspaces().find((entry) => entry.id === routine.workspaceId);
     if (!host || !workspace) {
-      fail("Het project van deze routine bestaat niet meer.");
+      fail("workspace_not_found");
       routine.state = "needs_attention";
       routine.needsAttentionReason = run.error;
     } else {
       try {
+        const model = await runModel(routine);
         const created = await host.engineRequest(routine.workspaceId, "POST", "/api/session", {
-          ...(routine.model ? { model: { providerID: providerId, id: routine.model } } : {}), title: routine.name, location: { directory: workspace.path },
+          ...(model ? { model } : {}), title: routine.name, location: { directory: workspace.path },
         });
         const sessionId = created.status < 400 ? sessionIdOf(created.body) : null;
-        if (!sessionId) throw new Error(`De chat kon niet starten (HTTP ${created.status}).`);
+        if (!sessionId) throw new RunProblemError("run_start_failed", `HTTP ${created.status}`);
         run.chatId = sessionId;
         live.set(sessionId, { run, routine });
         if (routine.brains.length) await brainToolsReady(routine.workspaceId);
         const sent = await host.engineRequest(routine.workspaceId, "POST", `/api/session/${encodeURIComponent(sessionId)}/prompt`, { text: routine.prompt, delivery: "steer" });
-        if (sent.status >= 400) throw new Error(`De opdracht kwam niet aan (HTTP ${sent.status}).`);
+        if (sent.status >= 400) throw new RunProblemError("run_prompt_failed", `HTTP ${sent.status}`);
       } catch (error) {
         if (run.chatId) live.delete(run.chatId);
-        fail(error instanceof Error ? error.message : String(error));
-        host.log("warn", "Routine run failed to start", { routine: routine.id, error: run.error });
+        fail(error instanceof RunProblemError ? error.code : "run_start_failed");
+        host.log("warn", "Routine run failed to start", { routine: routine.id, code: run.error, error: error instanceof Error ? error.message : String(error) });
       }
     }
     await save();
@@ -238,7 +275,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       live.delete(sessionId);
       entry.run.status = "failed";
       entry.run.finishedAt = now();
-      entry.run.error = "Het einde van deze run kwam niet binnen; open de chat om te zien hoe ver hij kwam.";
+      entry.run.error = "run_lost";
     }
   }
 
@@ -297,7 +334,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
     const state = SETTABLE.find((entry) => entry === body.state) ?? (current?.state === "needs_attention" ? "active" : current?.state ?? "active");
     const brains = Array.isArray(body.brains) ? [...new Set(body.brains.filter((entry): entry is string => typeof entry === "string"))] : current?.brains ?? [];
     const model = "model" in body ? text(body, "model") : current?.model ?? null;
-    return { ok: true, value: { workspaceId, name: name.slice(0, 120), prompt: prompt.slice(0, 20_000), model, schedule, state, brains } };
+    return { ok: true, value: { workspaceId, name: name.slice(0, 120), prompt: prompt.slice(0, 20_000), model, schedule, state, brains, system: current?.system ?? null } };
   }
 
   const find = (id: string) => routines.find((routine) => routine.id === id) ?? null;
@@ -378,9 +415,56 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
     /** Tests: one turn of the clock and of the question check. */
     tick,
     answerBrainQuestions,
+    /** The running chats of routines BonzaiWork keeps itself, for the questions only they may skip. */
+    liveSystemRuns: () => [...live].flatMap(([sessionId, { routine }]) => (routine.system ? [{ sessionId, workspaceId: routine.workspaceId, system: routine.system }] : [])),
+    /**
+     * Creates a routine BonzaiWork keeps itself, or brings its prompt, name, brains and project up
+     * to date. An existing one keeps the schedule, model and on/off the user chose.
+     */
+    async ensureSystem(spec: SystemRoutineSpec): Promise<Routine> {
+      const existing = routines.find((routine) => routine.system === spec.system);
+      if (existing) {
+        const same = existing.prompt === spec.prompt && existing.name === spec.name && existing.workspaceId === spec.workspaceId && JSON.stringify(existing.brains) === JSON.stringify(spec.brains);
+        if (!same) {
+          Object.assign(existing, { prompt: spec.prompt, name: spec.name, workspaceId: spec.workspaceId, brains: [...spec.brains], updatedAt: now() });
+          await save();
+        }
+        return view(existing);
+      }
+      const routine: Routine = { ...spec, brains: [...spec.brains], id: `rtn_${randomBytes(6).toString("hex")}`, state: "active", needsAttentionReason: null, nextRunAt: null, lastRun: null, createdAt: now(), updatedAt: now() };
+      schedule(routine, now());
+      routines.push(routine);
+      await save();
+      return view(routine);
+    },
+    /** Removes the routines BonzaiWork keeps itself whose key starts with `prefix` (the feature was turned off). */
+    async removeSystem(prefix: string): Promise<void> {
+      const gone = new Set(routines.filter((routine) => routine.system?.startsWith(prefix)).map((routine) => routine.id));
+      if (!gone.size) return;
+      routines = routines.filter((routine) => !gone.has(routine.id));
+      runs = runs.filter((run) => !gone.has(run.routineId));
+      await save();
+    },
+    /** The model of the routines BonzaiWork keeps itself, when the person changes it in one place. */
+    async setSystemModel(prefix: string, model: string | null): Promise<void> {
+      for (const routine of routines) if (routine.system?.startsWith(prefix)) Object.assign(routine, { model, updatedAt: now() });
+      await save();
+    },
+    /** Runs a routine BonzaiWork keeps itself now ("Nu bijwerken"). */
+    async runSystem(system: string): Promise<RoutineRun | null> {
+      const routine = routines.find((entry) => entry.system === system);
+      return routine ? start(routine, "manual", now()) : null;
+    },
+    systemRoutines: (prefix: string) => routines.filter((routine) => routine.system?.startsWith(prefix)).map(view),
+    /**
+     * Whether the stored routines are loaded. Before that a system routine must not be made: its
+     * save would write a file without the user's own routines.
+     */
+    started: () => loaded,
     async start(next: RoutinesHost) {
       host = next;
       await load();
+      loaded = true;
       // Missed while closed: recorded at the next tick, never run late (R1).
       for (const routine of routines) if (routine.state === "active" && routine.nextRunAt === null) schedule(routine, now());
       stopActivity = next.onSessionActivity(onActivity);

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +7,8 @@ import { join } from "node:path";
 import { createGit } from "../src/git.ts";
 import { remoteProblemMessage } from "../src/messages.ts";
 import { parseRemote } from "../src/remote.ts";
-import { BUNDLED_KNOWN_HOSTS, checkConnection, classifyGitError, ensureKnownHosts, sshCommand, systemSshPath, trustHostKeys, type RemoteProblem } from "../src/ssh.ts";
+import { BUNDLED_KNOWN_HOSTS, checkConnection, hostKeyChange, classifyGitError, ensureKnownHosts, scanHostKeys, sshCommand, systemSshPath, trustHostKeys, type RemoteProblem } from "../src/ssh.ts";
+import { keygen, sshdUsable, sshUser, startSshd } from "./sshd.ts";
 
 const has = (tool: string) => spawnSync("sh", ["-c", `command -v ${tool}`]).status === 0;
 
@@ -27,13 +27,16 @@ describe("meegeleverde host-sleutels", () => {
 
   test("ensureKnownHosts schrijft ze één keer", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kh-"));
-    const file = join(dir, "known_hosts");
-    await ensureKnownHosts(file);
-    await trustHostKeys(file, "[eigen.gitlab]:2222 ssh-ed25519 AAAAC3Nza\n");
-    await ensureKnownHosts(file);
-    const lines = (await readFile(file, "utf8")).trim().split("\n");
-    expect(lines).toHaveLength(BUNDLED_KNOWN_HOSTS.length + 1);
-    await rm(dir, { recursive: true, force: true });
+    try {
+      const file = join(dir, "known_hosts");
+      await ensureKnownHosts(file);
+      await trustHostKeys(file, "[eigen.gitlab]:2222 ssh-ed25519 AAAAC3Nza\n");
+      await ensureKnownHosts(file);
+      const lines = (await readFile(file, "utf8")).trim().split("\n");
+      expect(lines).toHaveLength(BUNDLED_KNOWN_HOSTS.length + 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -65,6 +68,14 @@ describe("foutmeldingen herkennen (fase 0 §2.1)", () => {
     ["remote: error: GH006: Protected branch update failed for refs/heads/main.", "read_only"],
     ["ERROR: Permission to team/brein.git denied to jan.", "read_only"],
     [" ! [rejected]        HEAD -> main (fetch first)\nerror: failed to push some refs", "rejected"],
+    // Two pushes at once, as git 2.43 says it over file:// and SSH: the other one moved the branch, or still holds it.
+    ["remote: error: cannot lock ref 'refs/heads/main': is at 1111111111111111111111111111111111111111 but expected 2222222222222222222222222222222222222222\nTo /team.git\n!\tHEAD:refs/heads/main\t[remote rejected] (failed to update ref)\nDone\nerror: failed to push some refs to '/team.git'", "rejected"],
+    ["remote: error: cannot lock ref 'refs/heads/main': Unable to create '/team.git/./refs/heads/main.lock': File exists.\n ! [remote rejected] HEAD -> main (failed to update ref)\nerror: failed to push some refs", "rejected"],
+    ["To /team.git\n!\tHEAD:refs/heads/main\t[remote rejected] (failed to lock)\nDone", "rejected"],
+    // A hosted server that puts git's own reason in the brackets.
+    [" ! [remote rejected] main -> main (cannot lock ref 'refs/heads/main': is at 1111111111111111111111111111111111111111 but expected 2222222222222222222222222222222222222222)\nerror: failed to push some refs", "rejected"],
+    // A refusal of the server stays what it is.
+    [" ! [remote rejected] HEAD -> main (shallow update not allowed)\nerror: failed to push some refs", "unknown"],
     ["ssh: Could not resolve hostname gitlab.com: Name or service not known", "offline"],
     ["ssh: connect to host 10.0.0.1 port 22: Connection refused", "unreachable"],
     ["error: cannot run ssh: No such file or directory", "ssh_missing"],
@@ -82,40 +93,30 @@ describe("foutmeldingen herkennen (fase 0 §2.1)", () => {
 });
 
 // Against a real sshd, like scripts/bonzaiwork/spikes/brains/ssh-matrix.sh.
-const SSHD = ["/usr/sbin/sshd", "/usr/bin/sshd"].find((path) => existsSync(path));
-function sshdStarts(): boolean {
-  if (!SSHD || !["ssh", "ssh-keygen", "ssh-keyscan"].every(has)) return false;
-  const probe = spawnSync("sh", ["-c", `d=$(mktemp -d) && ssh-keygen -q -t ed25519 -N '' -f "$d/k" && "${SSHD}" -t -f /dev/null -h "$d/k"; s=$?; rm -rf "$d"; exit $s`]);
-  return probe.status === 0;
-}
-const sshdUsable = sshdStarts();
-
 describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
   let dir = "";
-  let sshd: ChildProcess | undefined;
+  let sshd: { stop(): Promise<void> } | undefined;
   const port = 22_000 + Math.floor(Math.random() * 2000);
-  const user = spawnSync("whoami", { encoding: "utf8" }).stdout.trim();
-
-  const keygen = (file: string, passphrase = "") => spawnSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", passphrase, "-f", file, "-C", "test"]);
+  const user = sshUser();
+  const serve = async (hostKey: string) => {
+    await sshd?.stop();
+    sshd = await startSshd({ port, hostKey: join(dir, hostKey), authorizedKeys: join(dir, "authorized_keys"), pidFile: join(dir, "sshd.pid") });
+  };
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "sshd-"));
     await mkdir(join(dir, "home/.ssh"), { recursive: true, mode: 0o700 });
-    if (process.getuid?.() === 0) await mkdir("/run/sshd", { recursive: true });
     keygen(join(dir, "host"));
     keygen(join(dir, "home/.ssh/id_ed25519"));
     keygen(join(dir, "locked"), "geheim");
     keygen(join(dir, "other"));
     await writeFile(join(dir, "authorized_keys"), `${await readFile(join(dir, "home/.ssh/id_ed25519.pub"), "utf8")}${await readFile(join(dir, "locked.pub"), "utf8")}`);
     spawnSync("git", ["init", "-q", "--bare", join(dir, "repo.git")]);
-    sshd = spawn(SSHD ?? "sshd", ["-D", "-e", "-f", "/dev/null", "-p", String(port), "-h", join(dir, "host"),
-      "-o", `AuthorizedKeysFile=${join(dir, "authorized_keys")}`, "-o", "PermitRootLogin=prohibit-password", "-o", "StrictModes=no",
-      "-o", "PasswordAuthentication=no", "-o", "KbdInteractiveAuthentication=no", "-o", `PidFile=${join(dir, "sshd.pid")}`], { stdio: "ignore" });
-    await Bun.sleep(500);
+    await serve("host");
   });
 
   afterAll(async () => {
-    sshd?.kill();
+    await sshd?.stop();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -143,7 +144,7 @@ describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
     await trustHostKeys(options.knownHostsFile, first.host?.lines ?? "");
     const second = await checkConnection(git, remote, options);
     expect(second).toEqual({ ok: true, defaultBranch: null, empty: true });
-  });
+  }, 20_000);
 
   test("vergrendelde sleutel en geen toegang zijn uit elkaar te houden", async () => {
     const locked = await setup(join(dir, "locked"));
@@ -152,5 +153,33 @@ describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
     const other = await setup(join(dir, "other"));
     const otherCheck = await checkConnection(other.git, other.remote, other.options);
     expect(otherCheck.ok === false && otherCheck.problem).toBe("no_access");
-  });
+  }, 20_000);
+
+  test("G96: een andere sleutel van de server → wat hij nu aanbiedt en wat bekend was; bevestigen vervangt de oude, daarna verbonden", async () => {
+    const { git, options, remote } = await setup(join(dir, "home/.ssh/id_ed25519"));
+    await writeFile(options.knownHostsFile, "");
+    await writeFile(options.userKnownHostsFile, "");
+    const first = await checkConnection(git, remote, options);
+    if (first.ok) throw new Error("the host should be unknown first");
+    await trustHostKeys(options.knownHostsFile, first.host?.lines ?? "");
+    const fingerprint = (file: string) => spawnSync("ssh-keygen", ["-l", "-f", file], { encoding: "utf8" }).stdout.split(" ")[1];
+    const before = fingerprint(join(dir, "host.pub"));
+    keygen(join(dir, "host2"));
+    await serve("host2");
+    const after = fingerprint(join(dir, "host2.pub"));
+    const changed = await checkConnection(git, remote, options);
+    expect(changed.ok === false && changed.problem).toBe("host_changed");
+    const change = await hostKeyChange(remote, options);
+    expect(change.host).toBe(`[127.0.0.1]:${port}`);
+    expect(change.offered.map((line) => line.split(" ")[1])).toEqual([after]);
+    expect(change.known.map((line) => line.split(" ")[1])).toEqual([before]);
+    // Also when the user's own known_hosts still has the old key: BonzaiWork never changes that file.
+    await writeFile(options.userKnownHostsFile, await readFile(options.knownHostsFile, "utf8"));
+    await trustHostKeys(options.knownHostsFile, (await scanHostKeys(remote, options))?.lines ?? "");
+    expect(await checkConnection(git, remote, options)).toEqual({ ok: true, defaultBranch: null, empty: true });
+    // The old key is no longer BonzaiWork's: only the one confirmed.
+    const ours = spawnSync("ssh-keygen", ["-l", "-f", options.knownHostsFile], { encoding: "utf8" }).stdout.trim().split("\n").map((line) => line.split(" ")[1]);
+    expect(ours).toEqual([after]);
+    await serve("host");
+  }, 30_000);
 });

@@ -22,10 +22,11 @@ The app consumes OpenWork server surfaces (self-hosted or hosted) rather than
 inventing parallel behavior. Anything OpenCode can do is available in OpenWork,
 even before a dedicated UI exists.
 
-OpenCode v2 is the default. Hosts automatically back up and migrate existing v1
-history when idle, without a Den feature flag or Helm setting. Respect explicit
-manual engine choices and local support/test overrides; never restore the retired
-`engineV2ForceUpgrade` gate. See `docs/opencode-engine-migration.md`.
+OpenCode v2 is the default. Hosts select v2 when idle; vanilla upstream OpenCode
+owns in-place history migration on startup. Keep populated legacy separate v2
+stores readable; never revive OpenWork's retired history-copy worker or locks.
+Respect explicit manual engine choices and local support/test overrides; never
+restore the retired `engineV2ForceUpgrade` gate. See `docs/opencode-engine-migration.md`.
 
 Customer-cloud managed installation architecture lives in
 `infra/managed-deployments/README.md` and `docs/managed-deployments.md`. AWS
@@ -69,11 +70,12 @@ Hooks never commit, push, or change CI/Warden policy; CI remains authoritative.
   100% necessary or instructed.
 * Prefer Tailwind, React, shadcn/ui (Base UI), TanStack Query, Zustand, Zod,
   Drizzle, Better-Auth. Reuse `@/components`; end users are non-technical.
-* Feature flags are the exception, not the default: ship directly unless the
-  change is big (new product area, engine, or rewrite of a core flow) and
-  turning it off without a deploy would actually matter. Never flag `/admin`
-  tooling, additive UI, polish, fixes or refactors. When unsure, don't flag.
-  If one is warranted, follow `.opencode/skills/add-a-feature`.
+* Put any change to product behavior that users can see behind a feature
+  flag, so it can be turned off without a deploy: new or changed flows,
+  screens, options and defaults. Ship directly only what users won't notice
+  as a behavior change: fixes that restore intended behavior, polish,
+  refactors, tests and `/admin` tooling. When unsure, flag. Follow
+  `.opencode/skills/add-a-feature`.
 * Any user-facing UI (desktop app, Den web, MCP Apps, artifact views) follows
   `DESIGN.md`: read it before designing, cite its rule ids in PRs, and attach
   screenshots of new UI. The optional
@@ -86,8 +88,21 @@ focus. Check app UI in headless Chrome instead:
 
 * Specs: `seed.appWeb` (`write-a-spec`); `run-tests` explains which placement
   tests your working tree.
-* By hand: `pnpm world up dev-app-web --detach -- --browser`, then drive the
-  printed `cdp` address (`drive-desktop-cdp`).
+* By hand: use the repository's headless world first: `pnpm world up dev-app-web
+  --detach -- --browser`, then drive its printed `cdp` address with
+  `drive-desktop-cdp`.
+* For BonzaiWork's Today (`Vandaag`) UI, that OpenWork headless world is not the
+  right server. From the repository root, start the BonzaiWork Vite app directly
+  with `pnpm --dir apps/bonzaiwork exec vite --host 127.0.0.1`, open its printed
+  URL in Playwright's bundled Chromium (for example,
+  `playwright-cli -s=vandaag open --browser=chromium http://127.0.0.1:5183/`),
+  verify the rendered view, and capture it with
+  `playwright-cli -s=vandaag screenshot --filename=tmp/vandaag-view.png`.
+  Do not require a separately installed Google Chrome: Playwright's
+  `--browser=chromium` uses its own Chromium distribution. Check the browser
+  console for errors/warnings, close the Playwright session when finished, and
+  stop the Vite dev server when finished. The screenshot under `tmp/` is ignored
+  by Git.
 * Use the desktop app (`seed.desktop`, `pnpm dev`, `preview-desktop`,
   `live-desktop`) only when the user asks or the change needs the desktop
   shell: titlebar and window controls, native menus and dialogs, `openwork://`

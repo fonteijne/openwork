@@ -5,7 +5,7 @@ import { desktopPolicyScreenRemoved } from "../_lib/desktop-policy-screen-rollou
 import { Popover } from "@base-ui/react/popover";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -26,6 +26,7 @@ import {
   getAuditLogsRoute,
   getBrandAppearanceRoute,
   getBillingRoute,
+  getConfigRoute,
   getCustomLlmProvidersRoute,
   getDiagnosticsRoute,
   getDeploymentsRoute,
@@ -47,6 +48,7 @@ import {
   getPluginsRoute,
   getSsoRoute,
   getScimRoute,
+  getAuthSecurityRoute,
   getWorkflowRunsRoute,
   getWebRoute,
   getPermissionsRoute,
@@ -54,6 +56,7 @@ import {
 } from "../../_lib/den-org";
 import { myAgentAvailable } from "./my-agent-availability";
 import { useOrgListWindow } from "../../_lib/use-org-list-window";
+import { countLabel, organizationPlanLabel } from "../../_lib/plan-display";
 import { useOrgDashboard } from "../_providers/org-dashboard-provider";
 import { buildDenFeedbackUrl } from "../../_lib/feedback";
 import { OrgSelectionScreen } from "../_features/org-selection/org-selection-screen";
@@ -72,12 +75,14 @@ import { useLibraryModels } from "./library-models-data";
 import { UserProfileDialog } from "./user-profile-dialog";
 import { DownloadOpenWorkButton } from "./download-openwork-button";
 import { useWorkbotEntry } from "./workbot-entry-dialog";
+import { BUILT_IN_ROLES } from "../../_lib/role-catalog";
+import { FeatureIntroHelpButton, FeatureIntroNavDot } from "../_features/feature-intros/feature-intro-help-button";
 
 const OPENWORK_DOCS_URL = "https://openworklabs.com/docs";
 
 /** The sidebar only tells people whether they can manage the organization. */
 function sidebarRoleLabel(role: string): string {
-  return getOrgAccessFlags(role, false).isAdmin ? "Admin" : "Member";
+  return getOrgAccessFlags(role, false).isAdmin ? BUILT_IN_ROLES.admin.label : BUILT_IN_ROLES.member.label;
 }
 
 function OrgMark({ name }: { name: string }) {
@@ -254,6 +259,9 @@ function getDashboardPageTitle(pathname: string, orgSlug: string | null) {
   if (pathname.startsWith(getApiKeysRoute(orgSlug))) {
     return "API Keys";
   }
+  if (pathname.startsWith(getAuthSecurityRoute(orgSlug))) {
+    return "Auth & Security";
+  }
   if (pathname.startsWith(getScimRoute(orgSlug))) {
     return "SCIM";
   }
@@ -283,6 +291,9 @@ function getDashboardPageTitle(pathname: string, orgSlug: string | null) {
     || pathname.startsWith(getBrandAppearanceRoute(orgSlug))
   ) {
     return "Advanced";
+  }
+  if (pathname.startsWith(getConfigRoute(orgSlug))) {
+    return "Config";
   }
   if (pathname.startsWith(getDeploymentsRoute(orgSlug))) {
     return "Deployments";
@@ -456,6 +467,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
   const navSections = buildDashboardNavSections({
     libraryNeedsSignIn,
     orgSlug: activeOrg?.slug ?? null,
+    organizationId: activeOrg?.id ?? null,
     access,
     capabilities: orgContext?.capabilities ?? {
       auditLogs: false,
@@ -469,6 +481,8 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
     runtimeConfigLoaded,
 
     managedDeployments: orgFeatureEnabled(orgContext, "managedDeployments"),
+    authSecuritySettings: orgFeatureEnabled(orgContext, "authSecuritySettings"),
+    configBlobs: orgFeatureEnabled(orgContext, "configBlobs"),
     canManageDeploymentServices: orgContext?.canManageDeploymentServices === true,
 
     desktopPolicyScreenRemoved: desktopPolicyScreenRemoved(orgContext),
@@ -587,7 +601,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                         <div className="min-w-0">
                           <span className="block truncate text-[13px] font-medium tracking-[-0.1px]">{org.name}</span>
                           <span className="block truncate text-[12px] text-gray-500">
-                            {org.role === "owner" ? "Creator plan" : "Free plan"} • {org.memberCount} {org.memberCount === 1 ? "member" : "members"}
+                            {[organizationPlanLabel(org), countLabel(org.memberCount, "member")].filter(Boolean).join(" • ")}
                           </span>
                         </div>
                       </div>
@@ -729,6 +743,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                               <LockKeyhole className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
                             </span>
                           ) : null}
+                          {item.attention ? null : <FeatureIntroNavDot href={item.href} />}
                           {item.attention ? (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" role="img" aria-label={item.attention} title={item.attention} data-testid="nav-attention" />
                           ) : null}
@@ -758,11 +773,14 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                               }`}
                             >
                               <span className="min-w-0 truncate">{child.label}</span>
-                              {child.badge ? (
-                                <span className="shrink-0 rounded-full border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-3 text-gray-600" data-testid="nav-badge">
-                                  {child.badge}
-                                </span>
-                              ) : null}
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                <FeatureIntroNavDot href={child.href} />
+                                {child.badge ? (
+                                  <span className="shrink-0 rounded-full border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-3 text-gray-600" data-testid="nav-badge">
+                                    {child.badge}
+                                  </span>
+                                ) : null}
+                              </span>
                             </Link>
                           ))}
                         </div>
@@ -850,6 +868,9 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                   <FileText className="h-4 w-4" />
                   <span className="hidden sm:inline">Docs</span>
                 </a>
+                <Suspense fallback={null}>
+                  <FeatureIntroHelpButton />
+                </Suspense>
                 <DownloadOpenWorkButton
                   key={`${activeOrg?.id}:${pathname}`}
                   organization={access.isAdmin && orgContext?.capabilities.installLinks && activeOrg ? activeOrg : undefined}

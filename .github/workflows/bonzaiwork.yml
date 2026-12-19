@@ -1,16 +1,22 @@
 name: BonzaiWork
 
-# BonzaiWork's own CI (docs/bonzaiwork/README.md, "CI"). Runs on every PR and on
-# pushes to main, nightly and upstream-sync/<tag> merge branches: typecheck of
-# what we build on, our unit tests, the engine end-to-end check of the
-# LiteLLM-only policy, and a packaged Linux build that starts and answers one
-# chat turn.
+# BonzaiWork's own CI (docs/bonzaiwork/README.md, "CI"): typecheck of what we
+# build on, our unit tests, the engine end-to-end check of the LiteLLM-only
+# policy, and a packaged Linux build that starts and answers one chat turn.
+#
+# Runs once per change, not once per branch it passes through:
+# - every push to a PR that is ready for review (drafts wait until "Ready for
+#   review"), including the upstream-sync/<tag> PRs;
+# - pushes to nightly, the commit that gets promoted.
+# Not on pushes to main: main only fast-forwards to a nightly commit that ran
+# here already. Not on pushes to PR branches: the PR run covers them. A change
+# that only touches documentation skips the jobs (scripts/bonzaiwork/ci-scope.mjs).
 
 on:
   push:
-    # Feature branches run through pull_request; pushing them too ran every commit twice.
-    branches: [main, nightly, "upstream-sync/**"]
+    branches: [nightly]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -21,7 +27,51 @@ permissions:
   contents: read
 
 jobs:
+  # A merged upstream-sync PR brings upstream's new workflows into nightly, the
+  # default branch, where their schedules and push triggers start. Switch them
+  # off right away instead of waiting for the next Upstream sync run, and cancel
+  # what this push started (scripts/bonzaiwork/fork-workflows.mjs).
+  fork-workflows:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.1
+      - name: Keep upstream workflows off
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # Runs show up a few seconds after the push; workflows new in this push register then too.
+          sleep 30
+          node scripts/bonzaiwork/fork-workflows.mjs --cancel-sha "$GITHUB_SHA"
+
+  scope:
+    # A skipped job counts as passed for required checks, so drafts and docs-only changes still merge.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/bonzaiwork/ci-scope.mjs "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,6 +91,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @openwork/types build
 
+      - name: App icons complete and generated from their source (no browser needed)
+        run: node apps/bonzaiwork/scripts/make-icons.mjs --check
+
       - name: Typecheck (upstream surfaces we patch or import, and our code)
         run: |
           pnpm --filter openwork-server typecheck
@@ -49,6 +102,7 @@ jobs:
           pnpm --filter @bonzaiwork/litellm typecheck
           pnpm --filter @bonzaiwork/brains typecheck
           pnpm --filter @bonzaiwork/routines typecheck
+          pnpm --filter @bonzaiwork/today typecheck
           pnpm --filter @bonzaiwork/server-hooks typecheck
           pnpm --filter @bonzaiwork/feedback typecheck
           pnpm --filter @bonzaiwork/app typecheck
@@ -59,6 +113,7 @@ jobs:
           pnpm --filter @bonzaiwork/litellm test
           pnpm --filter @bonzaiwork/brains test
           pnpm --filter @bonzaiwork/routines test
+          pnpm --filter @bonzaiwork/today test
           pnpm --filter @bonzaiwork/server-hooks test
           pnpm --filter @bonzaiwork/feedback test
           pnpm --filter @bonzaiwork/app test
@@ -74,14 +129,15 @@ jobs:
         run: |
           node scripts/bonzaiwork/fetch-git.mjs
           cd packages/bonzaiwork-brains
-          BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" bun test test/sync.test.ts test/okf.test.ts test/personal.test.ts
+          BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" bun test test/sync.test.ts test/okf.test.ts test/personal.test.ts test/project-brain-template.test.ts test/personal-brain-template.test.ts test/dream.test.ts
           BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" pnpm e2e
 
       - name: PATCHES.md lists every changed upstream file
         run: node scripts/bonzaiwork/check-patches.mjs
 
   package-linux:
-    needs: checks
+    needs: [scope, checks]
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

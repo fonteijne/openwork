@@ -12,6 +12,7 @@ import {
   ConnectorSourceBindingTable,
   ConnectorSourceTombstoneTable,
   ConnectorSyncEventTable,
+  ConnectorTargetReconcileTable,
   ConnectorTargetTable,
   ExternalMcpConnectionAccessGrantTable,
   ExternalMcpConnectionTable,
@@ -76,6 +77,7 @@ import {
 } from "./default-marketplaces.js"
 import { cache, type CachedOrgMember } from "../../../cache.js"
 import { db } from "../../../db.js"
+import { withPrimaryReads } from "../../../read-routing.js"
 import { requestReadFor } from "../../../request-reads.js"
 import { latestConfigObjectVersions } from "../../../config-object-versions.js"
 import { keysetAfter, keysetPage, type KeysetCursor } from "../../../list-pagination.js"
@@ -1402,7 +1404,8 @@ async function upsertGrant(input: ResourceTarget & {
   const organizationId = input.context.organizationContext.organization.id
 
   if (input.resourceKind === "config_object") {
-    const existing = await db
+    // primary: insert-vs-update must see a grant written moments ago.
+    const existing = await db.$primary
       .select()
       .from(ConfigObjectAccessGrantTable)
       .where(and(
@@ -1446,7 +1449,8 @@ async function upsertGrant(input: ResourceTarget & {
   }
 
   if (input.resourceKind === "marketplace") {
-    const existing = await db
+    // primary: insert-vs-update must see a grant written moments ago.
+    const existing = await db.$primary
       .select()
       .from(MarketplaceAccessGrantTable)
       .where(and(
@@ -1490,7 +1494,8 @@ async function upsertGrant(input: ResourceTarget & {
   }
 
   if (input.resourceKind === "plugin") {
-    const existing = await db
+    // primary: insert-vs-update must see a grant written moments ago.
+    const existing = await db.$primary
       .select()
       .from(PluginAccessGrantTable)
       .where(and(
@@ -1533,7 +1538,8 @@ async function upsertGrant(input: ResourceTarget & {
     return serializeAccessGrant({ ...row, removedAt: null })
   }
 
-  const existing = await db
+  // primary: insert-vs-update must see a grant written moments ago.
+  const existing = await db.$primary
     .select()
     .from(ConnectorInstanceAccessGrantTable)
     .where(and(
@@ -1685,6 +1691,8 @@ export async function getConfigObjectDetail(context: PluginArchActorContext, con
 
 export async function createConfigObject(input: {
   context: PluginArchActorContext
+  /** Use this id for the new object (config-blob imports reuse the source id); a fresh one otherwise. */
+  id?: ConfigObjectId
   objectType: ConfigObjectRow["objectType"]
   pluginIds?: PluginId[]
   /** Where an imported object came from in its source repository; a re-import matches and prunes on it. */
@@ -1705,7 +1713,7 @@ export async function createConfigObject(input: {
   const projection = deriveProjection({ objectType: input.objectType, value: input.value })
   const organizationId = input.context.organizationContext.organization.id
   const createdByOrgMembershipId = input.context.organizationContext.currentMember.id
-  const configObjectId = createDenTypeId("configObject")
+  const configObjectId = input.id ?? createDenTypeId("configObject")
   const versionId = createDenTypeId("configObjectVersion")
 
   await db.transaction(async (tx) => {
@@ -2778,6 +2786,8 @@ export async function getPluginDetail(context: PluginArchActorContext, pluginId:
 export async function createPlugin(input: {
   context: PluginArchActorContext
   description?: string | null
+  /** Use this id for the new plugin (config-blob imports reuse the source id); a fresh one otherwise. */
+  id?: PluginId
   name: string
   sourceFormat?: string | null
   sourceRepositoryUrl?: string | null
@@ -2807,7 +2817,7 @@ export async function createPlugin(input: {
     createdByOrgMembershipId: input.context.organizationContext.currentMember.id,
     deletedAt: null,
     description: normalizeOptionalString(input.description ?? undefined),
-    id: createDenTypeId("plugin"),
+    id: input.id ?? createDenTypeId("plugin"),
     name,
     organizationId: input.context.organizationContext.organization.id,
     sourceFormat: normalizeOptionalString(input.sourceFormat ?? undefined),
@@ -3131,8 +3141,12 @@ export async function removePluginMembership(input: { configObjectId: ConfigObje
 }
 
 export async function listMarketplaces(input: { context: PluginArchActorContext; cursor?: string; limit?: number; q?: string; status?: MarketplaceRow["status"] }) {
-  await ensureDefaultOpenWorkMarketplace(input.context)
+  // A first visit seeds the default marketplace; list it from the primary then.
+  if (await ensureDefaultOpenWorkMarketplace(input.context)) return withPrimaryReads(() => listSeededMarketplaces(input))
+  return listSeededMarketplaces(input)
+}
 
+async function listSeededMarketplaces(input: Parameters<typeof listMarketplaces>[0]) {
   const rows = await db
     .select()
     .from(MarketplaceTable)
@@ -3172,7 +3186,7 @@ export async function listMarketplaces(input: { context: PluginArchActorContext;
 async function ensureDefaultOpenWorkMarketplace(context: PluginArchActorContext) {
   const organizationId = context.organizationContext.organization.id
   if (await defaultOpenWorkMarketplaceSeedComplete(organizationId)) {
-    return
+    return false
   }
 
   await db.transaction(async (tx) => {
@@ -3204,6 +3218,7 @@ async function ensureDefaultOpenWorkMarketplace(context: PluginArchActorContext)
       marketplaceId: marketplace.id,
     })
   })
+  return true
 }
 
 async function defaultOpenWorkMarketplaceSeedComplete(organizationId: OrganizationId) {
@@ -3654,7 +3669,8 @@ export async function getMarketplaceDetail(context: PluginArchActorContext, mark
   return serializeMarketplace(row, memberships.length)
 }
 
-export async function createMarketplace(input: { context: PluginArchActorContext; description?: string | null; logoUrl?: string | null; name: string; externalKey?: string }) {
+/** `id`: reuse this id for the new row (config-blob imports; the caller checked it is free). */
+export async function createMarketplace(input: { context: PluginArchActorContext; description?: string | null; logoUrl?: string | null; name: string; externalKey?: string; id?: MarketplaceId }) {
   const now = new Date()
   const row = {
     externalKey: input.externalKey ?? null,
@@ -3662,7 +3678,7 @@ export async function createMarketplace(input: { context: PluginArchActorContext
     createdByOrgMembershipId: input.context.organizationContext.currentMember.id,
     deletedAt: null,
     description: normalizeOptionalString(input.description ?? undefined),
-    id: createDenTypeId("marketplace"),
+    id: input.id ?? createDenTypeId("marketplace"),
     logoUrl: normalizeOptionalString(input.logoUrl ?? undefined),
     name: input.name.trim(),
     organizationId: input.context.organizationContext.organization.id,
@@ -4053,6 +4069,10 @@ export async function disconnectConnectorAccount(input: { connectorAccountId: Co
     }
 
     if (instanceIds.length > 0) {
+      await tx.delete(ConnectorTargetReconcileTable).where(inArray(
+        ConnectorTargetReconcileTable.connectorTargetId,
+        tx.select({ id: ConnectorTargetTable.id }).from(ConnectorTargetTable).where(inArray(ConnectorTargetTable.connectorInstanceId, instanceIds)),
+      ))
       await tx.delete(ConnectorTargetTable).where(inArray(ConnectorTargetTable.connectorInstanceId, instanceIds))
       await tx.delete(ConnectorInstanceAccessGrantTable).where(inArray(ConnectorInstanceAccessGrantTable.connectorInstanceId, instanceIds))
       await tx.delete(ConnectorInstanceTable).where(inArray(ConnectorInstanceTable.id, instanceIds))
@@ -4100,7 +4120,7 @@ export async function listConnectorInstances(input: { connectorAccountId?: Conne
   return pageItems(filtered, input.cursor, input.limit)
 }
 
-export async function createConnectorInstance(input: { connectorAccountId: ConnectorAccountId; connectorType: ConnectorInstanceRow["connectorType"]; config?: Record<string, unknown>; context: PluginArchActorContext; name: string; remoteId?: string | null }) {
+export async function createConnectorInstance(input: { connectorAccountId: ConnectorAccountId; connectorType: ConnectorInstanceRow["connectorType"]; config?: Record<string, unknown>; context: PluginArchActorContext; id?: ConnectorInstanceId; name: string; remoteId?: string | null }) {
   const account = await getConnectorAccountRow(input.context.organizationContext.organization.id, input.connectorAccountId)
   if (!account) {
     throw new PluginArchRouteFailure(404, "connector_account_not_found", "Connector account not found.")
@@ -4111,7 +4131,7 @@ export async function createConnectorInstance(input: { connectorAccountId: Conne
     connectorType: input.connectorType,
     createdAt: now,
     createdByOrgMembershipId: input.context.organizationContext.currentMember.id,
-    id: createDenTypeId("connectorInstance"),
+    id: input.id ?? createDenTypeId("connectorInstance"),
     instanceConfigJson: input.config ?? null,
     lastSyncCursor: null,
     lastSyncStatus: null,
@@ -4531,6 +4551,10 @@ export async function removeConnectorInstance(input: { connectorInstanceId: Conn
       await tx.delete(ConnectorMappingTable).where(inArray(ConnectorMappingTable.id, mappingIds))
     }
 
+    await tx.delete(ConnectorTargetReconcileTable).where(inArray(
+      ConnectorTargetReconcileTable.connectorTargetId,
+      tx.select({ id: ConnectorTargetTable.id }).from(ConnectorTargetTable).where(eq(ConnectorTargetTable.connectorInstanceId, instance.id)),
+    ))
     await tx.delete(ConnectorTargetTable).where(eq(ConnectorTargetTable.connectorInstanceId, instance.id))
     await tx.delete(ConnectorInstanceAccessGrantTable).where(eq(ConnectorInstanceAccessGrantTable.connectorInstanceId, instance.id))
     await tx.delete(ConnectorInstanceTable).where(eq(ConnectorInstanceTable.id, instance.id))
@@ -5572,7 +5596,7 @@ async function derivePluginMcpRequirementAccess(input: {
   }
 }
 
-async function syncPluginMcpRequirementBindingAccess(row: PluginMcpRequirementBindingRow) {
+export async function syncPluginMcpRequirementBindingAccess(row: PluginMcpRequirementBindingRow) {
   const access = await derivePluginMcpRequirementAccess({
     configObjectId: row.configObjectId,
     organizationId: row.organizationId,
@@ -6730,6 +6754,7 @@ async function buildConnectorAutomationContext(input: { connectorInstance: Conne
         directRole: member.directRole,
         adminTeams: member.adminTeams,
         userId: member.userId,
+        openworkWeb: member.openworkWeb,
       },
       organization: {
         allowedEmailDomains: organization.allowedEmailDomains ?? null,
@@ -6817,7 +6842,12 @@ async function maybeAutoImportGithubConnectorInstance(input: {
   }
 }
 
-export async function executeGithubConnectorSyncEvent(input: { connectorSyncEventId: ConnectorSyncEventId }) {
+/** Runs on the primary: the worker just claimed the event, and the import reads back what it creates. */
+export function executeGithubConnectorSyncEvent(input: { connectorSyncEventId: ConnectorSyncEventId }) {
+  return withPrimaryReads(() => executeGithubConnectorSyncEventOnPrimary(input))
+}
+
+async function executeGithubConnectorSyncEventOnPrimary(input: { connectorSyncEventId: ConnectorSyncEventId }) {
   const eventRows = await db
     .select()
     .from(ConnectorSyncEventTable)
@@ -8399,7 +8429,8 @@ export async function enqueueGithubWebhookSync(input: {
       continue
     }
 
-    const existing = await db
+    // primary: dedupes webhook redeliveries that can arrive back to back.
+    const existing = await db.$primary
       .select({ id: ConnectorSyncEventTable.id })
       .from(ConnectorSyncEventTable)
       .where(and(

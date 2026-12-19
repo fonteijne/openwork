@@ -1,187 +1,285 @@
-import { useMemo } from "react";
-import { CalendarClock, ChevronLeft, FolderPlus, LayoutGrid, Megaphone, MessageSquarePlus, Search, Settings, SlidersHorizontal } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Folder, Mic, Search, Settings, SquareCheck, SquarePen, Sun, TriangleAlert } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { usePersonalBrain, useProject, useProjects, useStatus } from "~/backend/queries";
-import type { Project } from "~/backend/types";
+import { projectHasKey, useAllSessions, useShares, useStatus } from "~/backend/queries";
+import type { Chat, Project } from "~/backend/types";
 import { BrandMark } from "~/components/brand";
-import { ProjectIcon } from "~/components/project-icon";
-import { Button } from "~/components/ui/button";
+import { SessionStatusIcon, sessionGlyph, sessionGlyphWord, type SessionGlyph } from "~/components/session-status";
+import { IconButton } from "~/components/ui/icon-button";
 import { Skeleton } from "~/components/ui/misc";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
+import { useRecordingsToReview } from "~/features/recordings/model";
+import { sessionTitle } from "~/features/sessions/sessions-model";
+import { useTaskCount } from "~/features/tasks/model";
 import { cn } from "~/lib/cn";
-import { href, navigate, type Route } from "~/lib/router";
+import { href, isSessionRoute, type Route } from "~/lib/router";
+import { chord } from "~/lib/shortcuts";
 
-import { ChatList } from "../chat/chat-list";
+import { chatStatusWithShare, chatsWithOpenShare } from "../brain/share-model";
+import { useForYouCount } from "../home/visible";
+import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "./ui-store";
+import { useTrackUnread, useUnread } from "./unread";
+import { UserMenu } from "./user-menu";
 
-export const FOCUS_COMPOSER_EVENT = "bonzaiwork:focus-composer";
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-export const MOD = isMac ? "⌘" : "Ctrl";
+const t = copy.ui2.shell;
 
-function NavLink(props: { href: string; icon: React.ReactNode; label: string; active: boolean; trailing?: React.ReactNode }) {
+/** At most this many rows under "Recent sessions"; the rest is on `#/sessies` ("All"). */
+export const MAX_RECENT_SESSIONS = 8;
+
+/** Waiting and running sessions rise to the top of Recent sessions (design system SessionStatus); then the newest. */
+const RISE: Record<SessionGlyph, number> = { waiting: 0, running: 1, error: 2, ready: 2, idle: 2 };
+
+/**
+ * One 34px row (design system SidebarItem): a page icon or a session's status glyph, then the label. Hover is
+ * white at 55% on the shell; the open page is the white active chip. A count is a small amber tag: something
+ * waits there.
+ */
+function SidebarRow(props: {
+  href: string;
+  icon: ReactNode;
+  label: string;
+  active: boolean;
+  count?: number;
+  countLabel?: string;
+  trailing?: ReactNode;
+  srSuffix?: string;
+  title?: string;
+  testId?: string;
+}) {
+  const counted = Boolean(props.count) && props.countLabel;
   return (
     <a
       href={props.href}
       aria-current={props.active ? "page" : undefined}
+      aria-label={counted ? props.countLabel : undefined}
+      title={props.title}
+      data-testid={props.testId}
       className={cn(
-        "flex h-8 items-center gap-2.5 rounded-full px-3 text-sm text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground pointer-coarse:h-10 [&_svg]:size-4 [&_svg]:shrink-0",
-        props.active && "bg-background font-semibold text-foreground shadow-card",
+        "flex h-[34px] min-w-0 items-center gap-[9px] rounded-row border border-transparent px-2.5 text-nav text-ink-shell transition-colors duration-[130ms] hover:bg-shell-hover hover:text-ink pointer-coarse:h-11 [&>svg]:size-[15px] [&>svg]:shrink-0 [&>svg]:stroke-[1.75]",
+        props.active && "border-line bg-active-nav text-ink shadow-active-nav hover:bg-active-nav",
       )}
     >
       {props.icon}
-      <span className="min-w-0 flex-1 truncate">{props.label}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {props.label}
+        {/* Heard, not shown, and added to the name rather than replacing it. */}
+        {props.srSuffix ? <span className="sr-only">{props.srSuffix}</span> : null}
+      </span>
       {props.trailing}
+      {props.count ? (
+        <span aria-hidden="true" className="min-w-5 rounded-tag bg-waiting-soft px-1.5 text-center text-[11px] leading-5 font-bold text-waiting-ink tabular-nums">
+          {props.count}
+        </span>
+      ) : null}
     </a>
   );
 }
 
-function ProjectLink(props: { project: Project; active: boolean }) {
+/** "Pinned", "Recent sessions": 11px uppercase kicker ink, 22px above. */
+function SectionLabel(props: { children: ReactNode; action?: ReactNode; id: string }) {
   return (
-    <a
-      href={href({ name: "project", projectId: props.project.id, chatId: null })}
-      aria-current={props.active ? "page" : undefined}
-      className={cn(
-        "flex h-8 items-center gap-2.5 rounded-full px-2 text-sm text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground pointer-coarse:h-10",
-        props.active && "bg-background font-semibold text-foreground shadow-card",
-      )}
-    >
-      <ProjectIcon icon={props.project.icon} color={props.project.color} size="sm" />
-      <span className="min-w-0 flex-1 truncate">{props.project.name}</span>
-    </a>
+    <div className="mt-[22px] mb-1.5 flex h-5 items-center justify-between gap-2 ps-2.5 pe-1">
+      <h2 id={props.id} className="section-label">
+        {props.children}
+      </h2>
+      {props.action}
+    </div>
   );
 }
 
-function GlobalNav(props: { route: Route }) {
-  const projects = useProjects();
-  const setNewProject = useUi((state) => state.setNewProject);
-  const status = useStatus();
-  const personalId = usePersonalBrain()?.projectId ?? null;
-  const active = useMemo(() => (projects.data ?? []).filter((project) => !project.archivedAt || project.id === personalId).sort((a, b) => a.name.localeCompare(b.name, "nl")), [projects.data, personalId]);
-  // "Mijn brein" always heads the pinned list (brains plan §5.1).
-  const pinned = [...active.filter((project) => project.id === personalId), ...active.filter((project) => project.pinned && project.id !== personalId)];
-  const others = active.filter((project) => !project.pinned && project.id !== personalId);
+function SessionRows(props: { chats: readonly { chat: Chat; glyph: SessionGlyph }[]; activeChatId: string | null; pinned?: boolean }) {
   return (
     <>
-      <nav className="flex flex-col gap-px px-2 pt-1" aria-label={copy.appName}>
-        <NavLink href={href({ name: "projects" })} icon={<LayoutGrid />} label={copy.nav.projects} active={props.route.name === "projects"} />
-        <NavLink href={href({ name: "routines", routineId: null })} icon={<CalendarClock />} label={copy.nav.routines} active={props.route.name === "routines"} />
-        <NavLink href={href({ name: "settings" })} icon={<Settings />} label={copy.nav.settings} active={props.route.name === "settings"} />
-      </nav>
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {projects.isLoading ? (
-          <div className="flex flex-col gap-2 px-2 pt-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-        ) : (
-          <>
-            {pinned.length ? (
-              <div className="mb-3">
-                <p className="px-2.5 pb-1 text-xs font-medium text-subtle-foreground">{copy.nav.pinned}</p>
-                <div className="flex flex-col gap-px">
-                  {pinned.map((project) => (
-                    <ProjectLink key={project.id} project={project} active={false} />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {others.length ? (
-              <div>
-                <p className="px-2.5 pb-1 text-xs font-medium text-subtle-foreground">{copy.nav.projects}</p>
-                <div className="flex flex-col gap-px">
-                  {others.map((project) => (
-                    <ProjectLink key={project.id} project={project} active={false} />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
-      <div className="border-t border-border p-2">
-        <Button variant="ghost" className="w-full justify-start gap-2.5 px-2.5 text-muted-foreground hover:text-foreground" onClick={() => setNewProject(true)} disabled={status.data?.readOnly}>
-          <FolderPlus />
-          {copy.projects.new}
-        </Button>
-      </div>
+      {props.chats.map(({ chat, glyph }) => {
+        const active = chat.id === props.activeChatId;
+        return (
+          <li key={chat.id}>
+            <SidebarRow
+              href={href({ name: "project", projectId: chat.projectId, chatId: chat.id })}
+              icon={<SessionStatusIcon status={glyph} selected={active} />}
+              label={sessionTitle(chat)}
+              title={sessionGlyphWord(glyph) ?? undefined}
+              srSuffix={props.pinned ? t.pinnedSuffix : undefined}
+              active={active}
+            />
+          </li>
+        );
+      })}
     </>
   );
 }
 
-function ProjectNav(props: { projectId: string; route: Route }) {
-  const { project, isLoading } = useProject(props.projectId);
-  const activeChatId = props.route.name === "project" ? props.route.chatId : null;
-  return (
-    <>
-      <div className="px-2 pt-1">
-        <a
-          href={href({ name: "projects" })}
-          className="mb-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-subtle-foreground hover:bg-hover hover:text-foreground pointer-coarse:h-9"
-        >
-          <ChevronLeft className="size-3.5" />
-          {copy.nav.allProjects}
-        </a>
-        <a
-          href={href({ name: "project", projectId: props.projectId, chatId: null })}
-          className="flex items-center gap-2.5 rounded-full px-1.5 py-1.5 hover:bg-hover"
-        >
-          {project ? <ProjectIcon icon={project.icon} color={project.color} /> : <Skeleton className="size-7" />}
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{project?.name ?? (isLoading ? "" : "—")}</span>
-        </a>
-        <Button
-          variant="secondary"
-          className="mt-2 mb-2 w-full justify-start gap-2"
-          onClick={() => {
-            navigate({ name: "project", projectId: props.projectId, chatId: null });
-            window.setTimeout(() => window.dispatchEvent(new Event(FOCUS_COMPOSER_EVENT)), 30);
-          }}
-        >
-          <MessageSquarePlus />
-          {copy.chatList.newChat}
-        </Button>
-      </div>
-      <ChatList activeChatId={activeChatId} />
-      <div className="flex flex-col gap-px border-t border-border p-2">
-        <NavLink href={href({ name: "project-routines", projectId: props.projectId, routineId: null })} icon={<CalendarClock />} label={copy.nav.routines} active={props.route.name === "project-routines"} />
-        <NavLink href={href({ name: "project-settings", projectId: props.projectId, section: "general" })} icon={<SlidersHorizontal />} label={copy.settings.projectTitle} active={props.route.name === "project-settings"} />
-      </div>
-    </>
-  );
-}
-
+/**
+ * The 240px sidebar on the shell (design system: Shell, SidebarItem): the product name with search and a new
+ * session, the four places, what the person pinned (projects and sessions), the recent sessions, and at the foot
+ * Settings and the person's menu. The header shares the 52px horizon of the workspace header.
+ */
 export function Sidebar(props: { route: Route; projectId: string | null }) {
   const backend = useBackend();
+  const status = useStatus();
   const setPalette = useUi((state) => state.setPalette);
-  const setFeedback = useUi((state) => state.setFeedback);
+  const setNewChat = useUi((state) => state.setNewChat);
+  const { pinned: pinnedProjects, summaries, isLoading: projectsLoading } = useSidebarProjects();
+  const sessions = useAllSessions();
+  const forYou = useForYouCount();
+  const taskCount = useTaskCount();
+  const toReview = useRecordingsToReview();
+  const shares = useShares();
+  const waitingShares = useMemo(() => chatsWithOpenShare(shares.data ?? []), [shares.data]);
+  const unread = useUnread((state) => state.done);
+  const { route } = props;
+  const activeChatId = isSessionRoute(route) ? route.chatId : null;
+  useTrackUnread(sessions.data, activeChatId);
+
+  const { pinnedSessions, recent } = useMemo(() => {
+    const live = (sessions.data ?? [])
+      .filter((chat) => !chat.archived)
+      .map((chat) => ({ chat, glyph: sessionGlyph(chatStatusWithShare(chat, waitingShares), unread.has(chat.id)) }));
+    const unpinned = live.filter((entry) => !entry.chat.pinned);
+    return {
+      pinnedSessions: live.filter((entry) => entry.chat.pinned),
+      // Stable within a rank: the list is already newest first.
+      recent: unpinned
+        .map((entry, index) => ({ entry, index }))
+        .sort((a, b) => RISE[a.entry.glyph] - RISE[b.entry.glyph] || a.index - b.index)
+        .map(({ entry }) => entry)
+        .slice(0, MAX_RECENT_SESSIONS),
+    };
+  }, [sessions.data, waitingShares, unread]);
+
+  const projectRow = (project: Project) => {
+    // The project's own pages (its home and tabs); inside one of its sessions, that session's row is the open one.
+    const open = props.projectId === project.id && !isSessionRoute(route) && route.name !== "new-session";
+    const chip = projectChipStatus(projectHasKey(status.data, project), summaries.get(project.id));
+    const glyph: SessionGlyph | null = chip === "running" ? "running" : chip === "waiting" ? "waiting" : chip === "failed" ? "error" : null;
+    return (
+      <li key={project.id}>
+        <SidebarRow
+          href={href({ name: "project", projectId: project.id, chatId: null })}
+          icon={<Folder />}
+          label={project.name}
+          active={open}
+          trailing={glyph ? <SessionStatusIcon status={glyph} /> : null}
+        />
+      </li>
+    );
+  };
+
+  const hasPinned = pinnedProjects.length > 0 || pinnedSessions.length > 0;
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <div className="flex h-12 shrink-0 items-center gap-2 px-3 pt-[env(safe-area-inset-top)]" data-titlebar="sidebar">
-        <a href={href({ name: "projects" })} className="flex min-w-0 items-center gap-2 rounded-full py-1 pe-1.5" aria-label={copy.appName}>
-          <BrandMark />
-          <span className="truncate text-sm font-semibold tracking-tight text-foreground">{copy.appName}</span>
+    <div className="flex h-full min-h-0 flex-col bg-shell">
+      <div className="flex h-[52px] shrink-0 items-center gap-2 ps-4 pe-3">
+        <a href={href({ name: "home" })} className="flex min-w-0 shrink-0 items-center gap-[7px] rounded-[8px] py-1 pe-1" aria-label={t.home}>
+          <BrandMark className="size-[18px] rounded-[5px]" />
+          <span className="text-[15px] font-bold tracking-[-0.01em] text-ink">{copy.appName}</span>
         </a>
         {backend.mode === "demo" ? (
           <Tooltip label={copy.boot.demoHint} side="bottom">
-            <span tabIndex={0} className="rounded-full bg-electric-3 px-2 py-px text-[11px] font-semibold text-electric-11">
+            <span tabIndex={0} className="rounded-tag bg-field px-1.5 py-px text-[11px] font-semibold text-ink-muted">
               {copy.boot.demoBadge}
             </span>
           </Tooltip>
         ) : null}
         <div className="flex-1" />
-        <Tooltip label={copy.nav.searchHint} shortcut={`${MOD} K`} side="bottom">
-          <Button variant="quiet" size="icon-sm" aria-label={copy.nav.search} onClick={() => setPalette(true)}>
+        <Tooltip label={copy.nav.searchHint} shortcut={chord("search")} side="bottom">
+          <IconButton variant="chrome" label={t.search} onClick={() => setPalette(true)}>
             <Search />
-          </Button>
+          </IconButton>
+        </Tooltip>
+        <Tooltip label={t.newSession} shortcut={chord("newChat")} side="bottom">
+          <IconButton
+            variant="chrome"
+            label={t.newSession}
+            pressed={route.name === "new-session"}
+            className={route.name === "new-session" ? "text-accent" : undefined}
+            onClick={() => setNewChat(true, props.projectId)}
+            data-testid="sidebar-new-chat"
+          >
+            <SquarePen />
+          </IconButton>
         </Tooltip>
       </div>
-      {props.projectId ? <ProjectNav projectId={props.projectId} route={props.route} /> : <GlobalNav route={props.route} />}
-      <div className="px-2 pb-2">
-        <Button variant="ghost" className="w-full justify-start gap-2.5 px-2.5 text-muted-foreground hover:text-foreground" onClick={() => setFeedback(true)}>
-          <Megaphone />
-          {copy.feedback.open}
-        </Button>
+
+      {/* The list fades out above the foot, so a row cut off there reads as "more below". */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
+        <nav className="flex flex-col gap-0.5 pt-2.5" aria-label={t.navLabel}>
+          <SidebarRow href={href({ name: "home" })} icon={<Sun />} label={t.forYou} active={route.name === "home"} count={forYou} countLabel={t.forYouBadge(forYou)} />
+          <SidebarRow href={href({ name: "tasks" })} icon={<SquareCheck />} label={t.tasks} active={route.name === "tasks"} count={taskCount} countLabel={t.tasksBadge(taskCount)} />
+          <SidebarRow href={href({ name: "projects" })} icon={<Folder />} label={t.projects} active={route.name === "projects"} />
+          <SidebarRow
+            href={href({ name: "recordings" })}
+            icon={<Mic />}
+            label={t.recordings}
+            active={route.name === "recordings" || route.name === "recording"}
+            count={toReview}
+            countLabel={t.recordingsBadge(toReview)}
+          />
+        </nav>
+
+        {hasPinned ? (
+          <section aria-labelledby="sidebar-pinned">
+            <SectionLabel id="sidebar-pinned">{t.pinned}</SectionLabel>
+            <ul className="flex flex-col gap-0.5">
+              {pinnedProjects.map(projectRow)}
+              <SessionRows chats={pinnedSessions} activeChatId={activeChatId} pinned />
+            </ul>
+          </section>
+        ) : null}
+
+        <section aria-labelledby="sidebar-recent">
+          <SectionLabel
+            id="sidebar-recent"
+            action={
+              <a
+                href={href({ name: "sessions" })}
+                title={t.allSessionsLabel}
+                aria-current={route.name === "sessions" ? "page" : undefined}
+                className={cn(
+                  "rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-kicker hover:bg-shell-hover hover:text-ink",
+                  route.name === "sessions" && "bg-active-nav text-ink shadow-active-nav",
+                )}
+              >
+                {t.allSessions}
+              </a>
+            }
+          >
+            {t.recentSessions}
+          </SectionLabel>
+          {sessions.isLoading || (projectsLoading && !sessions.data) ? (
+            <div className="flex flex-col gap-3 px-2.5 pt-2" aria-busy="true">
+              <Skeleton className="h-3.5 w-40" />
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3.5 w-36" />
+            </div>
+          ) : sessions.isError ? (
+            <p className="px-2.5 py-1.5 text-caption text-ink-muted">{t.sessionsFailed}</p>
+          ) : recent.length === 0 ? (
+            <p className="px-2.5 py-1.5 text-caption text-ink-kicker">{t.noRecentSessions}</p>
+          ) : (
+            <ul className="flex flex-col gap-0.5">
+              <SessionRows chats={recent} activeChatId={activeChatId} />
+            </ul>
+          )}
+          {sessions.failedProjectIds.length > 0 && !sessions.isError ? (
+            <a
+              href={href({ name: "sessions" })}
+              aria-label={t.sessionsPartialLabel}
+              className="mt-1 flex items-center gap-2 rounded-row px-2.5 py-1.5 text-caption text-ink-muted hover:bg-shell-hover hover:text-ink"
+            >
+              <TriangleAlert className="size-3.5 shrink-0 text-waiting" aria-hidden="true" />
+              <span className="min-w-0 truncate">{t.sessionsPartial}</span>
+            </a>
+          ) : null}
+        </section>
+      </div>
+
+      <div className="flex shrink-0 flex-col gap-0.5 px-4 pt-1 pb-3">
+        <SidebarRow href={href({ name: "settings" })} icon={<Settings />} label={t.settings} active={route.name === "settings"} />
+        <UserMenu />
       </div>
     </div>
   );

@@ -84,6 +84,12 @@ async function toolNames(token: string, options: Parameters<typeof rpc>[3] = {})
   return list(field(listed.result, "tools")).map((tool) => String(tool.name))
 }
 
+/** Only the full view lists connection_status; both views list search_capabilities. */
+async function searchView(token: string, options: Parameters<typeof rpc>[3] = {}): Promise<boolean> {
+  const names = await toolNames(token, options)
+  return names.includes("search_capabilities") && !names.includes("connection_status")
+}
+
 function resultText(result: unknown): string {
   return list(field(result, "content")).map((part) => String(part.text ?? "")).join("\n")
 }
@@ -102,30 +108,34 @@ test("with the flag off, neither the override nor a known client changes Connect
   }
 })
 
-test("one flag switches Desktop and Claude Code off, on and off at the unchanged URL", async () => {
+test("one flag switches Claude Code off, on and off at the unchanged URL, while OpenWork's own engine keeps search", async () => {
+  // The member tokens are minted for OpenWork, like Desktop's, so OpenCode's name here is OpenWork's own engine.
   const desktop = { clientInfo: { name: "opencode", version: "2.0.26" } }
+  const claude = { clientInfo: { name: "claude-code", version: "2" } }
   for (const enabled of [false, true, false]) {
     const rollout = await den.setFeature(orgId, "connectStandardTools", enabled)
     assert.ok(rollout.status < 300, summary(rollout))
-    const names = await toolNames(rileyToken, desktop)
+    const names = await toolNames(rileyToken, claude)
     assert.equal(names.includes("status_board.read_status"), enabled, names.join(","))
-    assert.equal(names.includes("search_capabilities"), !enabled)
-    assert.equal(names.includes("execute_capability"), !enabled)
+    // Both views search: the full view for what has no tool of its own.
+    assert.ok(names.includes("search_capabilities") && names.includes("execute_capability"), names.join(","))
     assert.ok(!names.includes("status_board.reset_status"), "disabled tools stay hidden")
     assert.ok((await toolNames(rileyToken)).includes("search_capabilities"), "legacy probes stay compatible")
-    const claude = await toolNames(rileyToken, { clientInfo: { name: "claude-code", version: "2" } })
-    assert.deepEqual(claude, names, "supported clients follow the same rollout")
-    const direct = await rpc(rileyToken, "tools/call", { name: "status_board.read_status", arguments: {} }, desktop)
+    const own = await toolNames(rileyToken, desktop)
+    assert.ok(own.includes("search_capabilities") && own.includes("execute_capability"), own.join(","))
+    assert.ok(!own.some((name) => name.startsWith("status_board.")), "OpenWork's own engine keeps capability search")
+    const direct = await rpc(rileyToken, "tools/call", { name: "status_board.read_status", arguments: {} }, claude)
     if (!enabled) {
       assert.ok(direct.error !== undefined || field(direct.result, "isError") === true)
       continue
     }
     assert.notEqual(field(direct.result, "isError"), true, JSON.stringify(direct))
     assert.equal(resultText(direct.result), PROOF)
-    assert.ok((await toolNames(rileyToken, { ...desktop, query: "?tools=search" })).includes("search_capabilities"))
-    assert.ok(!(await toolNames(samToken, desktop)).some((name) => name.startsWith("status_board.")))
+    assert.ok((await toolNames(rileyToken, { ...desktop, query: "?tools=full" })).includes("status_board.read_status"), "OpenWork can opt in explicitly")
+    assert.ok(await searchView(rileyToken, { ...claude, query: "?tools=search" }))
+    assert.ok(!(await toolNames(samToken, claude)).some((name) => name.startsWith("status_board.")))
     for (const [token, name] of [[samToken, "status_board.read_status"], [rileyToken, "status_board.reset_status"]]) {
-      const denied = await rpc(token, "tools/call", { name, arguments: {} }, desktop)
+      const denied = await rpc(token, "tools/call", { name, arguments: {} }, claude)
       assert.ok(denied.error !== undefined || field(denied.result, "isError") === true)
       assert.doesNotMatch(JSON.stringify(denied), new RegExp(PROOF))
     }
@@ -140,12 +150,12 @@ test("the existing member allowlist controls tools and schemas, and cannot bypas
     body: { capabilities: { connectStandardTools: value } },
   })
   const killed = (value: boolean) => den.request(admin, "PUT", "/v1/admin/features/connectStandardTools", { body: { killed: value } })
-  const options = { clientInfo: { name: "opencode", version: "2.0.26" } }
+  const options = { clientInfo: { name: "claude-code", version: "2" } }
   try {
     const allowed = await change(true)
     assert.equal(allowed.status, 200, summary(allowed))
     assert.ok((await toolNames(rileyToken, options)).includes("status_board.read_status"))
-    assert.ok((await toolNames(samToken, options)).includes("search_capabilities"), "a member override never enables peers")
+    assert.ok(await searchView(samToken, options), "a member override never enables peers")
     // Even legacy clients use the same member-resolved flag for their schemas.
     const schemaProperties = async (token: string) => {
       const listed = await rpc(token, "tools/list", {})
@@ -156,15 +166,15 @@ test("the existing member allowlist controls tools and schemas, and cannot bypas
     assert.equal(await schemaProperties(samToken), undefined)
     const kill = await killed(true)
     assert.equal(kill.status, 200, summary(kill))
-    assert.ok((await toolNames(rileyToken, { ...options, query: "?tools=full" })).includes("search_capabilities"))
+    assert.ok(await searchView(rileyToken, { ...options, query: "?tools=full" }))
     assert.equal(await schemaProperties(rileyToken), undefined)
     assert.equal((await killed(false)).status, 200)
     assert.equal((await change(null)).status, 200)
-    assert.ok((await toolNames(rileyToken, options)).includes("search_capabilities"), "reset inherits the org's disabled flag")
+    assert.ok(await searchView(rileyToken, options), "reset inherits the org's disabled flag")
     assert.equal((await den.setFeature(orgId, "connectStandardTools", true)).status, 200)
     assert.equal((await change(false)).status, 200)
-    assert.ok((await toolNames(rileyToken, options)).includes("search_capabilities"))
-    assert.ok(!(await toolNames(samToken, options)).includes("search_capabilities"), "explicit member off does not disable peers")
+    assert.ok(await searchView(rileyToken, options))
+    assert.ok(!(await searchView(samToken, options)), "explicit member off does not disable peers")
   } finally {
     assert.equal((await killed(false)).status, 200)
     assert.equal((await change(null)).status, 200)
@@ -221,14 +231,23 @@ test("with the flag on, the full view lists only granted, enabled tools and runs
   const claude = await toolNames(rileyToken, { clientInfo: { name: "claude-code", version: "2" } })
   assert.ok(claude.includes("status_board.read_status"), claude.join(","))
   assert.ok(!claude.includes("status_board.reset_status"), "a tool the policy disables is never listed")
-  assert.ok(!claude.includes("search_capabilities") && !claude.includes("execute_capability"))
   assert.ok(claude.includes("connection_status") && claude.includes("get_skill"))
-  // OpenWork's own role-gated API stays in the search view, except the key request connection cards name.
+  // OpenWork's own role-gated API has no tools, except the key request connection cards name: it stays in search.
   assert.deepEqual(claude.filter((name) => name.startsWith("den.")), ["den.postMcpConnectionsCredentialPrompt"])
-  assert.ok((await toolNames(rileyToken, { clientInfo: { name: "cursor", version: "1" } })).includes("search_capabilities"))
-  assert.ok((await toolNames(rileyToken)).includes("search_capabilities"))
+  assert.ok(claude.includes("search_capabilities") && claude.includes("execute_capability"), claude.join(","))
+  const fullView = { clientInfo: { name: "claude-code", version: "2" } }
+  const matchNames = (result: unknown) => list(field(result, "structuredContent", "matches")).map((entry) => String(entry.name))
+  const ownOperations = await rpc(rileyToken, "tools/call", { name: "search_capabilities", arguments: { query: "list organization members", type: "api" } }, fullView)
+  assert.ok(matchNames(ownOperations.result).length > 0, JSON.stringify(ownOperations))
+  // Search leaves out what is a tool, except when the person asks to connect.
+  const searched = await rpc(rileyToken, "tools/call", { name: "search_capabilities", arguments: { query: "status page" } }, fullView)
+  assert.deepEqual(matchNames(searched.result).filter((name) => name.startsWith(`mcp:${connectionId}:`)), [], JSON.stringify(searched))
+  const connect = await rpc(rileyToken, "tools/call", { name: "search_capabilities", arguments: { query: "status board", intent: "connect" } }, fullView)
+  assert.ok(matchNames(connect.result).some((name) => name.startsWith(`mcp:${connectionId}:`)), JSON.stringify(connect))
+  assert.ok(await searchView(rileyToken, { clientInfo: { name: "cursor", version: "1" } }))
+  assert.ok(await searchView(rileyToken))
   assert.deepEqual(await toolNames(rileyToken, { query: "?tools=full" }), claude)
-  assert.ok((await toolNames(rileyToken, { query: "?tools=search", clientInfo: { name: "claude-code", version: "2" } })).includes("search_capabilities"))
+  assert.ok(await searchView(rileyToken, { query: "?tools=search", clientInfo: { name: "claude-code", version: "2" } }))
   const again = await toolNames(rileyToken, { clientInfo: { name: "claude-code", version: "2" } })
   assert.deepEqual(again, claude, "the same request lists the same tools in the same order")
 
@@ -260,4 +279,41 @@ test("with the flag on, the full view lists only granted, enabled tools and runs
   assert.notEqual(field(prepared.result, "isError"), true, JSON.stringify(prepared))
   const bound = list(field(prepared.result, "structuredContent", "tools"))
   assert.deepEqual(bound.map((tool) => tool.capability), [`mcp:${connectionId}:read_status`])
+})
+
+test("on its own flag, OpenWork's engine gets a tool per action, search for the rest and a service directory", async () => {
+  // The member tokens are minted for OpenWork, like Desktop's, so OpenCode's name here is OpenWork's own engine.
+  const engine = { clientInfo: { name: "opencode", version: "2.0.26" } }
+  const claude = { clientInfo: { name: "claude-code", version: "2" } }
+  assert.ok((await den.setFeature(orgId, "connectStandardTools", false)).status < 300)
+  try {
+    const rollout = await den.setFeature(orgId, "connectEngineTools", true)
+    assert.ok(rollout.status < 300, summary(rollout))
+    const names = await toolNames(rileyToken, engine)
+    assert.ok(names.includes("status_board.read_status") && !names.includes("status_board.reset_status"), names.join(","))
+    assert.ok(names.includes("search_capabilities") && names.includes("execute_capability") && names.includes("connection_status"), names.join(","))
+    // Every other client follows connectStandardTools, which is off.
+    const others = await toolNames(rileyToken, claude)
+    assert.ok(others.includes("search_capabilities") && !others.some((name) => name.startsWith("status_board.")), others.join(","))
+
+    const direct = await rpc(rileyToken, "tools/call", { name: "status_board.read_status", arguments: {} }, engine)
+    assert.notEqual(field(direct.result, "isError"), true, JSON.stringify(direct))
+    assert.equal(resultText(direct.result), PROOF)
+
+    // Search leaves out what is a tool, except when the person asks to connect.
+    const connectionMatches = (result: unknown) => list(field(result, "structuredContent", "matches"))
+      .filter((entry) => String(entry.name).startsWith(`mcp:${connectionId}:`))
+    const searched = await rpc(rileyToken, "tools/call", { name: "search_capabilities", arguments: { query: "status page" } }, engine)
+    assert.deepEqual(connectionMatches(searched.result), [], JSON.stringify(searched))
+    const connect = await rpc(rileyToken, "tools/call", { name: "search_capabilities", arguments: { query: "status board", intent: "connect" } }, engine)
+    assert.ok(connectionMatches(connect.result).length > 0, JSON.stringify(connect))
+
+    // The instructions name the service by the prefix the engine shows its tools with.
+    const discovered = await rpc(rileyToken, "server/discover", {}, engine)
+    assert.match(String(field(discovered.result, "instructions")), /\n- status_board_: Status Board/)
+  } finally {
+    assert.ok((await den.setFeature(orgId, "connectEngineTools", false)).status < 300)
+  }
+  const off = await toolNames(rileyToken, engine)
+  assert.ok(off.includes("search_capabilities") && !off.some((name) => name.startsWith("status_board.")), "off restores capability search")
 })

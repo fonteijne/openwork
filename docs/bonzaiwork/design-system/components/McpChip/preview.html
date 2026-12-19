@@ -1,0 +1,18 @@
+<!-- @dsCard group="Composer" height=120 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>McpChip — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row', style:{paddingTop:40}},
+  h(B.McpChip, {name:'mymind', state:'disconnected', popOpen:true}),
+  h(B.McpChip, {name:'Figma', state:'connected'}),
+  h(B.McpChip, {name:'Slack', state:'off'}),
+  h(B.McpChip, {name:'Outlook', state:'connecting'}))
+  );
+</script>
+</body>
+</html>

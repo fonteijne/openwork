@@ -5,11 +5,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { createMcpAppInputSchema, prepareMcpAppInputSchema, readMcpAppInputSchema, updateMcpAppInputSchema } from "@openwork/types/mcp-app"
 import { z } from "zod"
-import { BUILD_AN_APP_SKILL_SOURCE } from "../src/mcp/build-an-app-skill.js"
+import { buildAnAppSkillSource } from "../src/mcp/build-an-app-skill.js"
 import { appAuthoringStarter } from "../src/mcp/app-authoring-starter.js"
 
 import { registerAppBuilderTools } from "../src/mcp/app-builder-tools.js"
 import { buildMarketplaceCapabilityName } from "../src/mcp/marketplace-capability-name.js"
+
+const BUILD_AN_APP_SKILL_SOURCE = buildAnAppSkillSource("codemode-js")
 
 const jsonSchema = z.object({
   description: z.string().optional(),
@@ -27,17 +29,13 @@ function assertDescriptions(value: unknown, path: string) {
   if (schema.items) assertDescriptions(schema.items, `${path}[]`)
 }
 
-test("App preparation lists built-in libraries only for an editor who has them", () => {
+test("App preparation lists built-in libraries", () => {
   const input = { title: "Procedural scene" }
-  const off = appAuthoringStarter(input, [])
-  const on = appAuthoringStarter(input, [], { libraries: true })
-  assert.deepEqual(on.nextSteps.slice(0, -1), off.nextSteps)
-  assert.doesNotMatch(off.nextSteps.join("\n"), /built-in libraries/i)
+  const on = appAuthoringStarter(input, [])
   for (const specifier of ["lucide-react", "recharts", "motion/react", "three/addons/controls/OrbitControls.js"]) {
     assert.match(on.nextSteps.at(-1) ?? "", new RegExp(`"${specifier}"|${specifier} for`))
   }
   assert.match(on.nextSteps.at(-1) ?? "", /<svg>/)
-  assert.equal(on.starter.reactSource, off.starter.reactSource)
   assert.match(BUILD_AN_APP_SKILL_SOURCE, /When prepare_app's nextSteps lists built-in libraries, import only those/)
 })
 
@@ -97,6 +95,19 @@ test("App builder metadata describes all inputs and keeps create_app concise", a
     assert.match(BUILD_AN_APP_SKILL_SOURCE, /openwork\/result-cache/)
     assert.match(BUILD_AN_APP_SKILL_SOURCE, /one such call per click/)
     assert.match(BUILD_AN_APP_SKILL_SOURCE, /app\.revisionId/)
+    assert.match(BUILD_AN_APP_SKILL_SOURCE, /first load comes before everything else/)
+    assert.match(BUILD_AN_APP_SKILL_SOURCE, /compare executedAt with fetchedAt/)
+    assert.match(BUILD_AN_APP_SKILL_SOURCE, /Promise\.all\(ids\.map\(\(id\) => tools\.x\.y\(\{ id \}\)\)\)/)
+    assert.match(BUILD_AN_APP_SKILL_SOURCE, /Async helpers run side by side/)
+    assert.doesNotMatch(BUILD_AN_APP_SKILL_SOURCE, /one at a time even inside Promise\.all|one page of each per round/)
+    assert.match(BUILD_AN_APP_SKILL_SOURCE, /or an async forEach, filter, or reduce callback, runs one item at a time/)
+    // Standard JavaScript never awaits those callbacks. Only that sentence differs;
+    // the language rules are execute_capability_script's alone.
+    const standardSkill = buildAnAppSkillSource("ecmascript")
+    assert.match(standardSkill, /forEach, filter, and reduce never await an async callback, so pass async callbacks only to map/)
+    const oldLines = BUILD_AN_APP_SKILL_SOURCE.split("\n")
+    assert.deepEqual(standardSkill.split("\n").filter((line, index) => line !== oldLines[index]).length, 1)
+    assert.doesNotMatch(standardSkill, /TypeScript|Await every call/)
   } finally {
     await client.close()
     await server.close()

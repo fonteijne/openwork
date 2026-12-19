@@ -9,9 +9,11 @@ import { Button } from "~/components/ui/button";
 import { Field, Textarea } from "~/components/ui/field";
 import { Dialog } from "~/components/ui/overlay";
 import { Switch } from "~/components/ui/switch";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
+import { errorText } from "~/lib/errors";
 import { recentErrors } from "~/lib/recent-errors";
 import { useRoute } from "~/lib/router";
 
@@ -121,7 +123,7 @@ export function FeedbackDialog(props: { open: boolean; onOpenChange: (open: bool
     setScreenshot(true);
     setFolder(null);
     setSaveFailed(false);
-    const notes = [`BonzaiWork ${__APP_VERSION__}, scherm: ${routeName}`, ...(recentErrors().length ? ["Laatste fouten in de app:", ...recentErrors()] : [])].join("\n");
+    const notes = [copy.feedback.notesHead(__APP_VERSION__, routeName), ...(recentErrors().length ? [copy.feedback.recentErrors, ...recentErrors()] : [])].join("\n");
     const patience = window.setTimeout(() => current && setPhase((value) => (value === "collecting" ? "editing" : value)), COLLECT_PATIENCE_MS);
     void backend.feedback
       .collect(notes)
@@ -164,6 +166,9 @@ export function FeedbackDialog(props: { open: boolean; onOpenChange: (open: bool
       await openGithub();
       toast(copy.feedback.opened);
       props.onOpenChange(false);
+    } catch (failure) {
+      // The browser did not open GitHub: say so and keep the dialog with the message.
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

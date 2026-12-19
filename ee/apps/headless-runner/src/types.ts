@@ -46,6 +46,8 @@ export type ToolSpec = {
   name: string
   description: string
   inputSchema: Record<string, unknown>
+  /** Its server says it only reads (MCP `readOnlyHint`): calls to it may run at the same time. Never sent to the model. */
+  readOnly?: boolean
 }
 
 export type ToolImage = { mediaType: string; data: string }
@@ -132,12 +134,14 @@ export type SessionComputer = {
   /** The snapshot new computers boot from, for logs. */
   image: string
   desktopTools?: ToolSpec[]
-  desktopRun?(sessionId: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult>
+  desktopRun?(sessionId: string, input: Record<string, unknown>, signal?: AbortSignal, policy?: { browserRecovery: boolean }): Promise<ToolResult>
   /** Desktop failures may carry `desktopCode` (`desktop_outdated`, `desktop_unresponsive`, `desktop_updating`), which the runner reports as its error code. */
   desktopViewer?(sessionId: string, input: { view: "browser" | "computer"; control: boolean; origin: string }): Promise<{ state: "paused" } | { state: "connected"; url: string; expiresAt: number; paused: boolean }>
   browserDemonstration?(sessionId: string, command: import("@openwork/types/browser-demonstration").DemonstrationCommand): Promise<import("@openwork/types/browser-demonstration").DemonstrationReply>
   desktopAction?(sessionId: string, action: "continue" | "pause" | "resume" | "rebuild"): Promise<{ ok: boolean }>
   run(sessionId: string, name: string, input: Record<string, unknown>): Promise<ToolResult>
+  /** Whether this conversation has a computer here at all (see computer-route.ts); unset means every conversation does. */
+  available?(sessionId: string): boolean
   known(sessionId: string): boolean
   prewarm(sessionId: string): void
   release(sessionId: string): void

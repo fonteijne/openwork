@@ -9,15 +9,13 @@ import { getRequestError, requestJson } from "../../_lib/den-flow";
 import { useDenFlow } from "../../_providers/den-flow-provider";
 import {
   getLibraryPluginShareRoute,
-  getLibraryPluginSkillRoute,
   getLibraryRoute,
   getOrgAccessFlags,
   getPluginDetailsRoute,
-  getPluginSkillRoute,
   getPluginsRoute,
-  orgFeatureEnabled,
 } from "../../_lib/den-org";
 import { useOrgDashboard } from "../_providers/org-dashboard-provider";
+import { useFeatureIntro, useFeatureIntroRuntime } from "../_features/feature-intros";
 import { type AccessDraft, accessAddedToast, ownedAccessStatus } from "./access-summary";
 import { useDenToast } from "./den-toast";
 import { formatAddedDate } from "./item-dates";
@@ -31,6 +29,7 @@ import { receivedStatus } from "./library-view";
 import { usePluginAccess } from "./plugin-access-data";
 import { type DenPlugin, pluginQueryKeys, usePlugin } from "./plugin-data";
 import { PluginPageSkeleton } from "./plugin-skeletons";
+import { pluginSharedBeyondOwnerWithCollections, usePluginCollectionGrants } from "./plugins-intro-facts";
 import { WhoCanUseIt } from "./who-can-use-it";
 import { SkillPreview, skillTitle } from "./skill-preview";
 export { skillTitle } from "./skill-preview";
@@ -43,15 +42,9 @@ export function pluginChatDeepLink(plugin: Pick<DenPlugin, "name">): string {
 export function WhatsInside({
   plugin,
   appMcpServersEnabled = false,
-  skillPreviews = false,
-  skillHref,
 }: {
   plugin: DenPlugin;
   appMcpServersEnabled?: boolean;
-  /** Skills expand inline (libraryConnectorNavigation); takes precedence over skillHref. */
-  skillPreviews?: boolean;
-  /** Opens a skill's own page; omitted rows stay plain text. */
-  skillHref?: (skillId: string) => string;
 }) {
   const rows = [
     ...plugin.authoredApps.map((app) => ({
@@ -68,7 +61,6 @@ export function WhatsInside({
       title: skillTitle(skill.name),
       description: skill.description,
       kind: "Skill",
-      href: skillHref?.(skill.id),
     })),
     ...plugin.mcps.map((mcp) => ({
       key: `mcp:${mcp.id}`,
@@ -91,7 +83,7 @@ export function WhatsInside({
       <ItemPanel>
         {rows.length === 0 ? <p className="px-5 py-4 text-[13px] text-gray-500">Nothing inside yet.</p> : null}
         {rows.map((row) => {
-          const skill = skillPreviews ? plugin.skills.find((entry) => row.key === `skill:${entry.id}`) : undefined;
+          const skill = plugin.skills.find((entry) => row.key === `skill:${entry.id}`);
           return skill ? <SkillPreview key={row.key} skill={skill} /> : (
             <ItemRow compact key={row.key} logo={row.logo} title={row.title} description={row.description || undefined} href={"href" in row && typeof row.href === "string" ? row.href : undefined} action={<span className="text-[12px] text-gray-500">{row.kind}</span>} />
           );
@@ -158,6 +150,20 @@ function PluginPage({ pluginId, mode, libraryItems }: { pluginId: string; mode: 
   const [savingAccess, setSavingAccess] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
   const back = mode === "admin" ? { href: getPluginsRoute(orgSlug), label: "Plugins" } : { href: getLibraryRoute(orgSlug), label: "My Library" };
+  // Feature intros (flag `featureIntros`): on Manage, a banner while nobody besides its owner can use this plugin,
+  // directly or through a collection it's in.
+  const introsEnabled = useFeatureIntroRuntime().enabled;
+  const collectionGrants = usePluginCollectionGrants(
+    (plugin.data?.marketplaces ?? []).map((collection) => collection.id),
+    introsEnabled && mode === "admin" && Boolean(plugin.data),
+  );
+  const accessIntro = useFeatureIntro("plugins.access", mode === "admin" && plugin.data && access.data && collectionGrants && orgContext ? {
+    // This plugin exists, so the section is set up.
+    plugins: 1,
+    sharedBeyondOwner: pluginSharedBeyondOwnerWithCollections(draftFromPluginGrants(access.data), plugin.data.createdByOrgMembershipId, collectionGrants),
+    canEditAccess: plugin.data.createdByOrgMembershipId === orgContext.currentMember.id
+      || getOrgAccessFlags(orgContext.currentMember.role, orgContext.currentMember.isOwner, orgContext.currentMember.permissions).canManageAllShared,
+  } : null);
 
   if (plugin.isLoading) {
     return <PluginPageSkeleton back={back} mode={mode} compact />;
@@ -252,8 +258,10 @@ function PluginPage({ pluginId, mode, libraryItems }: { pluginId: string; mode: 
         )}
       />
 
+      {accessIntro.size === "banner" ? accessIntro.element : null}
+
       {mode === "admin" && orgContext && draft ? (
-        <section className="flex flex-col gap-2.5">
+        <section id="who-can-use-it" className="flex scroll-mt-6 flex-col gap-2.5">
           <SectionTitle title="Who can use it" />
           <WhoCanUseIt
             value={draft}
@@ -274,8 +282,6 @@ function PluginPage({ pluginId, mode, libraryItems }: { pluginId: string; mode: 
       <WhatsInside
         plugin={data}
         appMcpServersEnabled={orgContext?.capabilities.appMcpServers === true}
-        skillPreviews={orgFeatureEnabled(orgContext, "libraryConnectorNavigation")}
-        skillHref={(skillId) => mode === "admin" ? getPluginSkillRoute(orgSlug, pluginId, skillId) : getLibraryPluginSkillRoute(orgSlug, pluginId, skillId)}
       />
       <AppMcpServers plugin={data} />
 

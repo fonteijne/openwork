@@ -2,9 +2,11 @@ import { cloudComputerCall, cloudComputerFor, cloudComputerJson, startCloudCompu
 import { createV2SessionHomes, nativeSession, nativeSessionDirectory } from "./opencode-v2-session-home.js";
 import { createNativeCloudMcpResolver, createRoutedCloudMcpRegistrar } from "./cloud-mcp-v2.js";
 import { managedDesktopPolicy } from "./managed-desktop-policy.js";
+import { readHostResponse } from "./host-response.js";
 import { createTaskRecovery, setTaskRecovery } from "./task-recovery.js";
 import { managedPolicyActionSchema } from "./managed-policy-rules.js";
-import { enterEngineMutation } from "./engine-switch-fence.js";
+import { enterEngineMutation, withEngineSwitchFence } from "./engine-switch-fence.js";
+import { originalHistoryUsesV2 } from "./opencode-history.js";
 import { beginOpencodeStop, opencodeSessionIsStopping } from "./opencode-stop-fence.js";
 import { readFile, realpath, writeFile, rm, stat } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
@@ -14,6 +16,7 @@ import { resolveGlobalOpencodeConfigPath } from "@openwork/paths";
 import type { ApprovalRequest, Capabilities, ServerConfig, WorkspaceInfo, Actor, ReloadReason, ReloadTrigger, TokenScope } from "./types.js";
 import { agentContextDiagnosticsRequestSchema } from "./agent-context-diagnostics-schema.js";
 import { ApprovalService } from "./approvals.js";
+import { attachApprovedDriveUpload, createDriveUploadPreflight, type PreparedDriveUploadFile } from "./extensions/approved-drive-upload.js";
 import {
   BoundedSseFrameBuffer,
   EnginePool,
@@ -62,15 +65,15 @@ import {
 } from "./mcp-app-host.js";
 import { CONNECT_MCP_SERVER_NAME_PREFIX } from "./connect-mcp-server-catalog.js";
 import {
-  buildMcpAppSandboxCsp,
   MCP_APP_SANDBOX_PROXY_CSS,
   MCP_APP_SANDBOX_PROXY_HTML,
   MCP_APP_SANDBOX_PROXY_SCRIPT,
-  parseMcpAppSandboxCsp,
+  mcpAppSandboxPageHeaders,
 } from "./mcp-app-sandbox.js";
 import { deleteSkill, listSkills, renderSkillContentForResponse, upsertSkill } from "./skills.js";
 import { deleteCommand, listCommands, repairCommands, upsertCommand } from "./commands.js";
 import { ApiError, formatError } from "./errors.js";
+import { opencodeConfigApiError } from "./opencode-config-error.js";
 import { readJsoncFile, updateJsoncTopLevel, writeJsoncFile } from "./jsonc.js";
 import { recordAudit, readAuditEntries, readLastAudit } from "./audit.js";
 import { ReloadEventStore } from "./events.js";
@@ -114,7 +117,7 @@ import { registerFileRoutes } from "./routes/files.js";
 import { registerOperationRoutes } from "./routes/operations.js";
 import { addRoute, matchRoute, type AuthMode, type RequestContext, type Route } from "./routes/registry.js";
 import { registerSessionGroupRoutes } from "./routes/session-groups.js";
-import { addDownstreamRoutes, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
+import { addDownstreamRoutes, assertDownstreamEngineWorkspace, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
 import { registerWorkspaceDefaultModelRoutes } from "./routes/workspace-default-model.js";
 import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./routes/claude-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
@@ -169,7 +172,7 @@ import {
   writeOpenworkWorkspaceConfig,
 } from "./openwork-workspace-config-store.js";
 import { buildOpenworkRuntimeConfigObject, openworkRuntimeConfigFilePath, writeOpenworkRuntimeConfigFile } from "./openwork-runtime-config.js";
-import { findManagedEngineWorkspace, managedEngineRootWorkspace } from "./workspaces.js";
+import { findManagedEngineWorkspace, hasExternalOpencode, managedEngineRootWorkspace } from "./workspaces.js";
 import { startThreadApprovalReplayer, type ThreadApprovalReplayer } from "./thread-approvals.js";
 import { CloudProviderSync, parseCloudProviderDenSession } from "./cloud-provider-sync.js";
 import { createEngineV2Preview, shouldSyncLiveProviderOwnerTransition, type EngineV2Preview } from "./engine-v2-preview.js";
@@ -669,6 +672,8 @@ async function assertWorkspaceOwnsProxiedSessionRead(
     if (result.response?.status === 404) {
       throw new ApiError(404, "session_not_found", "Session not found");
     }
+    const configError = opencodeConfigApiError(result.error, `/session/${encodeURIComponent(sessionId)}`);
+    if (configError) throw configError;
     throw new ApiError(502, "opencode_request_failed", "OpenCode request failed", {
       ...(result.response ? { status: result.response.status } : {}),
       body: result.error,
@@ -830,41 +835,27 @@ export async function startServer(
     logger,
   });
   setEngineInstanceReaperForConfig(config, engineInstanceReaper);
-  let resolvedLiveProviderSync = false;
-  const resolveLiveProviderSync = async () => {
-    resolvedLiveProviderSync = false;
-    resolvedLiveProviderSync = (await managedDesktopPolicy(config).current())?.liveProviderSync === true;
-    return resolvedLiveProviderSync;
+  const hostReadRequest = async (path: string, init?: RequestInit, approvedDriveFile?: PreparedDriveUploadFile) => {
+    // Internal dispatch retains credentials and exact-file capabilities in this
+    // process. Neither is serialized to the native plugin or accepted over HTTP.
+    const request = new Request(`http://127.0.0.1${path}`, {
+      ...init, headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+    });
+    if (approvedDriveFile) attachApprovedDriveUpload(request, approvedDriveFile);
+    const response = await serverOptions.fetch(request);
+    return readHostResponse(response);
   };
   const engineV2Preview: EngineV2Preview = createEngineV2Preview({ config, env, deferStart: true,
-    resolveLiveProviderSync,
-    resolveNativeAffordanceCodeMode: async () => (await managedDesktopPolicy(config).current())?.nativeAffordanceCodeMode === true,
     autoUpgradeIdle: async () => (await describeV1EngineActivity(config)).verdict === "idle",
     autoUpgradeError: (error) => logger.log("warn", "Automatic engine upgrade failed; keeping v1", { error }),
-    providerSession: () => cloudProviderSync.currentSession(),
-    hostReadRequest: async (path, init) => {
-      // Internal dispatch retains the host credential in this process. The
-      // native plugin receives only the context bridge's restricted token.
-      const response = await serverOptions.fetch(new Request(`http://127.0.0.1${path}`, {
-        ...init, headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
-      }));
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        const message = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string" ? `: ${payload.message}` : "";
-        throw new Error(`OpenWork request failed (${response.status})${message}`);
-      }
-      return payload;
-    },
+    providerSession: () => cloudProviderSync.providerBridgeSession(),
+    hostReadRequest,
+    prepareDriveUpload: createDriveUploadPreflight(config, hostReadRequest),
   });
   const cloudProviderSync = new CloudProviderSync({
     config,
     env,
-    liveProviderSync: async () => {
-      // The same signed-in desktop-config hydration as organization defaults. A
-      // missing field/older Den is off; never infer this from org metadata.
-      await engineV2Preview.setLiveProviderSync(await resolveLiveProviderSync());
-      return engineV2Preview.status().liveProviderSync;
-    },
+    liveProviderSync: async () => engineV2Preview.status().liveProviderSync,
     reloadEngine: async () => {
       if (engineV2Preview.status().chatRouting) {
         await engineV2Preview.refreshProviders();
@@ -884,6 +875,9 @@ export async function startServer(
   });
   const anonymousInference = new AnonymousInferenceService(config, logger);
   anonymousInference.onEngineConfigChanged = () => { if (config.workspaces.length > 0 || enginePoolForConfig(config)) cloudProviderSync.markReloadPending(); };
+  managedDesktopPolicy(config).onV2OnlyChange = (enabled) => {
+    void engineV2Preview.setV2Only(enabled).catch(() => undefined);
+  };
   managedDesktopPolicy(config).onChange = () => {
     void anonymousInference.initialize(config.port).then((changed) => {
       if (changed && config.workspaces.length > 0) cloudProviderSync.markReloadPending();
@@ -906,7 +900,6 @@ export async function startServer(
     engineV2Preview,
     () => managedEngineReady,
     anonymousInference,
-    () => resolvedLiveProviderSync,
   );
 
   const serverOptions: {
@@ -980,6 +973,7 @@ export async function startServer(
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
           await anonymousInference.assertTaskAccess(request, mount.restPath);
           const workspace = await resolveWorkspaceWithoutBootstrap(config, mount.workspaceId);
+          await assertDownstreamEngineWorkspace(workspace);
           const ownership = assertWorkspaceOwnsProxiedSessionRead(config, workspace, request.method, mount.restPath, false,
             request.method === "GET" || request.method === "HEAD" ? request.signal : undefined);
           proxyService = "opencode";
@@ -1036,6 +1030,7 @@ export async function startServer(
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
           await anonymousInference.assertTaskAccess(request, mount.restPath);
           const workspace = await resolveWorkspaceWithoutBootstrap(config, mount.workspaceId);
+          await assertDownstreamEngineWorkspace(workspace);
           const connection = engineV2Preview.connection();
           if (!connection) {
             return finalize(jsonResponse({ error: "engine_v2_preview_not_running" }, 503));
@@ -1060,10 +1055,11 @@ export async function startServer(
             workspace,
             proxyPath: mount.restPath,
             connection,
-            describeUncopiedChat: (sessionId) => engineV2Preview.describeUncopiedChat(sessionId),
+            logWarning: (message, attributes) => logger.log("warn", message, attributes),
             // A turn uses the connections that are ready; MCP upkeep runs in
             // the background and the engine adds tools as connections finish.
             prepareExecution: async (directory) => {
+              if (directory !== workspace.path) await assertDownstreamEngineWorkspace({ id: workspace.id, path: directory });
               engineV2Preview.warmWorkspace(workspace.id, directory);
               await engineV2Preview.ensureWorkspaceReady(directory);
             },
@@ -1429,6 +1425,9 @@ export async function proxyOpencodeV2Request(input: Parameters<typeof forwardOpe
   finally { await release(); }
 }
 
+/** Chats resolved at once when a workspace lists its v2 sessions. */
+const SESSION_LIST_HOME_CONCURRENCY = 8;
+
 async function forwardOpencodeV2Request(input: {
   actor: Actor;
   config: ServerConfig;
@@ -1442,8 +1441,9 @@ async function forwardOpencodeV2Request(input: {
   /** Restart one connection that is not healthy (v1's `POST /mcp/:name/connect`). */
   reconnectMcp?: (directory: string, name: string) => Promise<void>;
   /** Why v2 has no such chat when it is a v1 chat not copied yet. */
-  describeUncopiedChat?: (sessionId: string) => Promise<string | null>;
   recoverySignal?: AbortSignal;
+  /** Reports a chat left out of a list because the engine could not read it. */
+  logWarning?: (message: string, attributes: Record<string, string | null>) => void;
 }): Promise<Response> {
   const method = input.request.method.toUpperCase();
   const readRequest = method === "GET" || method === "HEAD";
@@ -1455,6 +1455,20 @@ async function forwardOpencodeV2Request(input: {
 
   const withoutPrefix = input.proxyPath.slice("/opencode2".length);
   const forwardedPath = withoutPrefix || "/";
+  const decodedPath = decodeURIComponent(forwardedPath);
+  // Native credential reads include secret values. The renderer may remove a
+  // Claude Code connection reference, but never list or write credentials.
+  const credentialDelete = method === "DELETE" ? /^\/api\/credential\/([^/]+)$/.exec(decodedPath) : null;
+  if (/^\/api\/(?:experimental\/)?credential(?:\/|$)/.test(decodedPath) && !credentialDelete) {
+    throw new ApiError(403, "engine_credentials_private", "Provider credentials are private");
+  }
+  if (!readRequest && /^\/api\/integration\/claude-agent(?:\/|$)/.test(decodedPath)) {
+    const body: unknown = await input.request.clone().json().catch(() => null);
+    if (method !== "POST" || decodedPath !== "/api/integration/claude-agent/connect/external"
+      || !isRecord(body) || body.methodID !== "claude-login" || Object.keys(body).length !== 1) {
+      throw new ApiError(400, "invalid_provider_connection", "Use the Claude Code login to connect Claude Agent");
+    }
+  }
   // Runtime provider configuration contains server-owned credentials. The
   // renderer uses the catalog/status APIs; it must not read or mutate this file.
   if (/^\/api\/(?:experimental\/)?config(?:\/|$)/.test(decodeURIComponent(forwardedPath))) {
@@ -1510,6 +1524,16 @@ async function forwardOpencodeV2Request(input: {
     if (!result.ok) throw new ApiError(result.status, "session_unavailable", "Conversation could not be read");
     return result.json();
   };
+  if (credentialDelete) {
+    // Use the public integration projection, not GET /credential. Other
+    // providers' keys and tokens must not be readable or removable here.
+    const integration = await readNative("/api/integration/claude-agent");
+    const claude = isRecord(integration) && isRecord(integration.data) ? integration.data : null;
+    const connections = claude?.id === "claude-agent" && Array.isArray(claude.connections) ? claude.connections : [];
+    const owned = connections.some((connection) => isRecord(connection) && connection.type === "credential"
+      && connection.method === "external" && connection.id === credentialDelete[1]);
+    if (!owned) throw new ApiError(403, "engine_credentials_private", "Only Claude Code connection references can be removed here");
+  }
   const homes = createV2SessionHomes(input.config, readNative);
   const expectedHome = await homes.canonical(input.workspace.path);
   const sessionMatch = forwardedPath.match(/^\/api\/(?:experimental\/)?session\/([^/]+)(?:\/|$)/);
@@ -1518,11 +1542,7 @@ async function forwardOpencodeV2Request(input: {
   // Authorization follows the persistent home, not the agent's mutable CWD.
   // The actual native location still controls execution and tool discovery.
   if (sessionId?.startsWith("ses_")) {
-    const session = await readNative(`/api/session/${encodeURIComponent(sessionId)}`).catch(async (error: unknown) => {
-      // A v1 chat v2 has not copied yet: say so instead of a bare "could not be read".
-      const reason = error instanceof ApiError && error.status === 404 ? await input.describeUncopiedChat?.(sessionId) : null;
-      throw reason ? new ApiError(404, "engine_chat_not_copied", reason) : error;
-    });
+    const session = await readNative(`/api/session/${encodeURIComponent(sessionId)}`);
     if (await homes.resolve(session) !== expectedHome) {
       throw new ApiError(404, "session_not_found", "Session not found");
     }
@@ -1781,10 +1801,31 @@ async function forwardOpencodeV2Request(input: {
     const data = isRecord(payload) && "data" in payload ? payload.data : payload;
     const items = Array.isArray(data) ? data : isRecord(data) && Array.isArray(data.items) ? data.items : null;
     if (!items) throw new ApiError(502, "invalid_engine_response", "Invalid session list response");
-    const scoped = (await Promise.all(items.map(async (item: unknown) =>
-      await homes.resolve(item) === expectedHome ? homes.project(item) : null,
-    ))).filter((item) => item !== null);
+    // Like the pending lists above: a chat the engine cannot read (deleted while
+    // listing, or history it cannot decode) is left out, never the whole list.
+    // A bounded number at a time, so a large migrated set does not flood the engine.
+    const results: unknown[] = new Array(items.length).fill(null);
+    let nextIndex = 0;
+    const resolveNext = async (): Promise<void> => {
+      while (nextIndex < items.length) {
+        const index = nextIndex++;
+        const item: unknown = items[index];
+        try {
+          results[index] = await homes.resolve(item) === expectedHome ? await homes.project(item) : null;
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          const session = nativeSession(item);
+          input.logWarning?.("Left an unreadable chat out of the v2 session list", {
+            sessionId: typeof session?.id === "string" ? session.id : null,
+            workspaceId: input.workspace.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(SESSION_LIST_HOME_CONCURRENCY, items.length) }, resolveNext));
     signal?.throwIfAborted();
+    const scoped = results.filter((item) => item !== null);
     const scopedData = isRecord(data) ? { ...data, items: scoped } : scoped;
     const scopedPayload = isRecord(payload) && "data" in payload ? { ...payload, data: scopedData } : scopedData;
     const responseHeaders = new Headers(response.headers);
@@ -1796,8 +1837,14 @@ async function forwardOpencodeV2Request(input: {
     const payload: unknown = await response.json();
     const data = isRecord(payload) && isRecord(payload.data) ? payload.data : {};
     const entries = await Promise.all(Object.entries(data).map(async ([id, status]) => {
-      const home = await homes.stored(id) ?? await homes.resolve(await readNative(`/api/session/${encodeURIComponent(id)}`));
-      return home === expectedHome ? [id, status] : null;
+      try {
+        const home = await homes.stored(id) ?? await homes.resolve(await readNative(`/api/session/${encodeURIComponent(id)}`));
+        return home === expectedHome ? [id, status] : null;
+      } catch (error) {
+        // One unreadable chat must not hide every other running chat.
+        if (signal?.aborted) throw error;
+        return null;
+      }
     }));
     return jsonResponse({ data: Object.fromEntries(entries.filter(entry => entry !== null)) });
   }
@@ -1918,6 +1965,8 @@ export function unwrapOpencodeResult<T, E>(result: OpencodeClientResult<T, E>, p
       path,
     });
   }
+  const configError = opencodeConfigApiError(result.error, path);
+  if (configError) throw configError;
   throw new ApiError(502, "opencode_request_failed", "OpenCode request failed", {
     status: result.response.status,
     body: result.error,
@@ -1934,10 +1983,21 @@ async function validateEngineRequestBody(request: Request): Promise<void> {
 }
 
 export async function proxyOpencodeRequest(input: Parameters<typeof forwardOpencodeRequest>[0]) {
+  // All v1 mounts (including background/recovery sends) converge here. Check
+  // before forwarding or acquiring a mutation lease; local engine config cannot
+  // weaken the verified organization policy. v2 keeps its native/plugin checks.
+  await managedDesktopPolicy(input.config).assertLegacyExecutionRequest(input.request, input.proxyPath ?? input.url.pathname);
   if (["GET", "HEAD"].includes(input.request.method.toUpperCase())) return forwardOpencodeRequest(input);
   const release = await enterEngineMutation(input.config, "v1", input.request.signal);
-  try { return await forwardOpencodeRequest(input); }
-  finally { await release(); }
+  try {
+    const path = decodeURIComponent(input.proxyPath ?? input.url.pathname);
+    const chatMutation = /\/(?:session|experimental\/session)(?:\/|$)/.test(path)
+      && !/\/session\/[^/]+\/abort\/?$/.test(path);
+    if (chatMutation && !hasExternalOpencode(input.config) && await originalHistoryUsesV2(input.config)) {
+      throw new ApiError(409, "engine_v1_history_adopted", "This history is owned by OpenCode v2. Continue the chat on v2 so new messages stay readable.");
+    }
+    return await forwardOpencodeRequest(input);
+  } finally { await release(); }
 }
 
 async function forwardOpencodeRequest(input: {
@@ -2571,10 +2631,9 @@ function resolveInboxMaxBytes(): number {
   if (Number.isFinite(parsed) && parsed > 0) {
     return Math.trunc(parsed);
   }
-  // Generous default: the composer no longer caps attachment sizes, so large
-  // uploads should be bounded here (memory: formData buffers the body) and by
-  // downstream provider/tool limits rather than an arbitrary small cap.
-  return 250_000_000;
+  // The composer does not cap attachment sizes and uploads stream to disk, so
+  // this only keeps one file from filling a worker's disk.
+  return 10_000_000_000;
 }
 
 // Dev-only log sink target. When OPENWORK_DEV_LOG_FILE is set to a path, the
@@ -2767,7 +2826,6 @@ function createRoutes(
   engineV2Preview: EngineV2Preview,
   isReady: () => boolean,
   anonymousInference: AnonymousInferenceService,
-  liveProviderSyncAvailable: () => boolean,
 ): Route[] {
   const routes: Route[] = [];
   addDownstreamRoutes(routes);
@@ -3362,7 +3420,10 @@ function createRoutes(
     const session = parseCloudProviderDenSession(await readJsonBody(ctx.request));
     if (!session) throw new ApiError(400, "invalid_payload", "baseUrl, token, and orgId are required");
     anonymousInference.setMemberSession(session);
-    const suspended = cloudProviderSync.suspend();
+    // Repeated identity delivery for the sign-in already active must not pause
+    // provider sync or revoke the provider bridge: that cuts every live
+    // Gateway reply (ENG-994). A different sign-in still revokes synchronously.
+    const suspended = cloudProviderSync.suspendForSession(session);
     try {
       await managedDesktopPolicy(config).setSession(session);
     } finally {
@@ -3396,6 +3457,8 @@ function createRoutes(
     } finally {
       await clearing;
     }
+    // Signed out, no organization rollout applies. The engine selection stays.
+    await engineV2Preview.setV2Only(false);
     await anonymousInference.initialize(config.port);
     return new Response(null, { status: 204 });
   });
@@ -3457,6 +3520,10 @@ function createRoutes(
   // The desktop process reads the built-in browser's website rules here itself.
   addRoute(routes, "GET", "/managed-policy/website-rules", "client", async () =>
     jsonResponse({ rules: await managedDesktopPolicy(config).websiteRules() }));
+  addRoute(routes, "GET", "/managed-policy/browser-upload-permissions", "client", async () =>
+    jsonResponse(await managedDesktopPolicy(config).browserUploadPolicy()));
+  addRoute(routes, "GET", "/managed-policy/computer-rules", "client", async () =>
+    jsonResponse({ rules: await managedDesktopPolicy(config).computerRules() }));
   addRoute(routes, "POST", "/managed-policy/evaluate", "policy", async (ctx) => {
     const body = await readJsonBody(ctx.request);
     const action = managedPolicyActionSchema.safeParse(body.action);
@@ -3491,27 +3558,6 @@ function createRoutes(
     return jsonResponse(engineV2Preview.setForcePolicy({ upgrade: body.upgrade }));
   });
 
-  addRoute(routes, "POST", "/experimental/engine-v2-preview/migrate", "host-token", async (ctx) => {
-    ensureWritable(config);
-    const body = await readJsonBody(ctx.request);
-    if (!isRecord(body) || body.confirm !== true) throw new ApiError(400, "invalid_payload", "Confirm history migration first");
-    if (body.allowActiveSessions !== undefined && typeof body.allowActiveSessions !== "boolean") {
-      throw new ApiError(400, "invalid_payload", "allowActiveSessions must be a boolean");
-    }
-    // A chat copied while its turn is still running lands in v2 half-finished
-    // while v1 keeps running it. Make that an explicit choice.
-    if (body.allowActiveSessions !== true && engineV2Preview.status().migration.state !== "running") {
-      const v1 = await describeV1EngineActivity(config);
-      if (v1.verdict === "busy") {
-        throw new ApiError(409, "engine_migration_active_sessions", "Wait for running tasks to finish before migrating chats.", {
-          busySessions: v1.busySessions,
-          waitingRequests: v1.waitingRequests,
-        });
-      }
-    }
-    return jsonResponse(engineV2Preview.migrateHistory());
-  });
-
   addRoute(routes, "PUT", "/experimental/engine-v2-preview", "client", async (ctx) => {
     ensureWritable(config);
     requireClientScope(ctx, "collaborator");
@@ -3525,15 +3571,25 @@ function createRoutes(
     if (body.chatRouting !== undefined && typeof body.chatRouting !== "boolean") {
       throw new ApiError(400, "invalid_payload", "chatRouting must be a boolean");
     }
-    // Check before starting the v2 process, so a refused switch changes nothing.
-    if (body.chatRouting === true) await engineV2Preview.requireV1HistoryCopied();
     let status = engineV2Preview.status();
     const previouslyLiveProviderSync = status.liveProviderSync;
-    // Stop routing before stopping the v2 process; enable the process before routing to it.
-    if (body.chatRouting === false) status = await engineV2Preview.setChatRouting(false);
-    if (typeof body.enabled === "boolean") status = await engineV2Preview.setEnabled(body.enabled);
-    if (body.chatRouting === true) status = await engineV2Preview.setChatRouting(true);
-    if (shouldSyncLiveProviderOwnerTransition(previouslyLiveProviderSync, status.liveProviderSync, liveProviderSyncAvailable())) {
+    const apply = async () => {
+      if (body.chatRouting === false) status = await engineV2Preview.setChatRouting(false);
+      // Commit v2 routing before starting a process that can migrate the shared
+      // database. No request may continue writing v1 during that handoff.
+      if (body.chatRouting === true) status = await engineV2Preview.setChatRouting(true);
+      if (typeof body.enabled === "boolean") status = await engineV2Preview.setEnabled(body.enabled);
+    };
+    if (!status.chatRouting && (body.chatRouting === true || body.enabled === true)) {
+      await withEngineSwitchFence(config, { from: "v1", to: "v2", operation: async () => {
+        const activity = await describeV1EngineActivity(config);
+        if (activity.verdict !== "idle") {
+          throw new ApiError(409, "engine_active_sessions", "Wait for OpenCode v1 tasks and requests to finish before starting v2.");
+        }
+        await apply();
+      } });
+    } else await apply();
+    if (shouldSyncLiveProviderOwnerTransition(previouslyLiveProviderSync, status.liveProviderSync)) {
       void cloudProviderSync.run("engine_routing_changed");
     }
     return jsonResponse(status);
@@ -4040,13 +4096,7 @@ function createRoutes(
   });
 
   addRoute(routes, "GET", "/mcp-apps/sandbox.html", "none", async (ctx) => new Response(MCP_APP_SANDBOX_PROXY_HTML, {
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": buildMcpAppSandboxCsp(parseMcpAppSandboxCsp(ctx.url.searchParams.get("csp"))),
-      "Cache-Control": "no-store",
-      "Referrer-Policy": "strict-origin",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: mcpAppSandboxPageHeaders(ctx.url.searchParams),
   }));
   addRoute(routes, "GET", "/mcp-apps/sandbox.js", "none", async () => new Response(MCP_APP_SANDBOX_PROXY_SCRIPT, {
     headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
@@ -4122,6 +4172,8 @@ function createRoutes(
             workspaceRoot: workspace.path,
             projectedToolName,
           });
+      // The App closed while this resolved, so nothing will use or release this lease.
+      if (ctx.request.signal.aborted && app?.launchId) releaseMcpAppLaunch(config, workspace.id, app.launchId);
       return jsonResponse({ app });
     } catch (error) {
       rethrowMcpAppHostError(error);

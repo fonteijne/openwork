@@ -62,16 +62,16 @@ describe("missedOccurrence", () => {
 });
 
 describe("describeSchedule", () => {
-  it("says the schedule in plain Dutch", () => {
-    expect(describeSchedule({ kind: "weekly", timezone: AMS, daysOfWeek: [1, 2, 3, 4, 5], hour: 9, minute: 0 }, AMS)).toBe("Elke werkdag om 09:00");
-    expect(describeSchedule({ kind: "weekly", timezone: AMS, daysOfWeek: [4, 1], hour: 14, minute: 30 }, AMS)).toBe("Elke maandag en donderdag om 14:30");
-    expect(describeSchedule({ kind: "daily", timezone: AMS, hour: 8, minute: 5 }, AMS)).toBe("Elke dag om 08:05");
+  it("says the schedule in plain English", () => {
+    expect(describeSchedule({ kind: "weekly", timezone: AMS, daysOfWeek: [1, 2, 3, 4, 5], hour: 9, minute: 0 }, AMS)).toBe("Every weekday at 09:00");
+    expect(describeSchedule({ kind: "weekly", timezone: AMS, daysOfWeek: [4, 1], hour: 14, minute: 30 }, AMS)).toBe("Every Monday and Thursday at 14:30");
+    expect(describeSchedule({ kind: "daily", timezone: AMS, hour: 8, minute: 5 }, AMS)).toBe("Every day at 08:05");
     expect(describeSchedule({ kind: "interval", timezone: AMS, everyHours: 2, startHour: 9, endHour: 17, daysOfWeek: [1, 2, 3, 4, 5] }, AMS))
-      .toBe("Elke 2 uur tussen 09:00 en 17:00 op werkdagen");
-    expect(describeSchedule({ kind: "interval", timezone: AMS, everyHours: 1, startHour: 0, endHour: 24, daysOfWeek: [0, 1, 2, 3, 4, 5, 6] }, AMS)).toBe("Elk uur");
+      .toBe("Every 2 hours between 09:00 and 17:00 on weekdays");
+    expect(describeSchedule({ kind: "interval", timezone: AMS, everyHours: 1, startHour: 0, endHour: 24, daysOfWeek: [0, 1, 2, 3, 4, 5, 6] }, AMS)).toBe("Every hour");
   });
 
   it("names a foreign zone", () => {
-    expect(describeSchedule({ kind: "daily", timezone: "America/New_York", hour: 9, minute: 0 }, AMS)).toBe("Elke dag om 09:00 (America/New York)");
+    expect(describeSchedule({ kind: "daily", timezone: "America/New_York", hour: 9, minute: 0 }, AMS)).toBe("Every day at 09:00 (America/New York)");
   });
 });

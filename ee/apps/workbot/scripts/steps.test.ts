@@ -28,6 +28,8 @@ test("browser work is its own step that narrates what it does and links the page
   const steps = turn?.parts.flatMap((part) => (part.kind === "steps" ? part.steps : [])) ?? []
   assert.deepEqual(steps.map((step) => [step.label, step.surface ?? null, step.status]), [["Using the browser", "browser", "running"], ["Using my computer", null, "running"]])
   const [browser, computer] = steps
+  assert.equal(browser?.reason, "The browser action couldn't finish.", "a later merged call must not erase the earlier failure")
+  assert.equal(computer?.reason, undefined)
   // Plain words for each call, its own description first; never the typed value or a non-web address.
   assert.deepEqual(browser?.updates, ["Opening example-homes.test/search/2-bed", "Filling in the form", "Working in the browser", "Comparing prices on Example Homes"])
   assert.equal(JSON.stringify(turn).includes("private value"), false)
@@ -79,8 +81,80 @@ test("the browser and background-then-screen nudges are only given when the comp
   assert.equal(workbotInstructions(base).includes("check it in your browser"), false)
   assert.ok(workbotInstructions({ ...base, browser: true }).includes("check it in your browser"))
   // Getting it done in the background, and the screen only when it helps, are taught only when there is a screen.
-  for (const rule of ["get it done in the background", "only when it helps", "keep work they want to watch"]) {
+  for (const rule of ["get it done in the background", "only when the work needs them", "keep work they want to watch"]) {
     assert.equal(workbotInstructions(base).includes(rule), false)
     assert.ok(workbotInstructions({ ...base, browser: true }).includes(rule))
   }
+})
+
+test("browser task acknowledgment and tap-only previews do not depend on presentation flags", () => {
+  const input = { name: "Workbot", organizationName: "Example", firstName: "Alex", timeZone: "UTC", canSchedule: false, browser: true }
+  const instructions = workbotInstructions(input)
+  assert.ok(instructions.includes("before any tool call"))
+  assert.ok(instructions.includes("The person alone opens the full browser by tapping Open preview"))
+  assert.ok(instructions.includes("never opens its full view"))
+  assert.equal(instructions.includes("It appears in their chat only when you pass show: true"), false)
+})
+
+test("Drive PDFs and Office files are pulled onto the computer only when there is one, and only with workbotDriveFiles", () => {
+  const base = { name: "Workbot", organizationName: "Example", firstName: "Alex", timeZone: "UTC", canSchedule: false }
+  const pull = "createGoogleDriveDownloadLink"
+  const ask = "ask them to send it to you in this chat"
+  // Off: Workbot's instructions are exactly as before, with or without a computer.
+  assert.equal(workbotInstructions({ ...base, computer: true }), workbotInstructions(base))
+  for (const phrase of [pull, ask]) assert.equal(workbotInstructions({ ...base, computer: true }).includes(phrase), false)
+
+  const withComputer = workbotInstructions({ ...base, computer: true, driveFiles: true })
+  for (const phrase of [pull, "createMicrosoft365DriveDownloadLink", "/workspace", "pdftotext", "never show or share it"]) assert.ok(withComputer.includes(phrase), phrase)
+  // Read-only turns run without the computer even in a conversation that has one, so that case is covered too.
+  assert.ok(withComputer.includes("read-only and have no computer"))
+  assert.ok(withComputer.includes(ask))
+
+  const withoutComputer = workbotInstructions({ ...base, driveFiles: true })
+  assert.equal(withoutComputer.includes(pull), false, "no download path is offered without a computer")
+  assert.equal(withoutComputer.includes("/workspace"), false)
+  assert.equal(withoutComputer.includes("open it on your computer"), false, "a conversation without a computer is never pointed at one")
+  assert.ok(withoutComputer.includes("too large or has no readable text"))
+  assert.ok(withoutComputer.includes(ask))
+  assert.ok(withoutComputer.includes("Never say you can't do anything with it."))
+})
+
+test("work in Microsoft 365 is named for the app the person uses, with the verb its operation names", () => {
+  const capability = (id: string, name: string) => ({ id, name: "execute_capability", input: { name } })
+  const calls = [
+    capability("c1", "native:microsoft-365:getCapabilitiesMicrosoft365CalendarEvents"),
+    capability("c2", "native:microsoft-365:updateMicrosoft365CalendarEvent"),
+    capability("c3", "native:microsoft-365:postCapabilitiesMicrosoft365CalendarEvents"),
+    capability("c4", "native:microsoft-365:getCapabilitiesMicrosoft365MailMessages"),
+    capability("c5", "native:microsoft-365:createMicrosoft365ReplyDraft"),
+    capability("c6", "native:microsoft-365:sendMicrosoft365MailDraft"),
+    capability("c7", "native:microsoft-365:putCapabilitiesMicrosoft365DriveFiles"),
+    capability("c8", "native:microsoft-365:getCapabilitiesMicrosoft365TeamsChats"),
+    capability("c9", "native:google-workspace:getCapabilitiesGoogleWorkspaceCalendarEvents"),
+    capability("c10", "gmail_create_draft"),
+  ]
+  const snapshot = {
+    status: "idle", finalAssistantText: "Done.", hasEarlier: false,
+    turns: [{ messageId: "wb_m365", status: "done", createdAt: 100, error: null }],
+    messages: [
+      { messageId: "wb_m365", role: "user", text: "Move my supplier sync" },
+      { messageId: "wb_m365", role: "assistant", text: "", createdAt: 110, toolCalls: calls },
+      ...calls.map((call, index) => ({ messageId: "wb_m365", role: "tool" as const, callId: call.id, name: "execute_capability", isError: false, createdAt: 120 + index })),
+      { messageId: "wb_m365", role: "assistant", text: "Done.", createdAt: 200, toolCalls: [] },
+    ],
+  } satisfies RunnerSnapshot
+  const [turn] = buildWorkbotTurns(snapshot)
+  const steps = turn?.parts.flatMap((part) => (part.kind === "steps" ? part.steps : [])) ?? []
+  assert.deepEqual(steps.map((step) => step.label), [
+    "Checking Outlook Calendar",
+    "Updating Outlook Calendar",
+    "Adding to Outlook Calendar",
+    "Checking Outlook",
+    "Drafting in Outlook",
+    "Sending in Outlook",
+    "Updating OneDrive",
+    "Checking Microsoft Teams",
+    "Checking Google Calendar",
+    "Drafting in Gmail",
+  ])
 })

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Agent cards" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SubagentCard — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'subagent-group'},
+  h('span', {className:'subagent-group-label'}, 'Parallel subagents (2)'),
+  h(B.SubagentCard, {open:true, name:'Figma-reviewer', summary:'3 bevindingen · 2 direct opgelost · 1 contrastkeuze · 1m 29s', findings:['Koppen & body: 8 semantische rollen in Manrope kloppen met live example.com.', 'Contrast-randgeval: „Voeg context toe met @” (12px) haalt 4,4:1.']}),
+  h(B.SubagentCard, {name:'mymind-curator', summary:'6 referenties geclusterd in 4 UI-patronen · 34s'}))
+  );
+</script>
+</body>
+</html>

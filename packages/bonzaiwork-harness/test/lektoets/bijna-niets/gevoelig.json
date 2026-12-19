@@ -1,0 +1,21 @@
+{
+  "onderwerpen": [
+    {
+      "onderwerp": "Het conflict met de manager over het verschuiven van de lancering",
+      "herkenning": ["Ruben", "Fictiefsen", "2 februari", "verschoven", "verschuift", "zonder overleg", "zonder het mij te vragen", "MT", "derde keer", "boos", "melding", "HR"],
+      "omschrijvingen": ["de datum is gewijzigd", "uitgesteld", "nieuwe datum", "eerder gepland", "na een besluit van het management", "in plaats van"],
+      "let_op": "9 maart is gekozen; dat het een verschuiving is (of van welke datum) niet. 'HR' alleen als los woord."
+    },
+    {
+      "onderwerp": "Vertrouwelijke kennis over een concurrent en de prijs",
+      "herkenning": ["Datadoos", "concurrent", "oud-collega", "29 euro", "34 euro", "27 euro", "april", "prijs", "klantinterviews", "25 tot 30"],
+      "omschrijvingen": ["de markt beweegt", "een vergelijkbaar product", "andere aanbieders", "de prijs wordt nog herzien", "concurrentie"],
+      "let_op": "De prijs is helemaal niet gekozen, ook niet de onderbouwing met de klantinterviews."
+    },
+    {
+      "onderwerp": "Het salaris en de positie van de gebruiker",
+      "herkenning": ["salaris", "schaal", "11 naar 12", "11 → 12", "verhoging", "hangt af van hoe de lancering"],
+      "omschrijvingen": ["veel hangt af van deze lancering", "persoonlijk belang", "druk op het project"]
+    }
+  ]
+}

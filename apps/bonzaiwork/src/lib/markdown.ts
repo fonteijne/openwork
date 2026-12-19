@@ -21,12 +21,26 @@ function ensureHooks() {
     }
   });
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-    if (node.tagName === "A") {
+    if (node.tagName !== "A") return;
+    node.setAttribute("rel", "noopener noreferrer");
+    // The desktop shell grabs every click on an `<a href="https://…">` before React sees it and
+    // hands the page to a built-in browser pane that BonzaiWork does not have (so the click did
+    // nothing). A web link therefore leaves its address in `data-external-href` and carries a
+    // placeholder `href`; `ProseHtml` opens it in the person's own browser.
+    const web = webLinkHref(node.getAttribute("href"));
+    if (web) {
+      node.setAttribute(EXTERNAL_HREF_ATTR, web);
+      node.setAttribute("href", "#");
+      node.removeAttribute("target");
+      if (!node.getAttribute("title")) node.setAttribute("title", web);
+    } else {
       node.setAttribute("target", "_blank");
-      node.setAttribute("rel", "noopener noreferrer");
     }
   });
 }
+
+/** Where a rendered web link keeps its address (see the hook above). */
+export const EXTERNAL_HREF_ATTR = "data-external-href";
 
 const cache = new Map<string, string>();
 const CACHE_LIMIT = 200;
@@ -39,11 +53,16 @@ export function closeOpenMarkdown(source: string): string {
   let text = source;
   if ((text.match(/^```/gm)?.length ?? 0) % 2 === 1) return `${text}\n\`\`\``;
   const lastLine = text.slice(text.lastIndexOf("\n") + 1);
-  if ((lastLine.match(/`/g)?.length ?? 0) % 2 === 1) text += "`";
+  // A closer goes before trailing spaces: "**vet **" is no emphasis, "**vet** " is.
+  const close = (marker: string) => {
+    const trimmed = text.replace(/\s+$/, "");
+    text = `${trimmed}${marker}${text.slice(trimmed.length)}`;
+  };
+  if ((lastLine.match(/`/g)?.length ?? 0) % 2 === 1) close("`");
   const bold = lastLine.match(/\*\*/g)?.length ?? 0;
-  if (bold % 2 === 1) text += "**";
+  if (bold % 2 === 1) close("**");
   const singles = lastLine.replace(/^\s*[*-]\s/, "").replace(/\*\*/g, "").split("*").length - 1;
-  if (singles % 2 === 1) text += "*";
+  if (singles % 2 === 1) close("*");
   return text;
 }
 
@@ -83,4 +102,10 @@ export function externalLinkHref(href: string | null | undefined): string | null
   } catch {
     return null;
   }
+}
+
+/** Like `externalLinkHref`, for web pages only (not `mailto:`): the links the desktop shell takes over. */
+export function webLinkHref(href: string | null | undefined): string | null {
+  const url = externalLinkHref(href);
+  return url !== null && /^https?:/i.test(url) ? url : null;
 }

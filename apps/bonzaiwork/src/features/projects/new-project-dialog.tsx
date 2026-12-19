@@ -1,368 +1,329 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, FolderOpen } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import { keys, useStatus } from "~/backend/queries";
-import { PROJECT_COLORS, PROJECT_ICONS, type ProjectColor, type ProjectIcon as ProjectIconName, type RemoteCheck } from "~/backend/types";
-import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
-import { BrainLinkField } from "~/features/brain/link-field";
+import type { Project, ProjectVisibility, RemoteCheck } from "~/backend/types";
+import { BrainLinkField, linkWaitReason, type LinkState } from "~/features/brain/link-field";
+import { ProblemLine } from "~/features/brain/problem-line";
+import { useAddShared } from "~/features/brain/use-add-shared";
 import { Button } from "~/components/ui/button";
-import { Field, Input, SecretInput, Textarea, type SecretInputHandle } from "~/components/ui/field";
+import { ChoicePills } from "~/components/ui/choice-pills";
+import { Disclosure } from "~/components/ui/disclosure";
+import { Field, Textarea } from "~/components/ui/field";
+import { Locked } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
-import { Select } from "~/components/ui/select";
+import { SegmentedControl } from "~/components/ui/segmented";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { cn } from "~/lib/cn";
-import { errorText } from "~/lib/errors";
 import { navigate } from "~/lib/router";
-import { readLocal } from "~/lib/storage";
 
-export const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
-export const FALLBACK_FOLDER = "~/BonzaiWork";
+import { visibilityLabel } from "../project/frame";
+import { useUi } from "../shell/ui-store";
+import { ClientField } from "./client-field";
+import { KeyField, NameField, StarterField, focusComposerWhenReady, useProjectDraft } from "./project-form";
 
-export function defaultFolder(): string {
-  return readLocal(DEFAULT_FOLDER_KEY) || FALLBACK_FOLDER;
-}
+type Source = "new" | "team";
 
-function ColorPicker(props: { value: ProjectColor; onChange: (value: ProjectColor) => void }) {
+const t = copy.ui2.global.newProject;
+const visibilityText = copy.ui2.project.visibility;
+const teamText = copy.ui2.project.teamKnowledge;
+
+/** What is fixed once the project stands (A1): plain text, not fields that cannot be changed. */
+function FixedProject(props: { project: Project }) {
+  const { project } = props;
+  const rows: Array<[string, string]> = [[t.fixed.name, project.name]];
+  if (project.client) rows.push([t.fixed.client, project.client]);
+  rows.push([visibilityText.label, visibilityLabel(project.visibility)]);
   return (
-    <div role="radiogroup" aria-label={copy.newProject.color} className="flex flex-wrap gap-1.5">
-      {PROJECT_COLORS.map((color) => (
-        <button
-          key={color}
-          type="button"
-          role="radio"
-          aria-checked={props.value === color}
-          aria-label={copy.colors[color]}
-          title={copy.colors[color]}
-          data-project-color={color}
-          onClick={() => props.onChange(color)}
-          className={cn(
-            "size-7 rounded-full bg-[var(--project-solid)] ring-offset-2 ring-offset-popover transition-shadow duration-100 pointer-coarse:size-9",
-            props.value === color ? "ring-2 ring-foreground" : "hover:ring-2 hover:ring-border-strong",
-          )}
-        />
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-base" data-testid="new-project-fixed">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 truncate font-medium text-foreground">{value}</dd>
+        </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
-function IconPicker(props: { value: ProjectIconName; color: ProjectColor; onChange: (value: ProjectIconName) => void }) {
-  return (
-    <div role="radiogroup" aria-label={copy.newProject.icon} className="grid grid-cols-6 gap-1.5 sm:grid-cols-12" data-project-color={props.color}>
-      {PROJECT_ICONS.map((icon) => {
-        const Icon = PROJECT_ICON_COMPONENTS[icon];
-        const checked = props.value === icon;
-        return (
-          <button
-            key={icon}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={icon}
-            onClick={() => props.onChange(icon)}
-            className={cn(
-              "flex aspect-square items-center justify-center rounded-full text-muted-foreground transition-colors duration-100 [&_svg]:size-4",
-              checked ? "bg-[var(--project-soft)] text-[var(--project-ink)] ring-1 ring-[var(--project-solid)]" : "hover:bg-hover hover:text-foreground",
-            )}
-          >
-            <Icon strokeWidth={1.75} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-type Source = "new" | "brain";
-const SOURCES: Source[] = ["new", "brain"];
-
-/** "Nieuwe map" or "Uit een gedeeld brein" (brains plan §4.1); the rest of the form is the same. */
-function SourcePicker(props: { value: Source; onChange: (value: Source) => void }) {
-  return (
-    <div role="radiogroup" aria-label={copy.newProject.title} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-      {SOURCES.map((source) => (
-        <button
-          key={source}
-          type="button"
-          role="radio"
-          aria-checked={props.value === source}
-          onClick={() => props.onChange(source)}
-          className={cn(
-            "h-8 rounded-full px-3 text-sm text-muted-foreground transition-colors duration-100 hover:text-foreground pointer-coarse:h-10",
-            props.value === source && "bg-background font-medium text-foreground shadow-card",
-          )}
-        >
-          {source === "new" ? copy.brain.sourceNew : copy.brain.sourceBrain}
-        </button>
-      ))}
-    </div>
-  );
-}
-
+/**
+ * Nieuw project (sketch 05; spec §10.4): a hero dialog with the name, the client (suggested from other
+ * projects, free text allowed), where it starts from (empty, or the team knowledge of a team: in view,
+ * above the link, G31) and who sees it (Alleen jij / Met je team; "team" locked with the reason where the
+ * server cannot, P4). Those two are different things, each with its own name and one line (besluit C3).
+ * The rest is rare (P3) and sits under "Meer opties": a starter, the AI and the fixed instructions. A
+ * project is a werkmap in Mijn agent, so there is no folder to choose. The key is not rare: where a project
+ * needs its own key or no key is linked yet, its field stays in view. Lands on the project with the composer
+ * focused, or, from a team, on its Teamkennis group. From a team the project is made first and the team
+ * knowledge fetched after, all as one action "Project maken…" with the form as it stands (P11). Only when the
+ * fetch failed does the window turn into "<naam> staat klaar, zonder teamkennis" (A1): what the project is shows as
+ * text, the link that failed stays in its field, and the next try fetches only (delen-op-verzoek fase 3, weg
+ * b). One verb in the button, while busy and in the toast (A5, C2).
+ */
 export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const backend = useBackend();
   const status = useStatus();
   const client = useQueryClient();
-  const nameInput = useRef<HTMLInputElement>(null);
-  const keyField = useRef<SecretInputHandle>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [color, setColor] = useState<ProjectColor>("jade");
-  const [icon, setIcon] = useState<ProjectIconName>("folder");
-  const [folder, setFolder] = useState<string | null>(null);
-  const [typingFolder, setTypingFolder] = useState(false);
-  const [instructions, setInstructions] = useState("");
-  const [showMore, setShowMore] = useState(false);
-  const [model, setModel] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const rememberProject = useUi((state) => state.rememberProject);
+  const draft = useProjectDraft();
   const [source, setSource] = useState<Source>("new");
   const [check, setCheck] = useState<RemoteCheck | null>(null);
-  const [error, setError] = useState<{ field: "name" | "key" | "form"; message: string } | null>(null);
-  // Closing the dialog stops a running fetch from registering or opening a project afterwards.
-  const pending = useRef<AbortController | null>(null);
-  const workspaceKeys = status.data?.keyMode === "workspace";
+  const [linkState, setLinkState] = useState<LinkState>("empty");
+  const [moreOpen, setMoreOpen] = useState(false);
+  // One busy state for the whole action (P11): making the project and fetching its team knowledge are steps of it.
+  const [busy, setBusy] = useState(false);
+  // The project made by an earlier try in this window. `draft.create` forgets it once it has succeeded, and
+  // a failed fetch must not make a second project: the next try only fetches. So from then on all of the
+  // project is fixed here; only the link can change.
+  const [made, setMade] = useState<Project | null>(null);
+  // The fetch after making it failed: from then on the window is about fetching only (A1).
+  const [retry, setRetry] = useState(false);
+  // The link in the field, kept when the window turns, so the one that failed stays in view (P11).
+  const [link, setLink] = useState("");
+  const running = useRef(false);
+  const shared = useAddShared(null);
+  const { reset, abandon } = draft;
+  const { stopWaiting } = shared;
+  const { open, onOpenChange } = props;
+
+  // A route change (browser Back, a link, a shortcut) leaves the page the dialog was opened over: close it.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => onOpenChange(false);
+    window.addEventListener("hashchange", close);
+    return () => window.removeEventListener("hashchange", close);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!props.open) {
-      pending.current?.abort();
-      pending.current = null;
+      // Closing stops the wait, not the fetch: the server links the team knowledge by itself when it is done.
+      stopWaiting();
+      if (made) void client.invalidateQueries({ queryKey: keys.projects });
+      setMade(null);
+      setRetry(false);
+      setLink("");
+      abandon();
       return;
     }
-    setName("");
-    setDescription("");
-    setColor(PROJECT_COLORS[Math.floor(Math.random() * 6)] ?? "jade");
-    setIcon("folder");
-    setFolder(null);
-    setTypingFolder(false);
-    setInstructions("");
-    setShowMore(false);
-    setModel(status.data?.defaultModel ?? null);
+    reset();
     setSource("new");
     setCheck(null);
-    setError(null);
-  }, [props.open, status.data?.defaultModel]);
+    setMoreOpen(false);
+    setBusy(false);
+    setMade(null);
+    setRetry(false);
+    setLink("");
+    shared.clearError();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.open, reset, abandon, stopWaiting, client]);
 
-  const pickFolder = async () => {
-    if (!backend.capabilities.folderPicker) {
-      setTypingFolder(true);
-      return;
-    }
-    const picked = await backend.desktop.pickFolder();
-    if (picked) {
-      setFolder(picked);
-      if (!name.trim()) setName(picked.split(/[\\/]/).filter(Boolean).at(-1) ?? "");
-    }
-  };
+  const teamKnowledge = backend.capabilities.brains && backend.capabilities.teamKnowledge;
+  const fromTeam = teamKnowledge && source === "team";
+  const ok = fromTeam && check?.ok ? check : null;
+  const retryTeam = teamKnowledge && retry;
 
   const submit = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError({ field: "name", message: copy.newProject.nameRequired });
-      nameInput.current?.focus();
-      return;
-    }
-    const fromBrain = source === "brain";
-    if (fromBrain && !check?.ok) {
-      setError({ field: "form", message: copy.brain.testFirst });
-      return;
-    }
+    // Enter in the key field submits the form while the button is disabled: one run at a time.
+    if (running.current) return;
+    if (fromTeam && !ok) return;
+    shared.clearError();
+    running.current = true;
     setBusy(true);
-    setError(null);
-    const controller = new AbortController();
-    pending.current = controller;
     try {
-      // A shared brain is cloned first; the project opens on the cloned folder (plan §4.1).
-      let folderPath = folder?.trim() || null;
-      let jobId: string | null = null;
-      if (fromBrain && check?.ok) {
-        const started = await backend.brains.clone(check.sshUrl, { folderPath, name: trimmed });
-        const job = await backend.brains.job(started.jobId, controller.signal);
-        if (controller.signal.aborted) return;
-        if (job.state !== "done") {
-          setError({ field: "form", message: job.error ?? copy.errors.generic });
+      let project = made;
+      if (!project) {
+        project = await draft.create({ requireKey: false });
+        if (!project) return;
+        setMade(project);
+      }
+      if (ok) {
+        // The project stands; its team knowledge is fetched next, by the same action as "Teamkennis toevoegen".
+        const outcome = await shared.add(ok.sshUrl, { target: project.id, toast: false });
+        // Failed: the window stays open with the reason, and the next try fetches only. Closed: it was dismissed.
+        if (outcome !== "done") {
+          if (outcome === "failed") setRetry(true);
           return;
         }
-        folderPath = started.folderPath;
-        jobId = started.jobId;
       }
-      const project = await backend.projects.create({
-        name: trimmed,
-        description: description.trim() || null,
-        color,
-        icon,
-        folderPath,
-        instructions: instructions.trim() || null,
-        defaultModel: model,
-      });
-      if (jobId) {
-        await backend.brains.register(project.id, { jobId, kind: "project" });
-        // An empty repository becomes a brain with the template; the first user sets it up (plan §6.1).
-        if (check?.ok && check.empty) await backend.brains.setUp(project.id, { name: trimmed, description: description.trim() });
-        await client.invalidateQueries({ queryKey: keys.brains });
-      }
-      let keyFailure: string | null = null;
-      const key = workspaceKeys ? keyField.current?.take().trim() : "";
-      if (key) {
-        try {
-          await backend.keys.linkProject(project.id, key);
-        } catch (failure) {
-          keyFailure = errorText(failure);
-        }
-      }
-      await Promise.all([client.invalidateQueries({ queryKey: keys.projects }), client.invalidateQueries({ queryKey: keys.status })]);
-      if (controller.signal.aborted) return;
+      void client.invalidateQueries({ queryKey: keys.clients });
+      rememberProject(project.id);
+      setMade(null);
       props.onOpenChange(false);
-      if (keyFailure) {
-        toast(keyFailure, { tone: "error" });
-        navigate({ name: "project-settings", projectId: project.id, section: "key" });
-      } else {
-        toast(jobId ? copy.brain.fetched : copy.projects.created);
-        navigate({ name: "project", projectId: project.id, chatId: null });
+      // What the action did, in its own words (A5, C2).
+      toast(!ok ? t.created : retry ? (ok.empty ? copy.brain.shared.setUpDone : copy.brain.shared.added) : ok.empty ? t.createdSetUp : t.createdWithKnowledge);
+      if (ok) {
+        // From a team it opens on its Teamkennis group, where its state shows (brief §8).
+        navigate({ name: "project-brain", projectId: project.id });
+        return;
       }
-    } catch (failure) {
-      if (!controller.signal.aborted) setError({ field: "form", message: errorText(failure) });
+      navigate({ name: "project", projectId: project.id, chatId: null });
+      focusComposerWhenReady();
     } finally {
-      if (pending.current === controller) pending.current = null;
+      running.current = false;
       setBusy(false);
     }
   };
 
-  const models = status.data?.models ?? [];
-  const folderLabel = folder ? folder : copy.newProject.folderDefault(defaultFolder());
+  const readOnly = status.data?.readOnly ?? false;
+  const formError = draft.error?.field === "form" ? draft.error.message : null;
+  const showVisibility = backend.capabilities.teamKnowledge;
+  const sharing = showVisibility && backend.capabilities.sharing;
+  const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
+  // The button and Enter in a field (which sends the form past a disabled button) ask the same.
+  // No team knowledge at that link, or nothing at all: trying the same link again cannot help (A3).
+  const otherLink = fromTeam && (shared.error?.code === "not_a_brain" || shared.error?.code === "not_found");
+  const canCreate = !busy && !readOnly && (made !== null || Boolean(draft.name.trim())) && !(fromTeam && !ok) && !otherLink;
+  // Why the button waits on the link, next to it (A7).
+  const waitReason = fromTeam && !busy ? (otherLink ? t.otherLink : linkWaitReason(linkState)) : null;
+  const empty = ok?.empty ?? false;
+
+  const primaryLabel = retryTeam
+    ? busy
+      ? empty ? copy.brain.shared.settingUp : copy.brain.shared.adding
+      : empty ? copy.brain.shared.setUpAgain : copy.brain.shared.addAgain
+    : busy ? t.creating : t.create;
+
+  const linkField = (
+    <BrainLinkField
+      kind="shared"
+      check={check}
+      disabled={busy}
+      emptyText={copy.newProject.team.empty}
+      stale={shared.error !== null}
+      initialUrl={link}
+      onUrlChange={setLink}
+      onStateChange={setLinkState}
+      onCheck={(next) => {
+        setCheck(next);
+        shared.clearError();
+        if (next?.ok && !made && !draft.name.trim()) draft.setName(next.name);
+      }}
+    />
+  );
+  const problem = fromTeam && shared.error ? <ProblemLine sentence={shared.error.sentence} detail={shared.error.detail} testId="new-project-fetch-error" /> : null;
 
   return (
     <Dialog
       open={props.open}
       onOpenChange={props.onOpenChange}
-      title={copy.newProject.title}
-      size="lg"
-      initialFocus={nameInput}
+      variant="hero"
+      size="xl"
+      // Only the title (A70, DESIGN.md P2): no breadcrumb and no description above the fields.
+      title={made && retryTeam ? copy.brain.shared.standsWithout(made.name) : t.title}
+      initialFocus={draft.nameInput}
       footer={
         <>
-          <Button variant="secondary" onClick={() => props.onOpenChange(false)}>
-            {copy.common.cancel}
+          {waitReason ? (
+            <span className="me-auto self-center text-sm text-muted-foreground" data-testid="new-project-wait">
+              {waitReason}
+            </span>
+          ) : null}
+          <Button variant="outline" size="lg" onClick={() => props.onOpenChange(false)}>
+            {made && retryTeam ? t.close : t.cancel}
           </Button>
-          <Button variant="primary" onClick={() => void submit()} disabled={busy || (source === "brain" && !check?.ok)}>
-            {source === "brain" ? (busy ? copy.brain.fetching : copy.brain.fetch) : busy ? copy.projects.creating : copy.projects.create}
+          <Button variant="primary" size="lg" onClick={() => void submit()} disabled={!canCreate} data-testid="project-create">
+            {/* One busy label (P11): the steps behind it are not states of their own. */}
+            {primaryLabel}
           </Button>
         </>
       }
     >
       <form
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          if (canCreate) void submit();
         }}
       >
-        {backend.capabilities.brains ? (
-          <SourcePicker
-            value={source}
-            onChange={(value) => {
-              setSource(value);
-              setError(null);
-            }}
-          />
-        ) : null}
-        {source === "brain" ? (
-          <BrainLinkField
-            check={check}
-            disabled={busy}
-            onCheck={(next) => {
-              setCheck(next);
-              if (next?.ok && !name.trim()) setName(next.name);
-            }}
-          />
-        ) : null}
+        {made && retryTeam ? (
+          <>
+            {/* Adding failed and the project stands: the title says so (P2), what it is as text, and the link (A1). */}
+            <FixedProject project={made} />
+            {linkField}
+          </>
+        ) : (
+          <>
+            <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} />
+            <ClientField value={draft.client} onChange={draft.setClient} disabled={busy} />
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={copy.newProject.name} error={error?.field === "name" ? error.message : null}>
-            {(id, describedBy) => (
-              <Input ref={nameInput} id={id} aria-describedby={describedBy} aria-invalid={error?.field === "name" || undefined} value={name} onChange={(event) => setName(event.target.value)} placeholder={copy.newProject.namePlaceholder} maxLength={80} />
-            )}
-          </Field>
-          <Field label={copy.newProject.description} optional>
-            {(id) => <Input id={id} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={copy.newProject.descriptionPlaceholder} maxLength={160} />}
-          </Field>
-        </div>
+            {teamKnowledge ? (
+              <div className="flex flex-col gap-3">
+                <SegmentedControl
+                  value={source}
+                  onValueChange={(value) => {
+                    setSource(value);
+                    shared.clearError();
+                  }}
+                  items={[
+                    { value: "new", label: copy.newProject.sourceNew },
+                    { value: "team", label: copy.newProject.sourceTeam },
+                  ]}
+                  label={t.source}
+                  size="lg"
+                  fill
+                  disabled={busy}
+                />
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {fromTeam ? teamText.newLine : teamText.newLineEmpty}
+                </p>
+                {fromTeam ? linkField : null}
+              </div>
+            ) : null}
 
-        <div className="flex flex-col gap-2.5">
-          <span className="text-sm font-medium">{copy.newProject.look}</span>
-          <ColorPicker value={color} onChange={setColor} />
-          <IconPicker value={icon} color={color} onChange={setIcon} />
-        </div>
+            {showVisibility ? (
+              <div className="flex flex-col gap-3">
+                <span id="new-project-visibility" className="text-base font-semibold text-foreground">
+                  {t.visibility}
+                </span>
+                <ChoicePills<ProjectVisibility>
+                  value={visibility}
+                  onValueChange={draft.setVisibility}
+                  labelledBy="new-project-visibility"
+                  disabled={busy}
+                  items={[
+                    { value: "private", label: visibilityText.private },
+                    { value: "team", label: visibilityText.team, lockedReason: sharing ? undefined : visibilityText.locked },
+                  ]}
+                />
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {visibility === "team" ? visibilityText.teamBody : visibilityText.privateBody}
+                </p>
+              </div>
+            ) : null}
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{copy.newProject.folder}</span>
-          {typingFolder ? (
-            <div className="flex gap-2">
-              <Input aria-label={copy.newProject.folderPathLabel} placeholder="/Users/jij/Documenten/Offertes" value={folder ?? ""} onChange={(event) => setFolder(event.target.value)} autoFocus className="font-mono" />
-              <Button
-                variant="quiet"
-                onClick={() => {
-                  setTypingFolder(false);
-                  setFolder(null);
-                }}
-              >
-                {copy.newProject.folderUseDefault}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/70 px-4 py-2">
-              <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                <FolderOpen className="size-4 shrink-0" />
-                <span className={cn("truncate", folder && "font-mono text-xs")}>{folderLabel}</span>
-              </span>
-              <Button variant="ghost" size="sm" onClick={() => void pickFolder()}>
-                {copy.newProject.folderChoose}
-              </Button>
-            </div>
-          )}
-        </div>
+            {/* Not rare where it applies: a project in workspace mode, or a person without a key, needs it to start. */}
+            <KeyField draft={draft} required={false} size="lg" />
 
-        {workspaceKeys ? (
-          <Field label={copy.newProject.key} optional error={error?.field === "key" ? error.message : null} hint={status.data?.keyStorePersistent === false ? copy.onboarding.notPersistent : undefined}>
-            {(id, describedBy) => <SecretInput ref={keyField} id={id} describedBy={describedBy} placeholder={copy.onboarding.keyPlaceholder} onSubmit={() => void submit()} />}
-          </Field>
-        ) : null}
-
-        <div>
-          <button
-            type="button"
-            className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
-            aria-expanded={showMore}
-            onClick={() => setShowMore((value) => !value)}
-          >
-            <ChevronRight className={cn("size-4 transition-transform duration-150", showMore && "rotate-90")} />
-            {copy.common.more}
-          </button>
-          {showMore ? (
-            <div className="mt-3 grid gap-5">
-              {models.length ? (
-                <Field label={copy.newProject.model}>
+            {/* Rare decisions (P3); every one is editable later in the project's Instellingen. */}
+            <Disclosure label={t.more} size="md" className="-mx-1" panelClassName="ps-1 pt-4" open={moreOpen} onOpenChange={setMoreOpen} keepMounted testId="new-project-more">
+              {/* Kept mounted (the fields hold their state), so inert while closed: the dialog's focus trap would
+                  otherwise count the hidden fields as its last stop and Tab would leave the modal (S7). */}
+              <div className="flex flex-col gap-5" inert={!moreOpen}>
+                {fromTeam ? null : <StarterField draft={draft} />}
+                <Field label={copy.newProject.instructions} optional size="lg">
                   {(id) => (
-                    <Select
+                    <Textarea
+                      size="lg"
                       id={id}
-                      label={copy.newProject.model}
-                      value={model}
-                      onValueChange={setModel}
-                      items={models.map((entry) => ({ value: entry.id, label: entry.name }))}
+                      value={draft.instructions}
+                      onChange={(event) => draft.setInstructions(event.target.value)}
+                      placeholder={copy.newProject.instructionsPlaceholder}
+                      rows={3}
+                      disabled={busy}
                     />
                   )}
                 </Field>
-              ) : null}
-              <Field label={copy.newProject.instructions} optional>
-                {(id) => <Textarea id={id} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder={copy.newProject.instructionsPlaceholder} rows={4} />}
-              </Field>
-            </div>
-          ) : null}
-        </div>
+              </div>
+            </Disclosure>
+          </>
+        )}
 
-        {error?.field === "form" ? (
+        {readOnly ? <Locked>{copy.settings.readOnly}</Locked> : null}
+        {problem}
+        {formError ? (
           <p className="text-sm text-destructive-foreground" role="alert">
-            {error.message}
+            {formError}
           </p>
         ) : null}
         <button type="submit" hidden />

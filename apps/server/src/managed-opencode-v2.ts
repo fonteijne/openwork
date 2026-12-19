@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { appendEngineOutputTail, createEngineStartupLineReader } from "./engine-output.js";
-import { acquireEngineHistoryLease } from "./opencode-v2-history-lock.js";
+import { resolveOpencodeHistoryDatabase } from "./opencode-history.js";
 import { providerCredentialBrokerSource } from "./opencode-v2-provider-channel.js";
 
 export { installOpencodeV2Binary } from "./opencode-v2-binary.js";
@@ -42,11 +42,18 @@ export interface OpencodeV2ProviderSpec {
   models: OpencodeV2ModelSpec[];
   whitelist?: string[];
   blacklist?: string[];
+  /**
+   * A provider of the engine's own catalog: the config carries only its key,
+   * and the engine supplies the endpoints, adapters and models it knows.
+   */
+  native?: boolean;
 }
 
 export interface ManagedOpencodeV2ServerOptions {
   bin: string;
   rootDir: string;
+  /** A history path already selected by the owning host. */
+  historyDatabase?: string;
   /**
    * Scopes this server's generated config and plugin loaders under
    * `<rootDir>/instances/<instanceId>`. Several OpenWork apps (an installed
@@ -61,9 +68,9 @@ export interface ManagedOpencodeV2ServerOptions {
   port?: number;
   env?: Record<string, string>;
   bootTimeoutMs?: number;
-  contextTools?: { url: string; token: string; codeMode?: boolean; browser?: { url: string; token: string } };
+  contextTools?: { url: string; token: string; browser?: { url: string; token: string } };
   /** Session capability travels once over an inherited pipe, never environment or config. */
-  providerSession?: { url: string; token: string; enabled: () => boolean };
+  providerSession?: { url: string; token: string };
   permissions?: () => Promise<EnginePermissionRule[]>;
   /** Extra absolute skill directories registered before boot, so no later config write reloads the catalog. */
   skills?: string[];
@@ -222,8 +229,6 @@ export function renderOpencodeV2Config(input: {
   gatewayQuotaPluginDirectory?: string;
   providerSyncPluginDirectory?: string;
   desktopSession?: string;
-  /** Load the channel consumer even before the live-provider rollout activates. */
-  providerSessionEndpoint?: string;
   /** Catalog-only rules survive removal of live-owned providers from config. */
   providerFilters?: OpencodeV2ProviderFilters;
   providerFiltersPluginDirectory?: string;
@@ -234,7 +239,7 @@ export function renderOpencodeV2Config(input: {
   visibleReasoningPluginDirectory?: string;
   autoRoutePluginDirectory?: string;
   contextPluginDirectory?: string;
-  contextTools?: { url: string; token: string; codeMode?: boolean; browser?: { url: string; token: string } };
+  contextTools?: { url: string; token: string; browser?: { url: string; token: string } };
   agentPermissionRules?: AgentPermissionRule[];
   organizationMcp?: OrganizationMcpServers;
   agentPermissionsPluginDirectory?: string;
@@ -244,6 +249,10 @@ export function renderOpencodeV2Config(input: {
     && (!input.desktopSession || !/^ipr_/i.test(provider.id)));
   const providerConfig: Record<string, unknown> = {};
   for (const provider of enabledProviders) {
+    if (provider.native) {
+      providerConfig[provider.id] = { settings: { apiKey: provider.apiKey } };
+      continue;
+    }
     const providerPackage = provider.package?.replace(/^@opencode-ai\/ai\//, "@opencode/ai/") ?? "@opencode/ai/providers/openai-compatible";
     const models: Record<string, unknown> = {};
     for (const model of provider.models) {
@@ -299,9 +308,9 @@ export function renderOpencodeV2Config(input: {
   // disconnected OpenCode Zen disappears here too and returns once re-enabled.
   for (const id of disabled) filters[id] = { whitelist: [] };
   const plugins = [
-    ...((input.desktopSession || input.providerSessionEndpoint) && input.providerSyncPluginDirectory ? [{
+    ...(input.desktopSession && input.providerSyncPluginDirectory ? [{
       package: pathToFileURL(input.providerSyncPluginDirectory).href,
-      options: { desktopSession: input.desktopSession ?? input.providerSessionEndpoint, liveProviderSync: Boolean(input.desktopSession) },
+      options: { desktopSession: input.desktopSession },
     }] : []),
     ...(input.contextTools && input.contextPluginDirectory ? [{ package: pathToFileURL(input.contextPluginDirectory).href, options: input.contextTools }] : []),
     ...((Object.keys(gatewayProviders).length || input.desktopSession) && input.gatewayQuotaPluginDirectory ? [{
@@ -315,9 +324,9 @@ export function renderOpencodeV2Config(input: {
     ...(input.mcpResultsPluginDirectory ? [{ package: pathToFileURL(input.mcpResultsPluginDirectory).href }] : []),
     ...(input.mcpReadinessPluginDirectory ? [{ package: pathToFileURL(input.mcpReadinessPluginDirectory).href }] : []),
     ...(input.visibleReasoningPluginDirectory ? [{ package: pathToFileURL(input.visibleReasoningPluginDirectory).href }] : []),
-    // Auto (feature `autoRouter`): records which model the gateway chose for
-    // each Auto reply. It only reads `openwork-auto` responses, which exist
-    // only while the organization offers Auto.
+    // Smart Model Router (feature `autoRouter`): records which model the
+    // gateway chose for each Smart reply. It only reads `openwork-auto`
+    // responses, which exist only while a Smart Router applies to the member.
     ...(input.autoRoutePluginDirectory ? [{ package: pathToFileURL(input.autoRoutePluginDirectory).href }] : []),
     ...(input.agentPermissionRules?.length && input.agentPermissionsPluginDirectory ? [{
       package: pathToFileURL(input.agentPermissionsPluginDirectory).href,
@@ -351,7 +360,13 @@ const ENGINE_INHERITED_ENV = [
   "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TERM", "CI",
   "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
   "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+  // Windows profile and install roots. Microsoft Win32-OpenSSH needs
+  // ProgramData at process start; without it ssh exits 255 with no message (#5538).
+  "SystemDrive", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
+  "ALLUSERSPROFILE", "PUBLIC", "CommonProgramFiles", "CommonProgramFiles(x86)",
   "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
+  // Executable location only: Claude Code owns its login and tokens.
+  "OPENCODE_CLAUDE_PATH",
 ];
 
 /** Caller values win; on Windows each name matches any spelling (`Path`, `windir`) and is passed once. */
@@ -461,14 +476,14 @@ async function createManagedOpencodeV2ServerInner(
   // Cloud skills use Connect on demand, just like v1. No generated Cloud
   // skill directory is registered with the native engine.
   await writeConfig();
-  const historyLease = await acquireEngineHistoryLease(options.rootDir);
+  const historyDatabase = options.historyDatabase ?? await resolveOpencodeHistoryDatabase(options.rootDir);
   const child = spawn(options.bin, ["serve", "--hostname", hostname, "--port", String(port)], {
     env: {
       ...inherited,
       ...(options.env?.OPENCODE_DISABLE_MODELS_FETCH ? { OPENCODE_DISABLE_MODELS_FETCH: options.env.OPENCODE_DISABLE_MODELS_FETCH } : {}),
       ...(options.providerSession ? { OPENWORK_PROVIDER_SESSION_FD: "3", OPENWORK_PROVIDER_SESSION_BROKER: providerCredentialBrokerPath } : {}),
       OPENCODE_PASSWORD: password,
-      OPENCODE_DB: join(options.rootDir, "opencode.db"),
+      OPENCODE_DB: historyDatabase,
       OPENCODE_CONFIG_DIR: configDir,
       ...(opencodeModelsUrl === undefined ? {} : { OPENCODE_MODELS_URL: opencodeModelsUrl }),
     },
@@ -478,12 +493,11 @@ async function createManagedOpencodeV2ServerInner(
     const channel = child.stdio[3];
     if (!channel || !("end" in channel)) {
       child.kill();
-      await historyLease.release();
       throw new Error("OpenCode v2 credential channel unavailable");
     }
     // A private, anonymous pipe: no named socket, file, argument, or environment
     // contains this credential. The trusted plugin consumes and closes it before
-    // setup, even on flag-off boot, and retains it only in its module closure.
+    // setup and retains it only in its module closure.
     channel.on("error", () => { child.kill(); });
     channel.end(JSON.stringify({ endpoint: options.providerSession.url, token: options.providerSession.token }));
   }
@@ -503,7 +517,6 @@ async function createManagedOpencodeV2ServerInner(
   child.once("close", (code, signal) => {
     closed = true;
     lines.stop();
-    void historyLease.release();
     if (ready && !closing) options.onExit?.(diagnostics(code, stdout, stderr, signal));
   });
   child.stdout?.on("data", (chunk) => {
@@ -517,8 +530,6 @@ async function createManagedOpencodeV2ServerInner(
   child.on("error", (error) => {
     spawnError = error;
   });
-  try { await historyLease.child(child.pid); }
-  catch (error) { child.kill(); await historyLease.release(); throw error; }
 
   async function fetchJson(path: string, init: OpencodeV2RequestInit = {}): Promise<{ status: number; json: unknown }> {
     if (!url) throw new Error("OpenCode v2 has not announced its listener");
@@ -567,8 +578,7 @@ async function createManagedOpencodeV2ServerInner(
       providers: [...providers.values()],
       disabledProviderIds,
       gatewayQuotaPluginDirectory,
-      ...(options.providerSession ? { providerSyncPluginDirectory, providerSessionEndpoint: options.providerSession.url } : {}),
-      ...(options.providerSession?.enabled() ? { desktopSession: options.providerSession.url } : {}),
+      ...(options.providerSession ? { providerSyncPluginDirectory, desktopSession: options.providerSession.url } : {}),
       providerFiltersPluginDirectory,
       providerFilters,
       mcpResultsPluginDirectory,
@@ -597,7 +607,6 @@ async function createManagedOpencodeV2ServerInner(
     if (child.connected) child.disconnect();
     if (closed || child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
       // Failed spawns have no process and may never emit `exit` (only `close`).
-      await historyLease.release();
       return;
     }
     const exit = new Promise<void>((resolve) => child.once("exit", () => resolve()));
@@ -610,7 +619,6 @@ async function createManagedOpencodeV2ServerInner(
       child.kill("SIGKILL");
       await exit;
     }
-    await historyLease.release();
   }
 
   const managed: ManagedOpencodeV2Server = {

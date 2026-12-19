@@ -1,11 +1,18 @@
 @import "tailwindcss";
 
 /*
- * BonzaiWork visual system. Token names follow OpenWork's DESIGN.md (V1-V4):
- * semantic vars (--background, --muted, --border, --primary, ...) over color
- * scales. BonzaiWork's own look: ink neutrals, a warm sand for the sidebar and
- * soft surfaces, and one electric blue for the primary action and focus.
- * Pill-shaped controls, generous 24px cards, hardly any shadow.
+ * Bonzai visual system (docs/bonzaiwork/ui-v3.md). The design system in docs/bonzaiwork/design-system leads:
+ * its tokens.css gives the light theme below, value for value, under the same names (--bw-* primitives,
+ * --ds-* semantics). The dark theme is ours (V3-10): the same roles at low lightness, with one change of
+ * meaning: on dark, Energetic Blue is too dark to read as text, so --blue (text, ring, icons, running) and the
+ * CTA fill split into a light and a saturated blue.
+ *
+ * The app's older semantic names (--background, --foreground, --muted, --border, --primary, …) and the color
+ * scales (ink, sand, stone, electric, status) now resolve to the design system, so a screen that is not rebuilt
+ * yet still follows it. New components use the --ds-* names through the Tailwind colors at the bottom.
+ *
+ * Typography is the design system's scale (text-nav, text-label, text-body, …), registered in lib/cn.ts so
+ * tailwind-merge reads them as font sizes. xs…4xl stay for screens that still use them.
  */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -13,22 +20,136 @@
 :root {
   color-scheme: light;
 
-  /* Ink (neutrals): 1 = page, 12 = text. */
-  --ink-1: #ffffff; --ink-2: #f8f8f8; --ink-3: #f2f2f2; --ink-4: #e9e9e9;
-  --ink-5: #e0e0e0; --ink-6: #d4d4d4; --ink-7: #c2c2c2; --ink-8: #a6a6a6;
-  --ink-9: #949494; --ink-10: #727272; --ink-11: #555555; --ink-12: #232323;
+  /* Primitives (tokens.css). */
+  --bw-white: #ffffff;
+  --bw-stone-50: #faf9f7;
+  --bw-stone-100: #f5f3ef;
+  --bw-stone-125: #f4f2ee;
+  --bw-stone-150: #f3f2ef;
+  --bw-stone-200: #ebe8e3;
+  --bw-stone-600: #6b6760;
+  --bw-stone-700: #52504c;
+  --bw-stone-900: #22211f;
+  --bw-stone-950: #181818;
+  --bw-blue-500: #1b1bef;
+  --bw-blue-600: #0000d2;
+  --bw-green-600: #128547;
+  --bw-amber-600: #b46a00;
+  --bw-amber-700: #8c5200;
+  --bw-red-600: #b92525;
 
-  /* Sand (warm surfaces) and electric blue (the one accent). */
-  --sand-1: #fcfaf9; --sand-2: #f8f3f0; --sand-3: #f2e9e4; --sand-4: #ebdfd8; --sand-5: #e3d4cb;
-  --electric-3: #ebebfc; --electric-9: #0000d2; --electric-10: #0000a8; --electric-11: #0000d2;
-  /* Readable on the dark toast and tooltip in both themes. */
+  /* Surfaces. */
+  --ds-bg-shell: var(--bw-stone-200);
+  --ds-bg-canvas: var(--bw-white);
+  --ds-bg-header: rgba(255, 255, 255, 0.9);
+  --ds-bg-input: var(--bw-white);
+  --ds-bg-popover: var(--bw-white);
+  --ds-bg-subtle: var(--bw-stone-125);
+  --ds-bg-code: var(--bw-stone-150);
+  --ds-bg-approval: #fdfaf2;
+  --ds-bg-field: #f8f8f8;
+  --ds-bg-shell-hover: rgba(255, 255, 255, 0.55);
+  --ds-bg-panel: linear-gradient(180deg, var(--bw-stone-50) 0%, var(--bw-stone-100) 100%);
+  --ds-bg-surface: linear-gradient(180deg, #ffffff 0%, #f9f7f4 100%);
+  --ds-bg-surface-subtle: linear-gradient(180deg, #faf9f8 0%, #f4f2ee 100%);
+  --ds-bg-surface-hover: linear-gradient(180deg, #ffffff 0%, #f4f4fe 100%);
+  --ds-bg-control: linear-gradient(180deg, #ffffff 0%, #f9f8f6 100%);
+  --ds-bg-control-hover: #f5f4f1;
+  --ds-bg-active-nav: linear-gradient(180deg, #ffffff 0%, #fbfaf8 100%);
+  --ds-bg-stage: linear-gradient(180deg, #f3f0ea 0%, #eae6df 100%);
+  --ds-bg-callout: #faf9f6;
+  --ds-bg-error: #fdf6f6;
+  --ds-cta-bg: linear-gradient(180deg, var(--bw-blue-500) 0%, var(--bw-blue-600) 100%);
+  --ds-cta-bg-hover: linear-gradient(180deg, #2525f6 0%, var(--bw-blue-600) 100%);
+  --ds-cta-disabled-bg: var(--bw-stone-200);
+  --ds-cta-disabled-ink: #7c7872;
+  --ds-pill-active-ink: #ffffff;
+  --ds-avatar: #dccfc2;
+
+  /* Ink. */
+  --ds-ink: var(--bw-stone-950);
+  --ds-ink-body: #262626;
+  --ds-t-body-ink: var(--bw-stone-900);
+  --ds-ink-muted: var(--bw-stone-700);
+  --ds-ink-kicker: var(--bw-stone-600);
+  --ds-ink-shell: #4a4946;
+  --panel-body-ink: #2c2b28;
+
+  /* Accent and status. --blue is the one accent: active selection, running, the focus ring, the primary CTA. */
+  --blue: var(--bw-blue-600);
+  --blue-soft: rgba(0, 0, 210, 0.08);
+  --blue-fill: var(--bw-blue-600);
+  --periwinkle: #ccccf6;
+  --ds-green: var(--bw-green-600);
+  /* V3-13: green text on its own tint measured 4.1:1; on a tint the text takes the diff green (≥6:1). */
+  --ds-green-ink: #0e6b39;
+  --green-soft: rgba(18, 133, 71, 0.1);
+  --ds-amber: var(--bw-amber-600);
+  --ds-amber-ink: var(--bw-amber-700);
+  --amber-soft: rgba(180, 106, 0, 0.1);
+  --ds-danger: var(--bw-red-600);
+  --ds-danger-fill: var(--bw-red-600);
+  --ds-danger-soft: rgba(185, 37, 37, 0.06);
+  --ds-danger-border: rgba(185, 37, 37, 0.18);
+  --diff-del-ink: #8f1d1d;
+  --diff-add-ink: #0e6b39;
+  --diff-del-bg: rgba(185, 37, 37, 0.07);
+  --diff-add-bg: rgba(18, 133, 71, 0.08);
+  --retry-ink: #9a5b13;
+  /* The Worked log and the live trace (WorkedTrace, StreamingTrace): a 2px rule on a faint warm fill, not a card. */
+  --trace-fill: rgba(247, 245, 241, 0.65);
+  --trace-rule: rgba(36, 36, 36, 0.14);
+  --trace-live-rule: rgba(0, 0, 210, 0.24);
+  --source-hover-bg: #fafaff;
+  /* The Faster → Smarter slider of the model picker (design-system/components/ModelPicker). */
+  --slider-track: linear-gradient(0deg, rgba(0, 0, 210, 0.2) 0%, rgba(0, 0, 210, 0) 60%), #ececf9;
+  --slider-fill: linear-gradient(0deg, rgba(0, 0, 210, 0.38) 0%, rgba(0, 0, 210, 0) 60%), linear-gradient(90deg, #b8b8f5 0%, #4848e2 52%, #0000d2 100%);
+  --slider-thumb: radial-gradient(circle at 35% 30%, #ffffff 0%, #fafaff 72%, #f0f0fc 100%);
+
+  /* Borders: ink hairlines at low alpha. */
+  --ds-border-hairline: rgba(36, 36, 36, 0.07);
+  --ds-border-card: rgba(36, 36, 36, 0.09);
+  --ds-border-control: rgba(36, 36, 36, 0.11);
+  --ds-border-control-hover: rgba(36, 36, 36, 0.18);
+  --ds-border-hover: rgba(0, 0, 210, 0.3);
+  --ds-border-approval: rgba(180, 106, 0, 0.28);
+  --user-rule: #e2dfd9;
+  --quote-rule: #c6c2ba;
+  --callout-rule: #b5a38e;
+
+  /* Elevation: inline cards are flat; shadows are for floating layers, the composer, active nav and controls. */
+  --ds-shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 7px 20px rgba(24, 24, 27, 0.05), inset 0 1px 0 #ffffff;
+  --ds-shadow-card-hover: 0 2px 6px rgba(0, 0, 210, 0.06), 0 14px 28px rgba(0, 0, 210, 0.1), inset 0 1px 0 #ffffff;
+  --ds-shadow-control: 0 1px 2px rgba(24, 24, 27, 0.05), inset 0 1px 0 #ffffff;
+  --ds-shadow-active-nav: 0 1px 3px rgba(24, 24, 27, 0.06), 0 4px 10px rgba(24, 24, 27, 0.04), inset 0 1px 0 #ffffff;
+  --ds-shadow-dock: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 30px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff;
+  --ds-shadow-float: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 42px rgba(15, 23, 42, 0.13), 0 4px 14px rgba(0, 0, 210, 0.05);
+  --ds-shadow-cta: 0 1px 2px rgba(0, 0, 210, 0.28), 0 6px 16px rgba(0, 0, 210, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --ds-shadow-stuck: 0 6px 18px rgba(24, 24, 27, 0.08);
+  --ds-focus-ring: 0 0 0 3px rgba(0, 0, 210, 0.08), 0 12px 32px rgba(0, 0, 210, 0.1);
+  --ds-header-blur: blur(10px);
+
+  /* Inverse surfaces (toast, tooltip): ink on light; light on dark. */
+  --inverse-surface: #242424;
+  --inverse-foreground: #ffffff;
+  --inverse-muted-foreground: #b8b4ad;
+  --inverse-accent: #a3a3ff;
+  --inverse-hover: rgba(255, 255, 255, 0.1);
+
+  /* The app's older scales, resolved to the design system (warm neutrals, one blue). */
+  --ink-1: #ffffff; --ink-2: #f8f8f8; --ink-3: #f3f2ef; --ink-4: #ebe8e3;
+  --ink-5: #e2dfd9; --ink-6: #d9d6cf; --ink-7: #c6c2ba; --ink-8: #a8a39b;
+  --ink-9: #8a857d; --ink-10: #6b6760; --ink-11: #52504c; --ink-12: #181818;
+  --sand-1: #faf9f7; --sand-2: #f5f3ef; --sand-3: #f4f2ee; --sand-4: #efece6; --sand-5: #e6e2da;
+  --sand-6: #dccfc2;
+  --stone-2: #f3f1ed; --stone-3: #ebe8e3; --stone-4: #e2dfd9;
+  --electric-3: #ebebfa; --electric-9: #0000d2; --electric-10: #1b1bef; --electric-11: #0000d2;
   --electric-on-ink: #a3a3ff;
 
-  /* Status scales (3 = soft background, 9 = solid, 11 = text) */
-  --jade-3: #e6f7ed; --jade-9: #29a383; --jade-11: #208368;
-  --green-3: #e6f6eb; --green-9: #30a46c; --green-11: #218358;
-  --amber-3: #fff7c2; --amber-9: #ffc53d; --amber-11: #ab6400;
-  --red-3: #feebec; --red-9: #e5484d; --red-11: #ce2c31;
+  --jade-3: #e6f3ec; --jade-9: #128547; --jade-11: #0e6b39;
+  --green-3: #e7f3ec; --green-9: #128547; --green-11: #0e6b39;
+  --amber-3: #fbf1df; --amber-9: #b46a00; --amber-11: #8c5200;
+  --red-3: #fdf0f0; --red-9: #b92525; --red-11: #b92525;
   --blue-3: #e6f4fe; --blue-9: #0090ff; --blue-11: #0d74ce;
   --violet-3: #f4f0fe; --violet-9: #6e56cf; --violet-11: #6550b9;
   --orange-3: #ffefd6; --orange-9: #f76b15; --orange-11: #cc4e00;
@@ -36,57 +157,181 @@
   --pink-3: #fee9f5; --pink-9: #d6409f; --pink-11: #c2298a;
   --cyan-3: #def7f9; --cyan-9: #00a2c7; --cyan-11: #107d98;
 
-  /* Semantic tokens (OpenWork names). Text colors meet WCAG AA on white and on sand. */
-  --background: var(--ink-1);
-  --foreground: var(--ink-12);
-  --card: var(--ink-1);
-  --popover: var(--ink-1);
-  --popover-foreground: var(--ink-12);
-  --muted: var(--ink-3);
-  --muted-foreground: var(--ink-11);
-  --subtle-foreground: #666666;
-  --border: rgba(35, 35, 35, 0.12);
-  --border-strong: rgba(35, 35, 35, 0.88);
-  --input: var(--ink-9);
-  --ring: var(--electric-9);
-  --primary: var(--electric-9);
-  --primary-hover: var(--electric-10);
-  --primary-foreground: #ffffff;
-  --destructive: var(--red-9);
-  --destructive-foreground: var(--red-11);
-  --success-foreground: var(--green-11);
-  --warning-foreground: var(--amber-11);
+  /* The app's older semantic names (OpenWork DESIGN.md), resolved to the design system. */
+  --background: var(--ds-bg-canvas);
+  --foreground: var(--ds-ink);
+  --card: var(--ds-bg-canvas);
+  --popover: var(--ds-bg-popover);
+  --popover-foreground: var(--ds-ink);
+  --muted: var(--ds-bg-subtle);
+  --muted-foreground: var(--ds-ink-muted);
+  --subtle-foreground: var(--ds-ink-kicker);
+  --border: var(--ds-border-card);
+  --border-strong: rgba(36, 36, 36, 0.6);
+  --input: var(--ds-border-control);
+  --ring: var(--blue);
+  --primary: var(--blue-fill);
+  --primary-hover: var(--bw-blue-500);
+  --primary-foreground: var(--ds-pill-active-ink);
+  --destructive: var(--ds-danger-fill);
+  --destructive-foreground: var(--ds-danger);
+  --success-foreground: var(--ds-green);
+  --warning-foreground: var(--ds-amber-ink);
   --selection: rgba(0, 0, 210, 0.14);
-  --backdrop: rgba(35, 35, 35, 0.4);
+  --backdrop: rgba(24, 24, 27, 0.36);
+  --shell: var(--ds-bg-shell);
+  --surface-soft: var(--bw-stone-50);
 
-  --dls-sidebar: var(--sand-3);
-  --dls-hover: rgba(35, 35, 35, 0.05);
-  --dls-active: rgba(35, 35, 35, 0.08);
-  --dls-user-bubble: var(--sand-3);
-  --dls-radius: 16px;
-  --dls-radius-lg: 24px;
-  --radius: 0.625rem;
-  --dls-card-shadow: 0 0 0 1px rgba(35, 35, 35, 0.06);
-  --dls-shell-shadow: 0 20px 80px rgba(0, 0, 0, 0.12);
-  --dls-popover-shadow: 0 0 0 1px rgba(35, 35, 35, 0.06), 0 20px 80px rgba(0, 0, 0, 0.12);
+  --dls-sidebar: var(--shell);
+  --dls-hover: var(--ds-bg-field);
+  --dls-active: var(--blue-soft);
+  --dls-user-bubble: var(--ds-bg-subtle);
+  --dls-card-shadow: 0 0 0 1px var(--ds-border-card);
+  --dls-shell-shadow: 0 0 0 1px var(--ds-border-card), var(--ds-shadow-float);
+  --dls-popover-shadow: 0 0 0 1px var(--ds-border-card), var(--ds-shadow-float);
 
+  /* Motion (bundle.css): springs for chips and thumbs, the panel spring for popovers and the tray. */
+  --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ease-panel: cubic-bezier(0.2, 1.08, 0.3, 1);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Shell geometry. */
+  --bw-sidebar-width: 240px;
+  --bw-header-height: 52px;
+  --bw-window-bar-height: 50px;
+  --ds-t-measure: 720px;
+  --bw-reading-wide: 780px;
+  --bw-reading-xl: 840px;
+  --bw-panel-min: 380px;
+  --bw-worked-max-h: 280px;
 }
 
+/*
+ * Dark (V3-10), our own. The shell is a warm near-black and the workspace one clear step above it, as white sits
+ * above off-white in light. Ink, muted and kicker keep their order and meet AA on the workspace and the shell.
+ * --blue is a light periwinkle for text, ring, icons and the running state (7.4:1 on the workspace); the CTA and
+ * every blue fill use a saturated blue that carries white text (5.6:1). Status colors lift to the light end.
+ */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --ink-1: #161616; --ink-2: #1b1b1b; --ink-3: #232323; --ink-4: #2b2b2b;
-  --ink-5: #333333; --ink-6: #3d3d3d; --ink-7: #4a4a4a; --ink-8: #5e5e5e;
-  --ink-9: #8c8c8c; --ink-10: #a0a0a0; --ink-11: #b8b0ab; --ink-12: #f2e9e4;
+  --bw-white: #1d1c1a;
+  --bw-stone-50: #232220;
+  --bw-stone-100: #201f1d;
+  --bw-stone-125: #2b2a27;
+  --bw-stone-150: #282725;
+  --bw-stone-200: #131211;
+  --bw-stone-600: #a29c93;
+  --bw-stone-700: #bcb6ad;
+  --bw-stone-900: #e5e0d8;
+  --bw-stone-950: #f3efe8;
+  --bw-blue-500: #5c5cff;
+  --bw-blue-600: #4a4aff;
+  --bw-green-600: #5fcf98;
+  --bw-amber-600: #e9a23b;
+  --bw-amber-700: #f2bd6b;
+  --bw-red-600: #ff8f86;
 
-  --sand-1: #1d1b1a; --sand-2: #24211f; --sand-3: #2c2825; --sand-4: #36312d; --sand-5: #423b36;
-  --electric-3: #1c1c4a; --electric-9: #8f8fff; --electric-10: #a3a3ff; --electric-11: #a3a3ff;
+  --ds-bg-shell: var(--bw-stone-200);
+  --ds-bg-canvas: var(--bw-white);
+  --ds-bg-header: rgba(29, 28, 26, 0.88);
+  --ds-bg-input: #232220;
+  --ds-bg-popover: #262523;
+  --ds-bg-subtle: var(--bw-stone-125);
+  --ds-bg-code: var(--bw-stone-150);
+  --ds-bg-approval: #2a261d;
+  --ds-bg-field: rgba(255, 250, 240, 0.06);
+  --ds-bg-shell-hover: rgba(255, 250, 240, 0.06);
+  --ds-bg-panel: linear-gradient(180deg, var(--bw-stone-50) 0%, var(--bw-stone-100) 100%);
+  --ds-bg-surface: linear-gradient(180deg, #252422 0%, #21201e 100%);
+  --ds-bg-surface-subtle: linear-gradient(180deg, #252422 0%, #222120 100%);
+  --ds-bg-surface-hover: linear-gradient(180deg, #282733 0%, #24232c 100%);
+  --ds-bg-control: linear-gradient(180deg, #2a2927 0%, #252422 100%);
+  --ds-bg-control-hover: #2e2d2a;
+  --ds-bg-active-nav: linear-gradient(180deg, #2b2a28 0%, #272624 100%);
+  --ds-bg-stage: linear-gradient(180deg, #2a2825 0%, #24221f 100%);
+  --ds-bg-callout: #22211f;
+  --ds-bg-error: #2a1d1c;
+  --ds-cta-bg: linear-gradient(180deg, var(--bw-blue-500) 0%, var(--bw-blue-600) 100%);
+  --ds-cta-bg-hover: linear-gradient(180deg, #6a6aff 0%, var(--bw-blue-600) 100%);
+  --ds-cta-disabled-bg: #2c2b28;
+  --ds-cta-disabled-ink: #8f897f;
+  --ds-pill-active-ink: #ffffff;
+  --ds-avatar: #4a4038;
 
-  --jade-3: #0f2e22; --jade-9: #29a383; --jade-11: #1fd8a4;
-  --green-3: #132d21; --green-9: #30a46c; --green-11: #3dd68c;
-  --amber-3: #302008; --amber-9: #ffc53d; --amber-11: #ffca16;
-  --red-3: #3b1219; --red-9: #e5484d; --red-11: #ff9592;
+  --ds-ink: var(--bw-stone-950);
+  --ds-ink-body: #e9e5de;
+  --ds-t-body-ink: var(--bw-stone-900);
+  --ds-ink-muted: var(--bw-stone-700);
+  --ds-ink-kicker: var(--bw-stone-600);
+  --ds-ink-shell: #c9c3ba;
+  --panel-body-ink: #dfdad2;
+
+  --blue: #a3a3ff;
+  --blue-soft: rgba(163, 163, 255, 0.14);
+  --blue-fill: var(--bw-blue-600);
+  --periwinkle: #4b4b8f;
+  --ds-green: var(--bw-green-600);
+  --ds-green-ink: #7ddcab;
+  --green-soft: rgba(95, 207, 152, 0.12);
+  --ds-amber: var(--bw-amber-600);
+  --ds-amber-ink: var(--bw-amber-700);
+  --amber-soft: rgba(233, 162, 59, 0.12);
+  --ds-danger: var(--bw-red-600);
+  --ds-danger-fill: #c93a3a;
+  --ds-danger-soft: rgba(255, 143, 134, 0.08);
+  --ds-danger-border: rgba(255, 143, 134, 0.24);
+  --diff-del-ink: #ffaaa3;
+  --diff-add-ink: #8fe0b6;
+  --diff-del-bg: rgba(255, 143, 134, 0.1);
+  --diff-add-bg: rgba(95, 207, 152, 0.1);
+  --retry-ink: #e9b36b;
+  --trace-fill: rgba(255, 250, 240, 0.035);
+  --trace-rule: rgba(255, 250, 240, 0.16);
+  --trace-live-rule: rgba(163, 163, 255, 0.4);
+  --source-hover-bg: rgba(163, 163, 255, 0.08);
+  --slider-track: linear-gradient(0deg, rgba(163, 163, 255, 0.16) 0%, rgba(163, 163, 255, 0) 60%), #26263a;
+  --slider-fill: linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0) 60%), linear-gradient(90deg, #5a5aa8 0%, #5c5cf0 52%, #4a4aff 100%);
+  --slider-thumb: radial-gradient(circle at 35% 30%, #3a3a4a 0%, #2f2f3d 72%, #2a2a36 100%);
+
+  --ds-border-hairline: rgba(255, 250, 240, 0.08);
+  --ds-border-card: rgba(255, 250, 240, 0.11);
+  --ds-border-control: rgba(255, 250, 240, 0.15);
+  --ds-border-control-hover: rgba(255, 250, 240, 0.24);
+  --ds-border-hover: rgba(163, 163, 255, 0.45);
+  --ds-border-approval: rgba(233, 162, 59, 0.32);
+  --user-rule: rgba(255, 250, 240, 0.14);
+  --quote-rule: #57534d;
+  --callout-rule: #8a7a66;
+
+  --ds-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 7px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 250, 240, 0.04);
+  --ds-shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 14px 28px rgba(74, 74, 255, 0.16), inset 0 1px 0 rgba(255, 250, 240, 0.05);
+  --ds-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 250, 240, 0.04);
+  --ds-shadow-active-nav: 0 1px 3px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 250, 240, 0.05);
+  --ds-shadow-dock: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 250, 240, 0.04);
+  --ds-shadow-float: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 42px rgba(0, 0, 0, 0.5);
+  --ds-shadow-cta: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(74, 74, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --ds-shadow-stuck: 0 6px 18px rgba(0, 0, 0, 0.4);
+  --ds-focus-ring: 0 0 0 3px rgba(163, 163, 255, 0.16), 0 12px 32px rgba(0, 0, 0, 0.35);
+
+  --inverse-surface: #f3efe8;
+  --inverse-foreground: #181818;
+  --inverse-muted-foreground: #5f5955;
+  --inverse-accent: #0000d2;
+  --inverse-hover: rgba(24, 24, 24, 0.08);
+
+  --ink-1: #1d1c1a; --ink-2: #232220; --ink-3: #282725; --ink-4: #2e2d2a;
+  --ink-5: #363431; --ink-6: #403e3a; --ink-7: #57534d; --ink-8: #6f6a63;
+  --ink-9: #8f897f; --ink-10: #a29c93; --ink-11: #bcb6ad; --ink-12: #f3efe8;
+  --sand-1: #22211f; --sand-2: #262421; --sand-3: #2b2a27; --sand-4: #33302c; --sand-5: #3b3833;
+  --sand-6: #4a4038;
+  --stone-2: #24231f; --stone-3: #2e2c29; --stone-4: #3a3834;
+  --electric-3: #262650; --electric-9: #4a4aff; --electric-10: #5c5cff; --electric-11: #a3a3ff;
+
+  --jade-3: #13291f; --jade-9: #5fcf98; --jade-11: #7ddcab;
+  --green-3: #13291f; --green-9: #5fcf98; --green-11: #7ddcab;
+  --amber-3: #2e2414; --amber-9: #e9a23b; --amber-11: #f2bd6b;
+  --red-3: #331b1a; --red-9: #ff8f86; --red-11: #ff8f86;
   --blue-3: #0d2847; --blue-9: #0090ff; --blue-11: #70b8ff;
   --violet-3: #291f43; --violet-9: #6e56cf; --violet-11: #baa7ff;
   --orange-3: #331e0b; --orange-9: #f76b15; --orange-11: #ffa057;
@@ -94,43 +339,80 @@
   --pink-3: #37172f; --pink-9: #d6409f; --pink-11: #ff8dcc;
   --cyan-3: #082c36; --cyan-9: #00a2c7; --cyan-11: #4ccce6;
 
-  --background: var(--ink-3);
-  --foreground: var(--ink-12);
-  --card: #2a2a2a;
-  --popover: #2c2c2c;
-  --popover-foreground: var(--ink-12);
-  --muted: #2f2f2f;
-  --muted-foreground: var(--ink-11);
-  --subtle-foreground: #a8a8a8;
-  --border: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(242, 233, 228, 0.8);
-  --input: var(--ink-9);
-  --ring: var(--electric-10);
-  --primary: var(--electric-9);
-  --primary-hover: var(--electric-10);
-  --primary-foreground: #161616;
-  --destructive: var(--red-9);
-  --destructive-foreground: var(--red-11);
-  --success-foreground: var(--green-11);
-  --warning-foreground: var(--amber-11);
-  --selection: rgba(143, 143, 255, 0.3);
-  --backdrop: rgba(0, 0, 0, 0.6);
-
-  --dls-sidebar: var(--ink-2);
-  --dls-hover: rgba(255, 255, 255, 0.06);
-  --dls-active: rgba(255, 255, 255, 0.1);
-  --dls-user-bubble: #34302d;
-  --dls-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --dls-shell-shadow: 0 20px 80px rgba(0, 0, 0, 0.5);
-  --dls-popover-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 80px rgba(0, 0, 0, 0.5);
+  --border-strong: rgba(255, 250, 240, 0.6);
+  --selection: rgba(163, 163, 255, 0.3);
+  --backdrop: rgba(0, 0, 0, 0.55);
 }
 
 @theme inline {
   /* Manrope, self-hosted (@fontsource-variable/manrope, imported in main.tsx). */
-  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans: "Manrope Variable", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  /* V1: 13px body. */
+  /* The design system's type scale (tokens.css): interface first, then assistant prose, panel and pages. */
+  --text-micro: 11.5px;
+  --text-micro--line-height: 1.4;
+  --text-micro--font-weight: 500;
+  --text-kicker: 11px;
+  --text-kicker--line-height: 15px;
+  --text-kicker--font-weight: 700;
+  --text-kicker--letter-spacing: 0.04em;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.45;
+  --text-caption--font-weight: 500;
+  --text-label: 12px;
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 600;
+  --text-control: 12.5px;
+  --text-control--line-height: 1.2;
+  --text-control--font-weight: 600;
+  --text-nav: 13px;
+  --text-nav--line-height: 1.4;
+  --text-nav--font-weight: 600;
+  --text-card-title: 13.5px;
+  --text-card-title--line-height: 1.45;
+  --text-card-title--font-weight: 700;
+  --text-h4: 14px;
+  --text-h4--line-height: 1.5;
+  --text-h4--font-weight: 600;
+  --text-prompt: 15px;
+  --text-prompt--line-height: 1.5;
+  --text-prompt--font-weight: 500;
+  --text-body: 16px;
+  --text-body--line-height: 1.7;
+  --text-body--font-weight: 400;
+  --text-h3: 16.5px;
+  --text-h3--line-height: 1.48;
+  --text-h3--font-weight: 600;
+  --text-h3--letter-spacing: -0.01em;
+  --text-lead: 17px;
+  --text-lead--line-height: 1.6;
+  --text-lead--font-weight: 400;
+  --text-panel-body: 14px;
+  --text-panel-body--line-height: 1.68;
+  --text-panel-body--font-weight: 400;
+  --text-panel-h1: 19px;
+  --text-panel-h1--line-height: 26px;
+  --text-panel-h1--font-weight: 500;
+  --text-panel-h1--letter-spacing: -0.015em;
+  --text-h2: 19.5px;
+  --text-h2--line-height: 1.42;
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.015em;
+  --text-page-h2: 20px;
+  --text-page-h2--line-height: 28px;
+  --text-page-h2--font-weight: 600;
+  --text-page-h2--letter-spacing: -0.015em;
+  --text-h1: 28px;
+  --text-h1--line-height: 1.28;
+  --text-h1--font-weight: 500;
+  --text-h1--letter-spacing: -0.015em;
+  --text-display: 30px;
+  --text-display--line-height: 38px;
+  --text-display--font-weight: 500;
+  --text-display--letter-spacing: -0.02em;
+
+  /* Older sizes, for screens not rebuilt yet. */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.45;
   --text-sm: 0.8125rem;
@@ -141,11 +423,78 @@
   --text-lg--line-height: 1.45;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.3;
+  --text-2xl--letter-spacing: -0.02em;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.25;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-4xl: 1.875rem;
+  --text-4xl--line-height: 1.25;
+  --text-4xl--letter-spacing: -0.02em;
 
+  /* Design system colors. */
+  --color-shell: var(--ds-bg-shell);
+  --color-canvas: var(--ds-bg-canvas);
+  --color-header: var(--ds-bg-header);
+  --color-input-bg: var(--ds-bg-input);
+  --color-popover: var(--ds-bg-popover);
+  --color-subtle: var(--ds-bg-subtle);
+  --color-code: var(--ds-bg-code);
+  --color-approval: var(--ds-bg-approval);
+  --color-field: var(--ds-bg-field);
+  --color-shell-hover: var(--ds-bg-shell-hover);
+  --color-control-hover: var(--ds-bg-control-hover);
+  --color-callout: var(--ds-bg-callout);
+  --color-error-bg: var(--ds-bg-error);
+  --color-cta-disabled: var(--ds-cta-disabled-bg);
+  --color-cta-disabled-ink: var(--ds-cta-disabled-ink);
+  --color-on-accent: var(--ds-pill-active-ink);
+  --color-avatar: var(--ds-avatar);
+  --color-ink: var(--ds-ink);
+  --color-ink-body: var(--ds-ink-body);
+  --color-prose: var(--ds-t-body-ink);
+  --color-ink-muted: var(--ds-ink-muted);
+  --color-ink-kicker: var(--ds-ink-kicker);
+  --color-ink-shell: var(--ds-ink-shell);
+  --color-panel-ink: var(--panel-body-ink);
+  --color-accent: var(--blue);
+  --color-accent-soft: var(--blue-soft);
+  --color-accent-fill: var(--blue-fill);
+  --color-periwinkle: var(--periwinkle);
+  --color-done: var(--ds-green);
+  --color-done-ink: var(--ds-green-ink);
+  --color-done-soft: var(--green-soft);
+  --color-waiting: var(--ds-amber);
+  --color-waiting-ink: var(--ds-amber-ink);
+  --color-waiting-soft: var(--amber-soft);
+  --color-danger: var(--ds-danger);
+  --color-danger-fill: var(--ds-danger-fill);
+  --color-danger-soft: var(--ds-danger-soft);
+  --color-danger-line: var(--ds-danger-border);
+  --color-diff-del: var(--diff-del-ink);
+  --color-diff-add: var(--diff-add-ink);
+  --color-diff-del-bg: var(--diff-del-bg);
+  --color-diff-add-bg: var(--diff-add-bg);
+  --color-retry: var(--retry-ink);
+  --color-trace: var(--trace-fill);
+  --color-trace-rule: var(--trace-rule);
+  --color-trace-live: var(--trace-live-rule);
+  --color-source-hover: var(--source-hover-bg);
+  --color-hairline: var(--ds-border-hairline);
+  --color-line: var(--ds-border-card);
+  --color-control-line: var(--ds-border-control);
+  --color-control-line-hover: var(--ds-border-control-hover);
+  --color-hover-line: var(--ds-border-hover);
+  --color-approval-line: var(--ds-border-approval);
+  --color-user-rule: var(--user-rule);
+  --color-quote-rule: var(--quote-rule);
+  --color-callout-rule: var(--callout-rule);
+
+  /* Older semantic colors. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -162,9 +511,16 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning-foreground: var(--warning-foreground);
   --color-sidebar: var(--dls-sidebar);
+  --color-surface-soft: var(--surface-soft);
   --color-hover: var(--dls-hover);
   --color-active: var(--dls-active);
   --color-user-bubble: var(--dls-user-bubble);
+  --color-inverse: var(--inverse-surface);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-muted-foreground: var(--inverse-muted-foreground);
+  --color-inverse-accent: var(--inverse-accent);
+  --color-inverse-hover: var(--inverse-hover);
+  --color-backdrop: var(--backdrop);
 
   --color-ink-1: var(--ink-1);
   --color-ink-2: var(--ink-2);
@@ -172,17 +528,26 @@
   --color-ink-4: var(--ink-4);
   --color-ink-5: var(--ink-5);
   --color-ink-6: var(--ink-6);
+  --color-ink-7: var(--ink-7);
+  --color-ink-8: var(--ink-8);
   --color-ink-9: var(--ink-9);
+  --color-ink-10: var(--ink-10);
   --color-ink-11: var(--ink-11);
   --color-ink-12: var(--ink-12);
+  --color-sand-1: var(--sand-1);
   --color-sand-2: var(--sand-2);
   --color-sand-3: var(--sand-3);
   --color-sand-4: var(--sand-4);
+  --color-sand-5: var(--sand-5);
+  --color-sand-6: var(--sand-6);
+  --color-stone-2: var(--stone-2);
+  --color-stone-3: var(--stone-3);
+  --color-stone-4: var(--stone-4);
   --color-electric-3: var(--electric-3);
   --color-electric-9: var(--electric-9);
+  --color-electric-10: var(--electric-10);
   --color-electric-11: var(--electric-11);
   --color-electric-on-ink: var(--electric-on-ink);
-  --color-backdrop: var(--backdrop);
   --color-jade-3: var(--jade-3);
   --color-jade-9: var(--jade-9);
   --color-jade-11: var(--jade-11);
@@ -202,18 +567,39 @@
   --color-violet-9: var(--violet-9);
   --color-violet-11: var(--violet-11);
 
-  --radius-sm: calc(var(--radius) - 0.125rem);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 0.25rem);
-  --radius-xl: calc(var(--radius) + 0.5rem);
-  --radius-shell: var(--dls-radius);
-  --radius-window: var(--dls-radius-lg);
+  /* Radii (tokens.css): pill for every button and chip, then composer, shell, card, row, tag. */
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-tag: 6px;
+  --radius-row: 9px;
+  --radius-card: 14px;
+  --radius-shell: 16px;
+  --radius-input: 18px;
+  --radius-composer: 22px;
+  /* The workspace and dialogs: the 16px shell corner (was 24px in v2). */
+  --radius-window: 16px;
+  /* Hero dialogs: the design system's dialog corner. cn() keeps this next to rounded-window, so use one or the other. */
+  --radius-dialog: 18px;
 
+  /* Elevation. shadow-card is the flat outline of an inline card; the rest are the design system's lifts. */
   --shadow-card: var(--dls-card-shadow);
   --shadow-shell: var(--dls-shell-shadow);
   --shadow-popover: var(--dls-popover-shadow);
+  --shadow-float: var(--ds-shadow-float);
+  --shadow-control: var(--ds-shadow-control);
+  --shadow-active-nav: var(--ds-shadow-active-nav);
+  --shadow-dock: var(--ds-shadow-dock);
+  --shadow-cta: var(--ds-shadow-cta);
+  --shadow-starter: var(--ds-shadow-card);
+  --shadow-starter-hover: var(--ds-shadow-card-hover);
+  --shadow-stuck: var(--ds-shadow-stuck);
+  --shadow-focus: var(--ds-focus-ring);
 
   --ease-soft: var(--ease-out-soft);
+  --ease-spring: var(--ease-spring);
+  --ease-panel: var(--ease-panel);
 }
 
 @layer base {
@@ -227,11 +613,12 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    /* Manrope's stylistic sets from the design system. */
+    font-feature-settings: "ss01", "cv02";
     font-size: var(--text-sm);
-    /* Manrope reads best a touch heavier than regular: body text at 500, headings at 600. */
     font-weight: 500;
     line-height: 1.5;
-    accent-color: var(--primary);
+    accent-color: var(--blue-fill);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
@@ -245,7 +632,7 @@
     background: var(--selection);
   }
 
-  /* V7: never outline:none without a replacement ring. */
+  /* Keyboard focus: a 2px solid blue outline with 2px offset on every focusable element. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -267,25 +654,88 @@
     scrollbar-width: thin;
     scrollbar-color: var(--ink-6) transparent;
   }
+
+  /* Numbers line up everywhere (durations, counts, times). */
+  time,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Kickers are set in uppercase by CSS, never typed that way. */
+@utility kicker {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ds-ink-kicker);
+}
+
+/* Sidebar section labels and group labels: a softer kicker. */
+@utility section-label {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  color: var(--ds-ink-kicker);
+}
+
+/* Surfaces that are gradients in the design system. */
+@utility bg-panel {
+  background: var(--ds-bg-panel);
+}
+@utility bg-control {
+  background: var(--ds-bg-control);
+}
+@utility bg-active-nav {
+  background: var(--ds-bg-active-nav);
+}
+@utility bg-surface {
+  background: var(--ds-bg-surface);
+}
+@utility bg-slider-track {
+  background: var(--slider-track);
+}
+@utility bg-slider-fill {
+  background: var(--slider-fill);
+}
+@utility bg-slider-thumb {
+  background: var(--slider-thumb);
+}
+/* The composer dock fades the chat out above the composer (design-system/components/Composer). */
+@utility bg-dock-fade {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-bg-canvas) 0%, transparent) 0px, color-mix(in srgb, var(--ds-bg-canvas) 92%, transparent) 34px, var(--ds-bg-canvas) 54px);
+}
+@utility bg-surface-subtle {
+  background: var(--ds-bg-surface-subtle);
+}
+@utility bg-surface-hover {
+  background: var(--ds-bg-surface-hover);
+}
+@utility bg-stage {
+  background: var(--ds-bg-stage);
+}
+@utility bg-cta {
+  background: var(--ds-cta-bg);
+}
+@utility bg-cta-hover {
+  background: var(--ds-cta-bg-hover);
 }
 
 /*
- * Window chrome in the desktop shell. Its preload marks <html> with
- * .openwork-electron and the platform; the window draws its own title bar:
- * macOS traffic lights top-left (x 20, y 18), a 40px control overlay
- * top-right elsewhere. Headers move the window; their controls stay clickable.
+ * Window chrome in the desktop shell. Its preload marks <html> with .openwork-electron and the platform; the window
+ * draws its own title bar: macOS traffic lights top-left, a control overlay top-right elsewhere. The window bar
+ * (`tabs`) is the title bar at every width; onboarding, which has no shell, keeps its own `strip`. Empty bar space
+ * moves the window; its links and buttons stay clickable. On Windows and Linux the Gateway pill takes the left
+ * end of the bar and the system draws its buttons on the right (V3-15).
  */
-.openwork-electron [data-titlebar] { app-region: drag; user-select: none; }
-.openwork-electron [data-titlebar] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
-.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="sidebar"] { padding-inline-start: 84px; }
-@media (max-width: 1023px) {
-  /* The sidebar is a drawer here, so the page header is top-left. */
-  .openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="page"] { padding-inline-start: 84px; }
-}
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="sidecar"] { padding-inline-end: 148px; }
-/* The page header reaches the top-right corner, unless a pinned sidecar sits beside it. */
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="page"] { padding-inline-end: 148px; }
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-sidecar-pinned] [data-titlebar="page"] { padding-inline-end: 1rem; }
+.openwork-electron :is([data-titlebar="tabs"], [data-titlebar="strip"]) { app-region: drag; user-select: none; }
+.openwork-electron [data-titlebar="tabs"] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
+/* --titlebar-start: the bar's start padding, so its first cluster can end where the sidebar ends. */
+.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="tabs"] { --titlebar-start: 84px; padding-inline-start: 84px; }
+:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="tabs"] { padding-inline-end: 148px; }
 
 /* Project colors (a token, never a free hex: frontend-contract §7.1). */
 [data-project-color="sage"] { --project-solid: var(--ink-10); --project-soft: var(--ink-3); --project-ink: var(--ink-11); }
@@ -298,7 +748,12 @@
 [data-project-color="pink"] { --project-solid: var(--pink-9); --project-soft: var(--pink-3); --project-ink: var(--pink-11); }
 [data-project-color="cyan"] { --project-solid: var(--cyan-9); --project-soft: var(--cyan-3); --project-ink: var(--cyan-11); }
 
-/* Assistant markdown. Hierarchy from weight before size (V1). */
+/*
+ * Markdown. `.bw-prose` is the compact base (cards, lists); `.bw-prose-lg` is the design system's assistant prose on
+ * the white canvas: body 16px/1.7 at 400 in the warm anthracite, strong 600 in ink, h2 with 22px above, blocks 20px
+ * apart, a blockquote as a left rule on white (never a fill), code and tables as copy surfaces. `.bw-prose-panel` is
+ * the side-panel Markdown, one step smaller, with a blue-ruled white blockquote.
+ */
 .bw-prose {
   font-size: var(--text-base);
   line-height: 1.65;
@@ -315,7 +770,7 @@
 .bw-prose h1,
 .bw-prose h2,
 .bw-prose h3,
-.bw-prose h4 { font-weight: 600; line-height: 1.35; margin: 1.1em 0 0.4em; }
+.bw-prose h4 { font-weight: 600; line-height: 1.35; margin: 1.1em 0 0.4em; color: var(--ds-ink); }
 .bw-prose h1 { font-size: 1.15rem; }
 .bw-prose h2 { font-size: 1.05rem; }
 .bw-prose h3,
@@ -323,54 +778,148 @@
 .bw-prose ul { list-style: disc; padding-inline-start: 1.35em; }
 .bw-prose ol { list-style: decimal; padding-inline-start: 1.5em; }
 .bw-prose li { margin: 0.2em 0; }
-.bw-prose li::marker { color: var(--subtle-foreground); }
-.bw-prose a { color: var(--ring); text-decoration: underline; text-underline-offset: 2px; }
-.bw-prose strong { font-weight: 600; }
+.bw-prose li::marker { color: var(--ds-ink-kicker); }
+/* Neutral ink like every text link (TEXT_LINK): blue is earned, never a link. */
+.bw-prose a { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--foreground) 40%, transparent); text-underline-offset: 2px; }
+.bw-prose a:hover { text-decoration-color: currentColor; }
+.bw-prose strong { font-weight: 600; color: var(--ds-ink); }
 .bw-prose code {
   font-family: var(--font-mono);
-  font-size: 0.86em;
-  background: var(--muted);
-  border-radius: 0.3rem;
-  padding: 0.1em 0.35em;
+  font-size: 0.84em;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--ds-ink) 5%, transparent);
+  border-radius: 5px;
+  padding: 1px 4.5px;
 }
 .bw-prose pre {
-  background: var(--muted);
-  border-radius: 0.6rem;
-  padding: 0.75rem 0.9rem;
+  background: var(--ds-bg-code);
+  border-radius: 12px;
+  padding: 12px 14px;
   overflow-x: auto;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
 }
-.bw-prose pre code { background: none; padding: 0; font-size: inherit; }
+.bw-prose pre code { background: none; padding: 0; font-size: inherit; font-weight: 400; }
 .bw-prose blockquote {
-  border-inline-start: 2px solid var(--border-strong);
-  padding-inline-start: 0.85em;
-  color: var(--muted-foreground);
+  border-inline-start: 2.5px solid var(--quote-rule);
+  padding-inline-start: 14px;
+  color: var(--ds-ink-muted);
 }
-.bw-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
+/* A code block with its copy button (design-system/components/CodeCard): the button sits top right, the code keeps clear of it. */
+.bw-code { position: relative; }
+.bw-code > pre { padding-inline-end: 46px; }
+.bw-code-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--ds-ink-muted);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.bw-code-copy:hover { background: color-mix(in srgb, var(--ds-ink) 7%, transparent); color: var(--ds-ink); }
+.bw-code-copy:focus-visible { outline: 2px solid var(--ds-focus-color, var(--blue)); outline-offset: 1px; }
+.bw-prose hr { border: 0; border-top: 1px solid var(--ds-border-hairline); margin: 1.2em 0; }
 .bw-prose table {
+  /* A block so a wide table scrolls; as wide as its columns, so the outline hugs it (design-system/components/ChatTable). */
   display: block;
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  border: 1px solid var(--ds-border-card);
+  border-radius: 14px;
 }
 .bw-prose th,
 .bw-prose td {
-  border-bottom: 1px solid var(--border);
-  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--ds-border-hairline);
+  padding: 8px 12px;
   text-align: start;
-  white-space: nowrap;
+  vertical-align: top;
 }
-.bw-prose th { font-weight: 600; }
+.bw-prose tr:last-child td { border-bottom: 0; }
+.bw-prose th { font-weight: 600; color: var(--ds-ink-muted); background: var(--ds-bg-field); white-space: nowrap; }
+.bw-prose td:first-child { font-weight: 600; color: var(--ds-ink); }
 
-/* V6: shimmer only on the step that is running now. */
+.bw-prose-lg {
+  font-size: var(--text-body);
+  line-height: 1.7;
+  font-weight: 400;
+  color: var(--ds-t-body-ink);
+}
+.bw-prose-lg p,
+.bw-prose-lg ul,
+.bw-prose-lg ol,
+.bw-prose-lg pre,
+.bw-prose-lg table,
+.bw-prose-lg blockquote { margin: 0 0 20px; }
+.bw-prose-lg > :last-child { margin-bottom: 0; }
+.bw-prose-lg h1,
+.bw-prose-lg h2,
+.bw-prose-lg h3,
+.bw-prose-lg h4 { color: var(--ds-ink); }
+.bw-prose-lg h1 { font-size: 28px; line-height: 1.28; font-weight: 500; letter-spacing: -0.015em; margin: 28px 0 12px; }
+.bw-prose-lg h2 { font-size: 19.5px; line-height: 1.42; font-weight: 600; letter-spacing: -0.015em; margin: 22px 0 4px; }
+.bw-prose-lg h3 { font-size: 16.5px; line-height: 1.48; font-weight: 600; letter-spacing: -0.01em; margin: 18px 0 4px; }
+.bw-prose-lg h4 { font-size: 14px; line-height: 1.5; font-weight: 600; margin: 16px 0 2px; }
+.bw-prose-lg > :first-child { margin-top: 0; }
+.bw-prose-lg li { margin: 6px 0; }
+.bw-prose-lg li > p { margin: 0; }
+.bw-prose-lg pre { font-size: 12px; }
+.bw-prose-lg table { font-size: 13px; line-height: 1.5; }
+.bw-prose-lg blockquote :is(h1, h2, h3, h4) { font-size: 1em; line-height: 1.45; letter-spacing: 0; margin: 0 0 6px; }
+/* The editorial callout: a warm fill with a 2.5px rule, for a note the agent marks ("Let op:"). */
+.bw-prose-lg .callout,
+.bw-prose-lg aside {
+  background: var(--ds-bg-callout);
+  border-inline-start: 2.5px solid var(--callout-rule);
+  border-radius: 0 10px 10px 0;
+  padding: 12px 16px;
+  margin: 0 0 20px;
+}
+
+.bw-prose-panel {
+  font-size: var(--text-panel-body);
+  line-height: 1.68;
+  font-weight: 400;
+  color: var(--panel-body-ink);
+  max-width: 680px;
+}
+.bw-prose-panel p,
+.bw-prose-panel ul,
+.bw-prose-panel ol,
+.bw-prose-panel pre,
+.bw-prose-panel table,
+.bw-prose-panel blockquote { margin: 0 0 14px; }
+.bw-prose-panel h1 { font-size: 19px; line-height: 26px; font-weight: 500; letter-spacing: -0.015em; margin: 0 0 12px; color: var(--ds-ink); }
+.bw-prose-panel h2 { font-size: 14.5px; line-height: 21px; font-weight: 600; margin: 22px 0 6px; color: var(--ds-ink); }
+.bw-prose-panel h3 { font-size: 13.5px; line-height: 20px; font-weight: 700; margin: 18px 0 4px; color: var(--ds-ink); }
+.bw-prose-panel blockquote {
+  background: var(--ds-bg-canvas);
+  border: 0;
+  border-inline-start: 2.5px solid var(--blue);
+  border-radius: 0 10px 10px 0;
+  padding: 10px 14px;
+  color: var(--panel-body-ink);
+}
+.bw-prose-panel table { background: var(--ds-bg-canvas); }
+.bw-prose-panel th { background: var(--ds-bg-canvas); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-ink-kicker); }
+.bw-prose-panel td:first-child { font-weight: 400; color: inherit; }
+
+/* Live states: shimmer only on the step that runs now (V6). */
 @keyframes bw-shimmer {
   from { background-position: 150% 0; }
   to { background-position: -50% 0; }
 }
 .bw-shimmer {
-  background: linear-gradient(90deg, var(--muted-foreground) 0%, var(--muted-foreground) 40%, var(--foreground) 50%, var(--muted-foreground) 60%, var(--muted-foreground) 100%);
+  background: linear-gradient(90deg, var(--ds-ink-muted) 0%, var(--ds-ink-muted) 40%, var(--ds-ink) 50%, var(--ds-ink-muted) 60%, var(--ds-ink-muted) 100%);
   background-size: 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -378,11 +927,31 @@
   animation: bw-shimmer 1.8s linear infinite;
 }
 
+/* The running dot pulses at 1.3s, the stream cursor blinks at 0.9s, the status arc turns at 950ms. */
 @keyframes bw-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+  50% { opacity: 0.4; }
 }
-.bw-pulse { animation: bw-pulse 1.6s ease-in-out infinite; }
+.bw-pulse { animation: bw-pulse 1.3s ease-in-out infinite; }
+@keyframes bw-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.bw-cursor { animation: bw-blink 0.9s steps(1) infinite; }
+/* The stream cursor (StreamingTrace): a 2px blue bar after the last words while a reply streams. */
+.bw-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+.bw-streaming > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 15px;
+  margin-inline-start: 3px;
+  vertical-align: -2px;
+  background: var(--blue);
+  animation: bw-blink 0.9s steps(1) infinite;
+}
+@keyframes bw-spin { to { transform: rotate(360deg); } }
+.bw-spin { animation: bw-spin 950ms linear infinite; transform-origin: 50% 50%; }
 
 @keyframes bw-enter {
   from { opacity: 0; transform: translateY(4px); }
@@ -408,6 +977,26 @@
   to { transform: none; }
 }
 
+/*
+ * A body that scrolls inside a card (Callout) fades out at the edge where more is hidden, so a long question never
+ * looks finished while options are still below (overlay scrollbars hide the bar). Without overflow the scroll
+ * timeline is inactive and nothing fades.
+ */
+@property --bw-fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --bw-fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes bw-scroll-fade {
+  0% { --bw-fade-top: 0px; --bw-fade-bottom: 1.5rem; }
+  8% { --bw-fade-top: 1.5rem; }
+  92% { --bw-fade-bottom: 1.5rem; }
+  100% { --bw-fade-top: 1.5rem; --bw-fade-bottom: 0px; }
+}
+.bw-scroll-fade {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bw-fade-top), #000 calc(100% - var(--bw-fade-bottom)), transparent 100%);
+  animation: bw-scroll-fade linear both;
+  animation-timeline: scroll(self);
+}
+
+/* Under Reduce Motion every duration is near zero and nothing repeats. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -420,6 +1009,15 @@
   .bw-shimmer {
     animation: none;
     background: none;
-    color: var(--muted-foreground);
+    color: var(--ds-ink-muted);
+  }
+  /* A running dot stays a solid dot, the cursor solid, the arc still; the word next to it carries the state. */
+  .bw-pulse,
+  .bw-cursor,
+  .bw-spin,
+  .bw-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+  .bw-streaming > :is(ul, ol):last-child > li:last-child::after {
+    animation: none;
+    opacity: 1;
   }
 }

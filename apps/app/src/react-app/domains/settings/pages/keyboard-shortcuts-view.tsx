@@ -40,6 +40,7 @@ import { getConnectedProviderItems, useProviderListQuery } from "@/react-app/inf
 import { usePlatform } from "@/react-app/kernel/platform";
 import { favoriteModelShortcutLabel } from "@/react-app/shell/favorite-model-shortcut";
 import { fastModeShortcutLabel } from "@/react-app/shell/fast-mode-shortcut";
+import { ARCHIVE_SESSION_CHORD } from "@/react-app/shell/archive-session-shortcut";
 import { resolveThinkingModeShortcutOs, thinkingModeShortcutLabel } from "@/react-app/shell/thinking-mode-shortcut";
 
 import { LayoutSection, LayoutStack } from "../settings-layout";
@@ -372,6 +373,7 @@ export function KeyboardShortcutsView(props: KeyboardShortcutsViewProps) {
   const chatShortcuts = [
     { label: "New session", keys: formatChord("Mod+N", os) },
     { label: "Command palette", keys: formatChord("Mod+K", os) },
+    { label: "Archive session", keys: formatChord(ARCHIVE_SESSION_CHORD, os) },
     { label: "Next saved model", keys: os === "macos" ? "⌃⇧M" : favoriteModelShortcutLabel },
     { label: "Cycle reasoning", keys: thinkingModeShortcutLabel(thinkingOs) },
     { label: "Toggle Fast", keys: fastModeShortcutLabel(thinkingOs) },

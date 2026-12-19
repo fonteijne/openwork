@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { type ElementType, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type ElementType, type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Circle,
@@ -24,6 +25,7 @@ import {
   getTeamRoute,
   splitRoleString,
   type DenOrgMember,
+  orgFeatureEnabled,
   permissionLockReason,
 } from "../../_lib/den-org";
 import { type OrgLimitError, type OrgPaymentRequiredError, getOrgLimitError, getOrgPaymentRequiredError } from "../../_lib/den-flow";
@@ -31,6 +33,8 @@ import { buildDenFeedbackUrl } from "../../_lib/feedback";
 import { OrgLimitDialog } from "../../_components/org-limit-dialog";
 import { desktopPolicyScreenRemoved } from "../_lib/desktop-policy-screen-rollout";
 import { useOrgDashboard } from "../_providers/org-dashboard-provider";
+import { FeatureIntroGate, useFeatureIntro, useFeatureIntroUnseen, type FeatureIntroResolution } from "../_features/feature-intros";
+import type { MembersFacts } from "../_features/feature-intros/intros/members";
 import { UnderlineTabs } from "../../_components/ui/tabs";
 import { DashboardPageTemplate } from "../../_components/ui/dashboard-page-template";
 import { DenButton } from "../../_components/ui/button";
@@ -39,6 +43,7 @@ import { DenInput } from "../../_components/ui/input";
 import { DenNotice } from "../../_components/ui/notice";
 import { DenSelect } from "../../_components/ui/select";
 import { DenSkeleton } from "../../_components/ui/skeleton";
+import { DenSwitch } from "../../_components/ui/switch";
 import { installPageUrl } from "../../_lib/install-download";
 import { OrgMemberIdentity } from "./org-member-identity";
 import { MemberEffectivePermissions, canViewMemberPermissions } from "./member-effective-permissions";
@@ -50,7 +55,8 @@ import { formatAddedDate } from "./item-dates";
 import { TeamsListHeader, TeamsListLane, TeamsListLocked, TeamsListOpenLink, TeamsListRow, teamsListColumns } from "./teams-list-row";
 import { teamOverrideSummary, useAgentPermissions } from "./agent-permissions-data";
 import { useCustomRoleTeams, usePermissionSets, useRoleGrantLocks } from "./permissions-data";
-import { TEAM_ROLE_LABELS, memberRoleOptions, parseRoleChoice, teamRole, teamRoleLabels } from "./team-roles";
+import { BUILT_IN_ROLES, customRoleSetId, roleList, roleSetTeams } from "../../_lib/role-catalog";
+import { SUPER_ADMIN_ROLE_LOCK_REASON, TEAM_ROLE_LABELS, memberRoleOptions, parseRoleChoice, teamRole, teamRoleLabels } from "./team-roles";
 import { MemberRoleEditor, MemberRoleSelect } from "./member-role-select";
 
 type MembersTab = "members" | "teams" | "roles";
@@ -113,6 +119,7 @@ export function ManageMembersScreen() {
     getInvitationLink,
     updateMemberRole,
     removeMember,
+    setMemberOpenWorkWeb,
     transferOwnership,
     createTeam,
     updateTeam,
@@ -122,6 +129,10 @@ export function ManageMembersScreen() {
   const [memberFilter, setMemberFilter] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
 
+  // Admins choose who gets OpenWork Web (and is billed for it) where the organization has Web.
+  const webPerMember = orgFeatureEnabled(orgContext, "webPerMember") && (orgContext?.capabilities.openworkWeb ?? false);
+  const webMemberCount = (orgContext?.members ?? []).filter((member) => member.openworkWeb).length;
+  const memberGridColumns = webPerMember ? "lg:grid-cols-[minmax(0,1fr)_180px_140px_112px_28px]" : "lg:grid-cols-[minmax(0,1fr)_180px_140px_28px]";
   const visibleMembers = (orgContext?.members ?? []).filter((member) => `${member.user.name} ${member.user.email}`.toLocaleLowerCase().includes(memberFilter.trim().toLocaleLowerCase()));
   const visibleTeams = (orgContext?.teams ?? []).filter((team) => team.name.toLocaleLowerCase().includes(teamFilter.trim().toLocaleLowerCase()));
   const [pageError, setPageError] = useState<string | null>(null);
@@ -156,11 +167,21 @@ export function ManageMembersScreen() {
 
   // Members gets a Roles tab (built-in roles and each team's custom role).
 
+  const searchParams = useSearchParams();
+  const introUnseen = useFeatureIntroUnseen();
   useEffect(() => {
-    // ?tab=roles or ?tab=teams opens that tab, e.g. coming back from Create role.
-    const tab = new URLSearchParams(window.location.search).get("tab");
+    // ?tab=roles or ?tab=teams opens that tab, e.g. coming back from Create role or from a feature intro.
+    const tab = searchParams.get("tab");
     if (tab === "roles" || tab === "teams") setActiveTab(tab);
-  }, []);
+  }, [searchParams]);
+  // The tab is kept in the address, so `?` and a reload open the same tab.
+  function chooseTab(tab: MembersTab) {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    if (tab === "members") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url);
+  }
   const shownTab: MembersTab = activeTab;
   // custom roles show wherever roles do (people's rows, the invite picker, the Teams list).
 
@@ -173,7 +194,7 @@ export function ManageMembersScreen() {
   const grantLocks = useRoleGrantLocks(orgContext?.organization.id ?? null, access.canViewPermissions ? roleSets.data ?? [] : [], orgContext?.currentMember.permissions ?? [], orgContext?.currentMember.isOwner ?? false);
   const roleTeams = (setId: string) => {
     const set = customSets.find((entry) => entry.id === setId);
-    const ids = (set?.teams.length ? set.teams : set?.team ? [set.team] : []).map((team) => team.id);
+    const ids = (set ? roleSetTeams(set) : []).map((team) => team.id);
     return (orgContext?.teams ?? []).filter((team) => ids.includes(team.id));
   };
   const roleLocks = new Map(grantLocks);
@@ -181,16 +202,25 @@ export function ManageMembersScreen() {
     const teams = roleTeams(set.id);
     if (teams.length && teams.every((team) => team.managedByScim || team.grantsOrganizationAdmin && !access.canManageAdminTeams)) roleLocks.set(set.id, "This role’s teams are managed by your identity provider or need Manage Admin teams. Ask the organization owner.");
   }
-  const memberRoles = memberRoleOptions({ canManageTeams: access.canManageTeams, customRoles: customSets.map((set) => ({ ...set, teams: set.teams.length ? set.teams : set.team ? [set.team] : [] })), lockReasons: roleLocks, adminLockReason: !access.canManageRoles ? permissionLockReason("members.update") : grantLocks.get(roleSets.data?.find((set) => set.kind === "admin_default")?.id ?? "") });
+  const memberRoles = memberRoleOptions({
+    // The same list the Roles tab and the team picker show.
+    roles: roleList({ sets: access.canViewPermissions ? roleSets.data ?? [] : [], readyMade: false }),
+    showUnavailable: orgFeatureEnabled(orgContext, "readyMadeRoles"),
+    canManageTeams: access.canManageTeams,
+    lockReasons: roleLocks,
+    adminLockReason: !access.canManageRoles ? permissionLockReason("members.update") : grantLocks.get(roleSets.data?.find((set) => set.kind === "admin_default")?.id ?? ""),
+    superAdminLockReason: !access.canManageRoles ? permissionLockReason("members.update") : access.isOwner || access.isSuperAdmin ? null : SUPER_ADMIN_ROLE_LOCK_REASON,
+  });
   const inviteTeamPicker = access.canManageTeams && (orgContext?.teams.length ?? 0) > 0;
   const [inviteTeamId, setInviteTeamId] = useState("");
   const [memberRoleTeamId, setMemberRoleTeamId] = useState("");
   function chosenRole(value: string, teamId: string) {
-    const set = value.startsWith("role:") ? customSets.find((entry) => entry.id === value.slice(5)) : null;
+    const setId = customRoleSetId(value);
+    const set = setId ? customSets.find((entry) => entry.id === setId) : null;
     const teams = set ? roleTeams(set.id) : [];
     const grantable = teams.filter((team) => !team.managedByScim && (!team.grantsOrganizationAdmin || access.canManageAdminTeams));
     const selected = grantable.find((team) => team.id === teamId) ?? (teams.length === 1 ? grantable[0] : undefined);
-    return { set, teams, grantable, selected, blocked: value.startsWith("role:") && (!set || !selected || Boolean(roleLocks.get(set.id)) || !access.canManageTeams) };
+    return { set, teams, grantable, selected, blocked: setId !== null && (!set || !selected || Boolean(roleLocks.get(set.id)) || !access.canManageTeams) };
   }
   const inviteChoice = chosenRole(inviteRole, inviteTeamId);
   const editChoice = chosenRole(memberRoleDraft, memberRoleTeamId);
@@ -336,6 +366,48 @@ export function ManageMembersScreen() {
     }
   }, [access.canManageRoles]);
 
+  // Feature intro actions land here (DESIGN.md I5): ?invite=1 opens the invite form, ?newTeam=1 the
+  // Create team form and ?editTeam=<id> that team's form. Each is read once, then dropped from the address.
+  const inviteRequested = searchParams.get("invite") === "1";
+  const newTeamRequested = searchParams.get("newTeam") === "1";
+  const editTeamRequested = searchParams.get("editTeam");
+  const [focusInvite, setFocusInvite] = useState(false);
+  useEffect(() => {
+    if (!orgContext || (!inviteRequested && !newTeamRequested && !editTeamRequested)) return;
+    if (inviteRequested && access.canInviteMembers) {
+      setActiveTab("members");
+      setEditingMemberId(null);
+      setShowInviteForm(true);
+      setFocusInvite(true);
+    }
+    if (newTeamRequested && access.canManageTeams) {
+      setActiveTab("teams");
+      setEditingTeamId(null);
+      setShowTeamForm(true);
+    }
+    const team = editTeamRequested ? orgContext.teams.find((entry) => entry.id === editTeamRequested) : undefined;
+    if (team) {
+      setActiveTab("teams");
+      if (!team.managedByScim && access.canManageTeams && (!team.grantsOrganizationAdmin || access.canManageAdminTeams)) {
+        setShowTeamForm(false);
+        setEditingTeamId(team.id);
+        setTeamNameDraft(team.name);
+        setTeamMemberDraft(team.memberIds);
+      }
+    }
+    const url = new URL(window.location.href);
+    for (const param of ["invite", "newTeam", "editTeam"]) url.searchParams.delete(param);
+    if (team || (newTeamRequested && access.canManageTeams)) url.searchParams.set("tab", "teams");
+    window.history.replaceState(null, "", url);
+  }, [orgContext, inviteRequested, newTeamRequested, editTeamRequested, access.canInviteMembers, access.canManageTeams, access.canManageAdminTeams]);
+  useEffect(() => {
+    if (!focusInvite || !showInviteForm) return;
+    const input = document.querySelector<HTMLInputElement>('[data-testid="invite-email"]');
+    if (!input) return;
+    input.focus();
+    setFocusInvite(false);
+  }, [focusInvite, showInviteForm]);
+
   if (orgBusy && !orgContext) {
     return (
       <div className="mx-auto max-w-[1200px] px-6 py-8 md:px-8">
@@ -411,7 +483,7 @@ export function ManageMembersScreen() {
           ) : (
             <div className="grid gap-3">
               <span className="text-[14px] font-medium text-gray-700">Role</span>
-              <DenInput value="Member" readOnly disabled aria-describedby="invite-role-locked" />
+              <DenInput value={BUILT_IN_ROLES.member.label} readOnly disabled aria-describedby="invite-role-locked" />
             </div>
           )}
           {customTeamChoice(inviteRole, inviteTeamId, setInviteTeamId)}
@@ -424,7 +496,7 @@ export function ManageMembersScreen() {
                 {orgContext.teams.filter((team) => !team.managedByScim && (!team.grantsOrganizationAdmin || access.canManageAdminTeams)).map((team) => (
                   <option key={team.id} value={team.id} title={team.name}>
                     {team.name}
-                    <span className="ml-1.5 font-normal text-gray-500">{team.grantsOrganizationAdmin ? "Admin" : access.canViewPermissions ? customRoles.nameByTeam.get(team.id) ?? "Member" : ""}</span>
+                    <span className="ml-1.5 font-normal text-gray-500">{team.grantsOrganizationAdmin ? BUILT_IN_ROLES.admin.label : access.canViewPermissions ? customRoles.nameByTeam.get(team.id) ?? BUILT_IN_ROLES.member.label : ""}</span>
                   </option>
                 ))}
               </DenSelect>
@@ -468,7 +540,7 @@ export function ManageMembersScreen() {
       if (editChoice.blocked) return;
       const choice = parseRoleChoice(memberRoleDraft);
       const team = editChoice.set ? editChoice.selected : choice.teamId ? orgContext?.teams.find((entry) => entry.id === choice.teamId) : null;
-      const demoteFirst = choice.role === "member" && assignableOrgRole(member.role) === "admin";
+      const demoteFirst = choice.role === "member" && assignableOrgRole(member.role) !== "member";
       if (demoteFirst) await updateMemberRole(member.id, "member");
       if (team && !team.memberIds.includes(member.id)) {
         await updateTeam(team.id, { memberIds: [...team.memberIds, member.id] });
@@ -591,7 +663,35 @@ export function ManageMembersScreen() {
       </DenCard>
     ) : null;
 
-  return (
+  // Section facts for the Members intro (DESIGN.md I2), all from `GET /v1/org` and the roles already loaded.
+  const membersIntroFacts: MembersFacts = {
+    people: orgContext.members.length,
+    pendingInvites: orgContext.invitations.filter((invitation) => invitation.status === "pending").length,
+    teams: orgContext.teams.length,
+    ...(access.canViewPermissions && roleSets.data ? { customRoles: customSets.length } : {}),
+  };
+  const teamFormOpen = showTeamForm || Boolean(editingTeamId);
+
+  const everyoneRow = (agentPermissionsColumn || desktopPolicyScreenRemoved(orgContext)) && ("everyone".includes(teamFilter.trim().toLocaleLowerCase())) ? (
+    <TeamsListRow
+      testId="team-row-everyone"
+      columns={teamListColumns}
+      icon={Globe}
+      name="Everyone"
+      href={getEveryoneRoute(orgSlug)}
+      subtitle="Every member, including people in no team"
+      lanes={(
+        <>
+          <TeamsListLane testId="team-row-role">Member</TeamsListLane>
+          {agentPermissionsColumn ? <TeamsListLane testId="team-row-agent-permissions">Base for every team</TeamsListLane> : null}
+          <TeamsListLane testId="team-row-members" tone="muted">{peopleCount(orgContext.members.length)}</TeamsListLane>
+        </>
+      )}
+      action={<TeamsListOpenLink href={getEveryoneRoute(orgSlug)} name="Everyone" />}
+    />
+  ) : null;
+
+  const page = (
     <DashboardPageTemplate
       icon={Users}
       title="Members"
@@ -639,16 +739,17 @@ export function ManageMembersScreen() {
       <UnderlineTabs
         className="mb-6"
         activeTab={shownTab}
-        onChange={setActiveTab}
+        onChange={chooseTab}
         tabs={[
           { value: "members", label: "Members", icon: User, count: tabCounts.members },
-          { value: "teams", label: "Teams", icon: Users, count: tabCounts.teams },
-          ...([{ value: "roles" as const, label: "Roles", icon: ShieldCheck }]),
+          { value: "teams", label: "Teams", icon: Users, count: tabCounts.teams, unseen: introUnseen("members.teams") },
+          ...([{ value: "roles" as const, label: "Roles", icon: ShieldCheck, unseen: introUnseen("members.roles") }]),
         ]}
       />
 
       {shownTab === "roles" ? (
         <RolesTab
+          showIntro
           action={orgContext && canCreateRole({ canManageTeams: access.canManageTeams, canManagePermissions: access.canManagePermissions })
             ? <DenButton size="sm" icon={Plus} href={getNewRoleRoute(orgSlug)} data-testid="roles-create">Create role</DenButton>
             : undefined}
@@ -707,11 +808,18 @@ export function ManageMembersScreen() {
             </div>
           ) : null}
 
+          {webPerMember ? (
+            <p data-testid="members-openwork-web-summary" className="text-[13px] text-gray-500">
+              {`${webMemberCount} of ${orgContext.members.length} ${orgContext.members.length === 1 ? "person has" : "people have"} OpenWork Web. Web is billed only for them; turning it on or off changes your next invoice.`}
+            </p>
+          ) : null}
+
           <div className="overflow-visible rounded-2xl border border-gray-100 bg-white">
-            <div data-testid="members-column-header" className={`grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-gray-100 py-3 text-[12px] font-medium text-gray-500 px-5 lg:grid-cols-[minmax(0,1fr)_180px_140px_28px]`}>
+            <div data-testid="members-column-header" className={`grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-gray-100 py-3 text-[12px] font-medium text-gray-500 px-5 ${memberGridColumns}`}>
               <span>Member</span>
               <span className="hidden lg:block">Role</span>
               <span className="hidden lg:block">Joined</span>
+              {webPerMember ? <span className="hidden lg:block">OpenWork Web</span> : null}
               <span />
             </div>
 
@@ -749,7 +857,7 @@ export function ManageMembersScreen() {
                 <div key={member.id}>
                 <div
                   data-testid="member-row"
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-gray-100 transition hover:bg-gray-50/60 last:border-b-0 lg:gap-4 min-h-16 px-5 py-3 lg:grid-cols-[minmax(0,1fr)_180px_140px_28px]`}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-gray-100 transition hover:bg-gray-50/60 last:border-b-0 lg:gap-4 min-h-16 px-5 py-3 ${memberGridColumns}`}
                 >
                   <OrgMemberIdentity member={member} compact />
                   <span title={roleLabel} className={`col-start-1 row-start-2 min-w-0 pl-11 text-[13px] text-gray-500 lg:col-auto lg:row-auto lg:pl-0 truncate`} data-testid="member-role">
@@ -762,6 +870,28 @@ export function ManageMembersScreen() {
                       ? formatAddedDate(member.joinedAt)
                       : "Pending"}
                   </span>
+                  {webPerMember ? (
+                    <span
+                      data-testid="member-openwork-web"
+                      title={access.canStartSeatCheckout ? undefined : permissionLockReason("billing.manage")}
+                      className="col-start-1 row-start-4 flex items-center gap-2 pl-11 text-[13px] text-gray-500 lg:col-auto lg:row-auto lg:pl-0"
+                    >
+                      <span className="lg:hidden">OpenWork Web</span>
+                      <DenSwitch
+                        size="sm"
+                        checked={member.openworkWeb}
+                        disabled={!access.canStartSeatCheckout || mutationBusy === "member-openwork-web"}
+                        aria-label={`OpenWork Web for ${member.user.name || member.user.email}`}
+                        testId="member-openwork-web-switch"
+                        onChange={(enabled) => {
+                          setPageError(null);
+                          void setMemberOpenWorkWeb(member.id, enabled).catch((error) => {
+                            setPageError(error instanceof Error ? error.message : "Could not update OpenWork Web.");
+                          });
+                        }}
+                      />
+                    </span>
+                  ) : null}
                   <div data-testid="member-actions" className="relative col-start-2 row-span-3 row-start-1 flex items-center justify-end gap-2 lg:col-auto lg:row-span-1 lg:row-auto">
                     {(
                       member.isOwner ? <span data-testid="member-owner-locked"><TeamsListLocked reason="The owner cannot be edited here. Only the owner can transfer ownership to an admin." /></span> : canOpenActions ? <ItemMenu label={`Open actions for ${member.user.name || member.user.email}`} entries={memberActions} /> : <TeamsListLocked reason="You cannot change this member. Ask an organization admin for access." />
@@ -867,113 +997,121 @@ export function ManageMembersScreen() {
       ) : null}
 
       {activeTab === "teams" ? (
-        <div>
-          <MemberListToolbar collection="teams" value={teamFilter} onChange={setTeamFilter} action={<DenButton size="sm" icon={access.canManageTeams ? Plus : Lock} disabled={!access.canManageTeams} title={!access.canManageTeams ? permissionLockReason("teams.manage") : undefined} onClick={() => { resetTeamEditor(); setShowTeamForm((current) => !current); }}>Create team</DenButton>} />
+        // With feature intros on and no teams yet, the Teams intro takes the list's place (DESIGN.md I1); Everyone stays above it.
+        <MembersTeamsIntroSlot facts={teamFormOpen ? null : { teams: orgContext.teams.length }}>
+          {(intro) => intro.size === "box" ? (
+            <div data-testid="teams-intro">
+              {everyoneRow ? (
+                <div className="rounded-2xl border border-gray-100 bg-white" data-testid="teams-list">
+                  <TeamsListHeader columns={teamListColumns} agentPermissions={agentPermissionsColumn} />
+                  {everyoneRow}
+                </div>
+              ) : null}
+              {intro.element}
+            </div>
+          ) : (
+            <div>
+              <MemberListToolbar collection="teams" value={teamFilter} onChange={setTeamFilter} action={<DenButton size="sm" icon={access.canManageTeams ? Plus : Lock} disabled={!access.canManageTeams} title={!access.canManageTeams ? permissionLockReason("teams.manage") : undefined} onClick={() => { resetTeamEditor(); setShowTeamForm((current) => !current); }}>Create team</DenButton>} />
 
-          <div className="rounded-2xl border border-gray-100 bg-white" data-testid="teams-list">
-            <TeamsListHeader columns={teamListColumns} agentPermissions={agentPermissionsColumn} />
+              <div className="rounded-2xl border border-gray-100 bg-white" data-testid="teams-list">
+                <TeamsListHeader columns={teamListColumns} agentPermissions={agentPermissionsColumn} />
 
-            {(agentPermissionsColumn || desktopPolicyScreenRemoved(orgContext)) && ("everyone".includes(teamFilter.trim().toLocaleLowerCase())) ? (
-              <TeamsListRow
-                testId="team-row-everyone"
-                columns={teamListColumns}
-                icon={Globe}
-                name="Everyone"
-                href={getEveryoneRoute(orgSlug)}
-                subtitle="Every member, including people in no team"
-                lanes={(
-                  <>
-                    <TeamsListLane testId="team-row-role">Member</TeamsListLane>
-                    {agentPermissionsColumn ? <TeamsListLane testId="team-row-agent-permissions">Base for every team</TeamsListLane> : null}
-                    <TeamsListLane testId="team-row-members" tone="muted">{peopleCount(orgContext.members.length)}</TeamsListLane>
-                  </>
+                {everyoneRow}
+
+                {visibleTeams.length === 0 ? (
+                  <div className="px-5 py-6 text-[13px] text-gray-500" role="status">
+                    {teamFilter.trim() ? "No teams match your filter." : "No teams yet."}
+                  </div>
+                ) : (
+                  visibleTeams.map((team) => {
+                    const names = teamMemberNames.get(team.id) ?? [];
+                    const role = team.grantsOrganizationAdmin || access.canViewPermissions
+                        ? team.grantsOrganizationAdmin || !customRoles.setByTeam.get(team.id)
+                          ? TEAM_ROLE_LABELS[teamRole({ admin: team.grantsOrganizationAdmin, customSetId: customRoles.setByTeam.get(team.id)?.id ?? null })]
+                          : customRoles.setByTeam.get(team.id)?.name ?? ""
+                        : "—";
+                    const canEdit = !team.managedByScim && access.canManageTeams && (!team.grantsOrganizationAdmin || access.canManageAdminTeams);
+                    return (
+                      <TeamsListRow
+                        key={team.id}
+                        testId="team-row"
+                        columns={teamListColumns}
+                        icon={Users}
+                        name={team.name}
+                        href={access.canViewTeams ? getTeamRoute(orgSlug, team.id) : undefined}
+                        badge={team.managedByScim ? (
+                          <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Managed by SCIM</span>
+                        ) : null}
+                        subtitle={names.length > 0 ? names.join(", ") : team.memberIds.length > 0 ? peopleCount(team.memberIds.length) : "No members yet"}
+                        lanes={(
+                          <>
+                            <TeamsListLane testId="team-row-role" title={role}>{role}</TeamsListLane>
+                            {agentPermissionsColumn ? <TeamAgentPermissionsCell summary={agentPolicies.isSuccess ? teamOverrideSummary(agentPolicies.data.teams.find((policy) => policy.scopeId === team.id)) : undefined} failed={agentPolicies.isError} /> : null}
+                            <TeamsListLane testId="team-row-members" tone="muted">{peopleCount(team.memberIds.length)}</TeamsListLane>
+                          </>
+                        )}
+                        action={canEdit ? (
+                          <ItemMenu
+                            label={`Actions for ${team.name}`}
+                            entries={[
+                              {
+                                label: "Edit",
+                                onSelect: () => {
+                                  setShowTeamForm(false);
+                                  setEditingTeamId(team.id);
+                                  setTeamNameDraft(team.name);
+                                  setTeamMemberDraft(team.memberIds);
+                                },
+                              },
+                              {
+                                label: "Delete",
+                                destructive: true,
+                                disabled: mutationBusy === "delete-team",
+                                confirm: {
+                                  title: `Delete ${team.name}?`,
+                                  description: `${team.memberIds.length > 0 ? `${peopleCount(team.memberIds.length)} ${team.memberIds.length === 1 ? "loses" : "lose"}` : "Nobody loses"} this team's ${teamLosses({ agentPermissions: agentPermissionsColumn })}. This cannot be undone.`,
+                                  action: "Delete team",
+                                },
+                                onSelect: async () => {
+                                  setPageError(null);
+                                  await deleteTeam(team.id);
+                                  if (editingTeamId === team.id) resetTeamEditor();
+                                },
+                              },
+                            ]}
+                          />
+                        ) : (
+                          <TeamsListLocked
+                            reason={team.managedByScim
+                              ? "Managed by your identity provider"
+                              : access.canManageTeams ? permissionLockReason("teams.manage_admin") : permissionLockReason("teams.manage")}
+                          />
+                        )}
+                      />
+                    );
+                  })
                 )}
-                action={<TeamsListOpenLink href={getEveryoneRoute(orgSlug)} name="Everyone" />}
-              />
-            ) : null}
-
-            {visibleTeams.length === 0 ? (
-              <div className="px-5 py-6 text-[13px] text-gray-500" role="status">
-                {teamFilter.trim() ? "No teams match your filter." : "No teams yet."}
               </div>
-            ) : (
-              visibleTeams.map((team) => {
-                const names = teamMemberNames.get(team.id) ?? [];
-                const role = team.grantsOrganizationAdmin || access.canViewPermissions
-                    ? team.grantsOrganizationAdmin || !customRoles.setByTeam.get(team.id)
-                      ? TEAM_ROLE_LABELS[teamRole({ admin: team.grantsOrganizationAdmin, customSetId: customRoles.setByTeam.get(team.id)?.id ?? null })]
-                      : customRoles.setByTeam.get(team.id)?.name ?? ""
-                    : "—";
-                const canEdit = !team.managedByScim && access.canManageTeams && (!team.grantsOrganizationAdmin || access.canManageAdminTeams);
-                return (
-                  <TeamsListRow
-                    key={team.id}
-                    testId="team-row"
-                    columns={teamListColumns}
-                    icon={Users}
-                    name={team.name}
-                    href={access.canViewTeams ? getTeamRoute(orgSlug, team.id) : undefined}
-                    badge={team.managedByScim ? (
-                      <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">Managed by SCIM</span>
-                    ) : null}
-                    subtitle={names.length > 0 ? names.join(", ") : team.memberIds.length > 0 ? peopleCount(team.memberIds.length) : "No members yet"}
-                    lanes={(
-                      <>
-                        <TeamsListLane testId="team-row-role" title={role}>{role}</TeamsListLane>
-                        {agentPermissionsColumn ? <TeamAgentPermissionsCell summary={agentPolicies.isSuccess ? teamOverrideSummary(agentPolicies.data.teams.find((policy) => policy.scopeId === team.id)) : undefined} failed={agentPolicies.isError} /> : null}
-                        <TeamsListLane testId="team-row-members" tone="muted">{peopleCount(team.memberIds.length)}</TeamsListLane>
-                      </>
-                    )}
-                    action={canEdit ? (
-                      <ItemMenu
-                        label={`Actions for ${team.name}`}
-                        entries={[
-                          {
-                            label: "Edit",
-                            onSelect: () => {
-                              setShowTeamForm(false);
-                              setEditingTeamId(team.id);
-                              setTeamNameDraft(team.name);
-                              setTeamMemberDraft(team.memberIds);
-                            },
-                          },
-                          {
-                            label: "Delete",
-                            destructive: true,
-                            disabled: mutationBusy === "delete-team",
-                            confirm: {
-                              title: `Delete ${team.name}?`,
-                              description: `${team.memberIds.length > 0 ? `${peopleCount(team.memberIds.length)} ${team.memberIds.length === 1 ? "loses" : "lose"}` : "Nobody loses"} this team's ${teamLosses({ agentPermissions: agentPermissionsColumn })}. This cannot be undone.`,
-                              action: "Delete team",
-                            },
-                            onSelect: async () => {
-                              setPageError(null);
-                              await deleteTeam(team.id);
-                              if (editingTeamId === team.id) resetTeamEditor();
-                            },
-                          },
-                        ]}
-                      />
-                    ) : (
-                      <TeamsListLocked
-                        reason={team.managedByScim
-                          ? "Managed by your identity provider"
-                          : access.canManageTeams ? permissionLockReason("teams.manage_admin") : permissionLockReason("teams.manage")}
-                      />
-                    )}
-                  />
-                );
-              })
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </MembersTeamsIntroSlot>
       ) : null}
 
     </DashboardPageTemplate>
   );
+
+  // The invite and team forms are the setup step itself, so they show even while the intro would.
+  if (showInviteForm || teamFormOpen) return page;
+  // Nobody else here yet (no other members, invites or teams): the section intro replaces the page (DESIGN.md I2).
+  return <FeatureIntroGate introKey="members" facts={membersIntroFacts}>{page}</FeatureIntroGate>;
 }
 
-/** A team's agent permissions in the Teams list: its own overrides, or that it follows Everyone. */
+/** Teams tab body: lets the Teams intro (box) take the list's place while there are no teams. */
+function MembersTeamsIntroSlot({ facts, children }: { facts: Pick<MembersFacts, "teams"> | null; children: (intro: FeatureIntroResolution) => ReactNode }) {
+  return <>{children(useFeatureIntro("members.teams", facts))}</>;
+}
+
+/** A team's agent permissions in the Teams list: its own changes, or that it follows Everyone. */
 function TeamAgentPermissionsCell({ summary, failed }: { summary: string | null | undefined; failed: boolean }) {
   if (failed) return <TeamsListLane testId="team-row-agent-permissions" title="Couldn't load agent permissions" tone="muted">—</TeamsListLane>;
   if (summary === undefined) return <span role="status" aria-label="Loading agent permissions" data-testid="team-row-agent-permissions" className="hidden lg:block"><DenSkeleton className="h-3 w-24" /></span>;

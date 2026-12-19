@@ -6,6 +6,19 @@ const test = spec.world(browserTeaching, { timeout: 240_000, needs: { placement:
 
 test("a member teaches and corrects a browser task in Workbot chat, then reuses the saved skill", async ({ world, user, probe, step, evidence }) => {
   const person = user.on(world.registry);
+  await step("a first-time member reads how teaching works and turns the guide off", async () => {
+    await user.click({ role: "button", label: "Teach Workbot" });
+    await user.see({ text: "Teach by showing" });
+    await user.notSee({ role: "combobox", label: "Tab to teach" });
+    await user.click({ role: "button", label: "Next" });
+    await user.see({ text: "Explain as you go" });
+    await user.click({ role: "button", label: "Next" });
+    await user.see({ text: "Save a private skill" });
+    await user.screenshot();
+    await user.click({ role: "button", label: "Don't show again" });
+    await user.see({ role: "combobox", label: "Tab to teach" });
+    await user.click({ role: "button", label: "Hide teaching" });
+  });
   await step("credentials echoed after their field is removed stay private across navigation", async () => {
     await user.click({ role: "button", label: "Teach Workbot" });
     await user.see({ role: "combobox", label: "Tab to teach" });
@@ -58,6 +71,15 @@ test("a member teaches and corrects a browser task in Workbot chat, then reuses 
     await user.see({ text: "You have browser control" });
     evidence.recordAssertionEvidence("Recording starts only for the chosen tab", `phase=${world.state().demonstration?.phase}`, world.state().demonstration?.phase === "recording");
     await user.screenshot();
+  });
+  await step("hiding the floating teaching window keeps the demonstration recording", async () => {
+    await user.click({ role: "button", label: "Hide teaching" });
+    await user.notSee({ testId: "workbot-teaching" });
+    expect(world.state().demonstration?.phase).toBe("recording");
+    await user.click({ role: "button", label: "Teach Workbot" });
+    await user.see({ testId: "workbot-teaching" });
+    await user.see({ text: /^Recorded steps/ });
+    evidence.recordAssertionEvidence("The teaching window hides without stopping the demonstration", `phase=${world.state().demonstration?.phase}`, world.state().demonstration?.phase === "recording");
   });
   await step("the member demonstrates a search and explains the changing input alongside it", async () => {
     await user.type({ role: "textbox", label: "Message Workbot" }, "I will show you how to search this registry and collect its status.", { replace: true });

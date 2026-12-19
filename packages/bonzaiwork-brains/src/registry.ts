@@ -2,11 +2,13 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import type { Author, BrainKind, BrainMode, BrainRecord, Proposal } from "./sync.ts";
+import { readKeptJson, type KeptJson, type StorageCode } from "./plain-fs.ts";
+import { stampOf, type Author, type BrainKind, type BrainRecord } from "./sync.ts";
+import { isRecord } from "./trust.ts";
 
 /**
  * Which folders are brains, per user (userData/bonzaiwork/brains.json; plan
- * §3). Trust decisions and sync bookkeeping live here, never in the repo.
+ * §3). Sync bookkeeping lives here, never in the repo.
  */
 type RegistryFile = {
   version: 1;
@@ -16,36 +18,23 @@ type RegistryFile = {
   reads: Record<string, string[]>;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
-const KINDS: readonly BrainKind[] = ["project", "personal"];
-const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
+const KINDS: readonly BrainKind[] = ["shared", "personal"];
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+/** Needs id, kind, path and branch; anything else an older version wrote (a mode, `trusted`) is not read. */
 function readRecord(value: unknown): BrainRecord | null {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.path !== "string" || typeof value.branch !== "string") return null;
   const kind = KINDS.find((candidate) => candidate === value.kind);
-  const mode = MODES.find((candidate) => candidate === value.mode);
-  if (!kind || !mode) return null;
-  const trusted: Record<string, string> = {};
-  if (isRecord(value.trusted)) for (const [path, blob] of Object.entries(value.trusted)) if (typeof blob === "string") trusted[path] = blob;
+  if (!kind) return null;
   return {
-    id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), mode, remote: stringOrNull(value.remote),
-    branch: value.branch, trusted, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
+    id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), remote: stringOrNull(value.remote),
+    branch: value.branch, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
     lastSyncAt: typeof value.lastSyncAt === "number" ? value.lastSyncAt : null, gitConfig: stringOrNull(value.gitConfig),
-    excluded: Array.isArray(value.excluded) ? value.excluded.filter((folder): folder is string => typeof folder === "string") : [],
-    proposal: readProposal(value.proposal),
   };
-}
-
-function readProposal(value: unknown): Proposal | null {
-  return isRecord(value) && typeof value.branch === "string"
-    ? { branch: value.branch, url: stringOrNull(value.url), manual: value.manual === true } : null;
 }
 
 function readReads(value: unknown): Record<string, string[]> {
@@ -63,18 +52,42 @@ function readAuthor(value: unknown): Author | null {
     ? { name: value.name, email: value.email } : null;
 }
 
+/** What the start found when `brains.json` could not be read (G82; `StorageCode` says what each code means). */
+export type RegistryNotice = Exclude<StorageCode, "kept_aside">;
+
 export class BrainRegistry {
   private data: RegistryFile = { version: 1, author: null, brains: [], reads: {} };
   private writing: Promise<void> = Promise.resolve();
+  /** False when `brains.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
+  private writable = true;
+  private found: RegistryNotice | null = null;
 
   constructor(private readonly file: string) {}
 
-  async load(): Promise<void> {
-    const text = await readFile(this.file, "utf8").catch(() => null);
-    if (text === null) return;
-    let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch { return; }
-    if (!isRecord(parsed)) return;
+  /** The last version a write put down (G82): next to `brains.json`, written after it every time. */
+  private get lastGood(): string { return `${this.file}.laatste-goede`; }
+
+  /**
+   * `brains.json` as it was kept; one that is there but cannot be read is put aside, never written over with an empty
+   * list (`readKeptJson`, as `shares.json`, X3). Says what it found, for the log.
+   */
+  async load(): Promise<KeptJson<Record<string, unknown>>> {
+    const kept = await readKeptJson(this.file, stampOf(Date.now(), true), isRecord);
+    if (kept.kind === "stuck") this.writable = false;
+    if (kept.kind === "read") this.take(kept.value);
+    if (kept.kind === "aside" || kept.kind === "stuck") {
+      // The last good version as it is: never a guess from the folders on disk.
+      const good = await readFile(this.lastGood, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null);
+      if (isRecord(good)) this.take(good);
+      this.found = kept.kind === "stuck" ? "not_saved" : isRecord(good) ? "restored" : "lost";
+      // Put down at once (the unreadable one is aside): a start before the next change finds it, and that change never
+      // writes an empty list over the last good version.
+      if (this.found === "restored") await this.flush().catch(() => undefined);
+    }
+    return kept;
+  }
+
+  private take(parsed: Record<string, unknown>): void {
     this.data = {
       version: 1,
       author: readAuthor(parsed.author),
@@ -82,6 +95,9 @@ export class BrainRegistry {
       reads: readReads(parsed.reads),
     };
   }
+
+  /** What the start found (`RegistryNotice`); null after an ordinary start. */
+  notice(): RegistryNotice | null { return this.found; }
 
   get author(): Author | null { return this.data.author; }
   get brains(): readonly BrainRecord[] { return this.data.brains; }
@@ -103,6 +119,7 @@ export class BrainRegistry {
     return this.flush();
   }
 
+  /** Memory first, then the file: when writing fails, memory keeps the record and the next write puts it down. */
   upsert(record: BrainRecord): Promise<void> {
     this.data = { ...this.data, brains: [...this.data.brains.filter((brain) => brain.id !== record.id), record] };
     return this.flush();
@@ -113,14 +130,21 @@ export class BrainRegistry {
     return this.flush();
   }
 
-  /** Serialized, atomic writes: a crash never leaves half a file. */
+  /**
+   * Serialized, atomic writes: a crash never leaves half a file. The same version goes to the last good one (G82).
+   * Each write puts down what is in memory when its turn comes, not when it was asked for: after the last write the file
+   * is what memory holds, also when a write before it failed and what it held was taken out again.
+   */
   private flush(): Promise<void> {
-    const snapshot = JSON.stringify(this.data, null, 2);
     const run = this.writing.then(async () => {
+      if (!this.writable) return;
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
-      const temporary = `${this.file}.tmp-${randomBytes(6).toString("hex")}`;
-      await writeFile(temporary, `${snapshot}\n`, { mode: 0o600 });
-      await rename(temporary, this.file);
+      const snapshot = `${JSON.stringify(this.data, null, 2)}\n`;
+      for (const target of [this.file, this.lastGood]) {
+        const temporary = `${target}.tmp-${randomBytes(6).toString("hex")}`;
+        await writeFile(temporary, snapshot, { mode: 0o600 });
+        await rename(temporary, target);
+      }
     });
     this.writing = run.catch(() => undefined);
     return run;
