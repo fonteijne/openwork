@@ -1,6 +1,8 @@
 # Logboek
 
 ## 2026-12-18
+* **Update**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/7c6940b9
+* **Creation**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/7c6940b9
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op t3/project-chat-root-hub-context
 * **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/project-chat-root-hub-context
 * **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op t3/project-chat-root-hub-context

@@ -15,7 +15,7 @@ sources:
   - id: patches
     resource: ../../references/patches.md
     title: PATCHES.md
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T19:54:52.654Z}
 status: draft
 ---
 # Kennisbank als OKF-bundel, bijgehouden door een sessiehook
@@ -46,6 +46,8 @@ ook (zie [Synchronisatie is code](../breinen/sync-is-code.md)).
 - Alleen Claude Code-sessies hebben de hook. Codex en OpenCode draaien de controle zelf.[^kennisbank]
 - Elke sessie met een BonzaiWork-wijziging kost één extra beurt voor de review, ook als er niets vast te
   leggen is.
+- Dezelfde Stop-hook vraagt bij wijzigingen aan het product ook om de specificatie, het plan en het
+  toetsbewijs. Zie [Eerst de productspecificatie, dan de code](specificatie-eerst.md).[^hook]
 - Een docs-only-PR krijgt geen CI (`ci-scope.mjs`); de controle draait dus lokaal via de hook.
 
 ## Niet gekozen
