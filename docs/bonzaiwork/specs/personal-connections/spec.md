@@ -30,6 +30,7 @@ A connection (Notion, Linear, a mail service, a program on the computer) belongs
 7. **Existing connections stay where they are.** A connection a person already set up in one project stays in that project and works only there, until the owner explicitly makes it wider. It is never merged with a personal connection because the names match, and never gets another project's sign-in.
 8. **Not mine to touch:** product-owned connections (such as the one Bonzai itself hosts) and organization-managed ones are neither listed, changed nor disabled by any of this. Team knowledge stays off.
 9. **Switched off as a whole means off.** With the feature flag off the app looks and behaves as before, and no personal connection is available in any project.
+10. **The build suggests the connections it supports.** The add screen first lists the connections the build suggests, each with a fixed address. Choosing one adds it at once, with no form; it then asks to be signed in to, and the person signs in with the button on its row. The list is a setting of the build, like the LiteLLM address: its addresses are the team's own and are never kept in the repository ([plan.md §2.8](plan.md#28-the-suggested-connections)). The five services the add screen suggested before are gone: they are not supported.
 
 ## 3. Non-goals
 
@@ -49,6 +50,7 @@ A connection (Notion, Linear, a mail service, a program on the computer) belongs
 | Project connection | A connection of one project, as today. Unchanged. |
 | Off in a project | The project has opted out of one personal connection. Stored by the server against the project, never in a chat. |
 | Engine name | The name the engine knows a personal connection by: `my_` + the name. Reserved; never created by the app for a project connection. |
+| Suggested connection | A connection the build offers in *Add connection*, with a name, a label and a fixed address. It is not a personal connection until it is added. |
 
 ## 5. Acceptance cases
 
@@ -74,6 +76,7 @@ Each case is observable. "Passed" in [plan.md §9](plan.md#9-results) records wh
 | **AC-16** Authority is the owning project | The decision uses the project the server knows the request belongs to (the authenticated project route), never a name in the prompt, and not the folder a chat happens to run in. |
 | **AC-17** Two projects in one folder | If two projects run in the same folder, *off* in either removes the connection from both until per-conversation enforcement exists (BG-1). It is never *on* for a project that turned it off. A project's identity comes from its folder, so this arises when a chat runs in another project's folder (the *My agent root execution* prototype) or when one folder is reachable under two paths. |
 | **AC-18** No secrets in the wrong places | The store holds names, kind and address (or command) only. Sign-in credentials stay in the engine's own credential store. Nothing from a connection's address or command is logged, written to a My agent note or Git, or put in a fixture. |
+| **AC-19** The build's suggestions | *Given* a build that carries a list of suggested connections. *When* the person opens *Add connection*, in My agent or in a project, *then* the screen lists exactly those connections, in the build's order, and then *Another service*; no other service is suggested. Choosing one adds it at once with its fixed address, and it asks to be signed in to. One that is already in the list is not offered again. When nothing is left to suggest, or the build has no list, the screen asks for a name and an address. A connection that was added from an older list keeps its name and label. The list is read from the build setting `BONZAIWORK_SUGGESTED_CONNECTIONS`; an unusable entry is dropped and only its count is logged, and a build with an unusable entry does not build. |
 
 ## 6. Failure and rollback
 

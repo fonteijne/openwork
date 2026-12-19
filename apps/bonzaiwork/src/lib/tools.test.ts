@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { ToolPart } from "~/backend/types";
 
 import { copy } from "~/copy";
 
+import { setSuggestedServiceLabels } from "./service-labels";
 import { describeTool, isVisibleTool, toolSentence, touchedFiles } from "./tools";
 
 const execute = (code: string, status: ToolPart["status"] = "completed", tool = "execute"): ToolPart => ({
@@ -30,6 +31,27 @@ describe("connection activity in Code Mode", () => {
   it("keeps the general sentence when the script says nothing recognisable", () => {
     expect(toolSentence(execute("return 1 + 1"))).toBe("Used your connections");
     expect(toolSentence({ ...execute(""), input: { id: "automation.propose" } })).toBe("Used your connections");
+  });
+});
+
+describe("a personal connection in a step (my_<name> in the engine)", () => {
+  const direct = (tool: string): ToolPart => ({ type: "tool", id: "call", tool, status: "completed", input: {}, output: null, error: null, startedAt: null, endedAt: null, childChatId: null });
+  afterEach(() => setSuggestedServiceLabels([]));
+
+  it("is named by what the build calls it, in Code Mode and as a direct tool", () => {
+    setSuggestedServiceLabels([{ name: "io-docs", label: "Docs" }]);
+    expect(describeTool(execute(`return tools["my_io-docs"].search_pages({})`, "running"))).toMatchObject({ kind: "connection", service: "Docs" });
+    expect(describeTool(direct("my_io-docs_search_pages"))).toMatchObject({ kind: "connection", service: "Docs", object: "search pages" });
+  });
+
+  it("is named by what the person called it when the build does not suggest it, never with the engine's prefix", () => {
+    expect(describeTool(execute(`return tools.my_notion.search({})`))).toMatchObject({ service: "Notion" });
+    expect(describeTool(direct("my_linear_list_issues"))).toMatchObject({ service: "Linear", object: "list issues" });
+    expect(describeTool(direct("my_team-wiki_search"))).toMatchObject({ service: "Team-wiki" });
+  });
+
+  it("leaves a project connection's tool alone", () => {
+    expect(describeTool(direct("linear_list_issues"))).toMatchObject({ service: "Linear", object: "list issues" });
   });
 });
 

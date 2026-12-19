@@ -30,6 +30,7 @@ import {
   type ToolPart,
 } from "../types";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
+import { setSuggestedServiceLabels } from "~/lib/service-labels";
 import { BONZAI_STEPS, modelDisplayName } from "../models";
 
 /** `auto=deels`: the key lacks Analyst and Architect, so Auto is off. */
@@ -41,7 +42,7 @@ import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, STARRED_MODEL
 import { createDemoToday } from "./today";
 import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
-import { createDemoPersonalConnections } from "./personal-connections";
+import { createDemoPersonalConnections, DEMO_SUGGESTED_CONNECTIONS } from "./personal-connections";
 import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
@@ -81,6 +82,7 @@ const CAPABILITIES: Capabilities = {
   harness: true,
   // On in the demo so a reviewer sees it; `?personalConnections=0` shows the app without it.
   personalConnections: true,
+  suggestedConnections: DEMO_SUGGESTED_CONNECTIONS,
 };
 
 /** The text of a message's text parts. */
@@ -189,6 +191,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     remotePersonalStorage: options.remotePersonalStorage ?? CAPABILITIES.remotePersonalStorage,
     personalConnections: options.personalConnections ?? CAPABILITIES.personalConnections,
   };
+  setSuggestedServiceLabels(capabilities.suggestedConnections);
   const { teamKnowledge } = capabilities;
   const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);

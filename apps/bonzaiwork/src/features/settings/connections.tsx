@@ -19,28 +19,29 @@ import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { recordError } from "~/lib/recent-errors";
+import { suggestedServiceLabel } from "~/lib/service-labels";
 
 import { attempt, humanize, NAME_PATTERN } from "./shared";
 
-/** Services people add often: one click fills name and address (assessment I-6). */
-const CATALOG: { name: string; label: string; url: string }[] = [
-  { name: "notion", label: "Notion", url: "https://mcp.notion.com/mcp" },
-  { name: "linear", label: "Linear", url: "https://mcp.linear.app/mcp" },
-  { name: "github", label: "GitHub", url: "https://api.githubcopilot.com/mcp/" },
-  { name: "atlassian", label: copy.settings.connections.atlassian, url: "https://mcp.atlassian.com/v1/sse" },
-  { name: "hubspot", label: "HubSpot", url: "https://mcp.hubspot.com/anthropic" },
-];
-
-/** Names people recognise for connection slugs the catalog does not add (demo and common ones). */
+/**
+ * Names people recognise for connection slugs the build does not suggest: the demo's, common ones, and the
+ * services that were suggested before the build supplied its own list (their connections keep their name).
+ */
 const KNOWN_LABELS: Record<string, string> = {
+  notion: "Notion",
+  linear: "Linear",
+  github: "GitHub",
+  atlassian: copy.settings.connections.atlassian,
+  hubspot: "HubSpot",
   "google-drive": "Google Drive",
   mailchimp: "Mailchimp",
   "exact-online": "Exact Online",
   gmail: "Gmail",
 };
 
+/** What people call a connection: the build's own name for it, else a known one, else its name made readable. */
 export function connectionLabel(name: string): string {
-  return CATALOG.find((entry) => entry.name === name)?.label ?? KNOWN_LABELS[name] ?? humanize(name);
+  return suggestedServiceLabel(name) ?? KNOWN_LABELS[name] ?? humanize(name);
 }
 
 /** What a personal connection reaches, said before it is made (spec AC-2) and in the empty list. */
@@ -289,7 +290,7 @@ export function ConnectionsSection(props: { projectId: string }) {
         )}
       </Section>
       <SignInDialog signIn={signIn} />
-      <ConnectionDialog open={adding} onOpenChange={setAdding} scope={{ kind: "project", projectId: props.projectId }} />
+      <ConnectionDialog open={adding} onOpenChange={setAdding} scope={{ kind: "project", projectId: props.projectId }} taken={connections.data?.map((connection) => connection.name)} />
       <ConnectionDialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} scope={{ kind: "project", projectId: props.projectId }} editing={editing} />
       <ConnectionDetails connection={details} onClose={() => setDetails(null)} />
       <ConfirmDialog
@@ -313,12 +314,14 @@ export function ConnectionsSection(props: { projectId: string }) {
 }
 
 /**
- * Catalog first: a tile adds a known service in one go; "Andere dienst" opens the form. With
- * `editing`, the form opens straight away with what is saved; the name stays, it is the key.
+ * The build's suggestions first: a tile adds a suggested service in one go, with the address the build gives it;
+ * "Another service" opens the form. The form opens straight away when nothing is left to suggest (none in this
+ * build, or all added: `taken` names what the list already has) and, with `editing`, with what is saved: the name
+ * stays, it is the key.
  */
 export type ConnectionScope = { kind: "project"; projectId: string } | { kind: "personal" };
 
-export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; scope: ConnectionScope; editing?: Connection | null }) {
+export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; scope: ConnectionScope; editing?: Connection | null; taken?: readonly string[] }) {
   const backend = useBackend();
   const client = useQueryClient();
   const [custom, setCustom] = useState(false);
@@ -328,6 +331,8 @@ export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: bo
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const editing = props.editing ?? null;
+  const offered = backend.capabilities.suggestedConnections.filter((entry) => !props.taken?.includes(entry.name));
+  const showForm = custom || offered.length === 0;
   useEffect(() => {
     if (props.open) {
       setCustom(editing !== null);
@@ -373,7 +378,7 @@ export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: bo
       onOpenChange={props.onOpenChange}
       title={editing ? copy.settings.connections.editTitle(connectionLabel(editing.name)) : copy.settings.connections.add}
       footer={
-        custom ? (
+        showForm ? (
           <>
             <Button variant="secondary" onClick={() => props.onOpenChange(false)} disabled={busy}>
               {copy.common.cancel}
@@ -392,9 +397,9 @@ export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: bo
             {editing ? copy.settings.connections.personal.editReach : <ReachNotice />}
           </div>
         ) : null}
-        {!custom ? (
+        {!showForm ? (
           <div role="group" aria-label={copy.settings.connections.catalog} className="flex flex-col">
-            {CATALOG.map((entry) => (
+            {offered.map((entry) => (
               <button
                 key={entry.name}
                 type="button"

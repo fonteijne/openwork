@@ -95,8 +95,8 @@ describe("personal connections: the workflow", () => {
     expect(catalog && reach ? reach.compareDocumentPosition(catalog) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy();
 
     // Add it once; it asks for a sign-in; sign in once.
-    // A tile of the catalog: the service's mark, then its name.
-    await click(await until(() => [...document.querySelectorAll(`[role="group"][aria-label="${text.catalog}"] button`)].find((tile) => tile.textContent?.endsWith("Notion"))));
+    // A suggested connection: the service's mark, then its name.
+    await click(await until(() => [...document.querySelectorAll(`[role="group"][aria-label="${text.catalog}"] button`)].find((tile) => tile.textContent?.endsWith("Jira"))));
     await until(() => rows("personal-connections").length === 1);
     expect(rows("personal-connections")[0]).toContain(text.status.needs_auth);
     await click(button(text.signIn));
@@ -108,13 +108,13 @@ describe("personal connections: the workflow", () => {
       await show(backend, <PersonalConnectionsInProject projectId={project} isPersonalProject={false} readOnly={false} />);
       await until(() => rows("project-personal-connections").length === 1);
       expect(rows("project-personal-connections")[0]).toContain(text.status.connected);
-      expect(switchOf(text.personal.toggle("Notion", true)).getAttribute("aria-checked")).toBe("true");
+      expect(switchOf(text.personal.toggle("Jira", true)).getAttribute("aria-checked")).toBe("true");
     }
 
     // Off in Marketing only (AC-3, AC-4): it shows Off there; Offertes keeps it, and nobody is signed out.
-    await click(switchOf(text.personal.toggle("Notion", true)));
+    await click(switchOf(text.personal.toggle("Jira", true)));
     await until(() => rows("project-personal-connections")[0]?.includes(text.status.disabled));
-    expect(switchOf(text.personal.toggle("Notion", false)).getAttribute("aria-checked")).toBe("false");
+    expect(switchOf(text.personal.toggle("Jira", false)).getAttribute("aria-checked")).toBe("false");
     await show(backend, <PersonalConnectionsInProject projectId={OFFERTES} isPersonalProject={false} readOnly={false} />);
     await until(() => rows("project-personal-connections")[0]?.includes(text.status.connected));
     await show(backend, <PersonalConnectionsSection personalProjectId={AGENT} readOnly={false} />);
@@ -123,7 +123,7 @@ describe("personal connections: the workflow", () => {
     // On again in Marketing (AC-5): connected without another sign-in.
     await show(backend, <PersonalConnectionsInProject projectId={MARKETING} isPersonalProject={false} readOnly={false} />);
     await until(() => rows("project-personal-connections")[0]?.includes(text.status.disabled));
-    await click(switchOf(text.personal.toggle("Notion", false)));
+    await click(switchOf(text.personal.toggle("Jira", false)));
     await until(() => rows("project-personal-connections")[0]?.includes(text.status.connected));
     expect(signIn).toHaveBeenCalledTimes(1);
   });
@@ -270,5 +270,76 @@ describe("personal connections: nothing per chat (AC-12)", () => {
     const files = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.test(path));
     expect(files.length).toBeGreaterThan(10);
     for (const [path, source] of files) expect(String(source), path).not.toMatch(/personalConnections|PersonalConnections/);
+  });
+});
+
+describe("personal connections: what Add connection suggests", () => {
+  const tiles = () => [...document.querySelectorAll(`[role="group"][aria-label="${text.catalog}"] button`)].map((tile) => tile.textContent ?? "");
+  const tile = (label: string) => [...document.querySelectorAll(`[role="group"][aria-label="${text.catalog}"] button`)].find((entry) => entry.textContent?.endsWith(label));
+  const openAdd = async (backend: Backend) => {
+    await show(backend, <PersonalConnectionsSection personalProjectId={AGENT} readOnly={false} />);
+    await until(() => document.querySelector('[data-testid="personal-connections-empty"], [data-testid="personal-connections"]'));
+    await click(document.querySelector('[data-testid="personal-connection-add"]') ?? document.body);
+    await until(() => document.querySelector('[data-testid="personal-connection-reach"]'));
+  };
+
+  it("offers what the build suggests, in its order, and then Another service; none of the old five", async () => {
+    const backend = demo();
+    await openAdd(backend);
+    const labels = backend.capabilities.suggestedConnections.map((entry) => entry.label);
+    expect(labels.length).toBeGreaterThan(5);
+    expect(tiles()).toHaveLength(labels.length + 1);
+    labels.forEach((label, index) => expect(tiles()[index]?.endsWith(label), label).toBe(true));
+    expect(tiles().at(-1)).toBe(text.other);
+    expect(tiles().join(" ")).not.toMatch(/Notion|Linear|HubSpot|Jira and Confluence/);
+  });
+
+  it("adds one in a single step with its fixed address, and it then asks to be signed in to", async () => {
+    const backend = demo();
+    const add = vi.spyOn(backend.personalConnections, "add");
+    await openAdd(backend);
+    await click(await until(() => tile("SharePoint")));
+    await until(() => rows("personal-connections").length === 1);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledWith({ kind: "remote", url: "https://mcp.example.test/sharepoint/mcp", name: "sharepoint" });
+    // The build's name for it, not the name made readable ("Sharepoint").
+    expect(rows("personal-connections")[0]).toContain("SharePoint");
+    expect(rows("personal-connections")[0]).toContain(text.status.needs_auth);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("does not offer one again once it is in the list", async () => {
+    const backend = demo();
+    await backend.personalConnections.add({ name: "jira", kind: "remote", url: "https://mcp.example.test/jira/mcp" });
+    await openAdd(backend);
+    expect(tile("Jira")).toBeUndefined();
+    expect(tile("Confluence")).toBeDefined();
+  });
+
+  it("opens the form at once when there is nothing to suggest", async () => {
+    const backend = demo();
+    await openAdd({ ...backend, capabilities: { ...backend.capabilities, suggestedConnections: [] } });
+    expect(document.querySelector(`[role="group"][aria-label="${text.catalog}"]`)).toBeNull();
+    expect(document.body.textContent).toContain(text.url);
+    expect(button(copy.settings.add)).toBeDefined();
+  });
+
+  it("is the same list in a project's own Add connection", async () => {
+    const backend = demo();
+    await show(backend, <ConnectionsSection projectId={OFFERTES} />);
+    await click(await until(() => document.querySelector('[data-testid="settings-connection-add"]')));
+    await until(() => tile("Confluence"));
+    expect(tile("Jira")).toBeDefined();
+    expect(tiles().join(" ")).not.toMatch(/Notion|Linear|HubSpot|Jira and Confluence/);
+  });
+
+  it("keeps the names of connections that were suggested before: they were added under them", async () => {
+    const backend = demo();
+    await backend.personalConnections.add({ name: "atlassian", kind: "remote", url: "https://mcp.example.test/atlassian/mcp" });
+    await backend.personalConnections.add({ name: "hubspot", kind: "remote", url: "https://mcp.example.test/hubspot/mcp" });
+    await show(backend, <PersonalConnectionsSection personalProjectId={AGENT} readOnly={false} />);
+    await until(() => rows("personal-connections").length === 2);
+    expect(rows("personal-connections").join(" ")).toContain("Jira and Confluence");
+    expect(rows("personal-connections").join(" ")).toContain("HubSpot");
   });
 });

@@ -80,13 +80,13 @@ const go = async (page, hash) => { await page.evaluate((target) => { location.ha
   await page.getByTestId("personal-connection-reach").waitFor();
   await snap(page, "add-reach-first", "Add connection: before any service is chosen, where it will be available and where to turn it off");
 
-  await page.getByRole("button", { name: "Notion" }).click();
+  await page.getByRole("button", { name: "Jira" }).click();
   await page.getByTestId("personal-connections").waitFor();
   await page.getByTestId("personal-connections").scrollIntoViewIfNeeded();
   await snap(page, "added-needs-sign-in", "Added once: it asks for a sign-in");
 
   await page.getByRole("button", { name: "Sign in again" }).click();
-  await page.getByText("Finish signing in to Notion in your browser").waitFor();
+  await page.getByText("Finish signing in to Jira in your browser").waitFor();
   await snap(page, "signing-in", "The sign-in in the system browser is waited for");
   await page.getByText("Connected").first().waitFor({ timeout: 10_000 });
   await settle(page);
@@ -94,13 +94,13 @@ const go = async (page, hash) => { await page.evaluate((target) => { location.ha
 
   await go(page, "#/p/p-offertes/instellingen/toegang");
   await showGroup(page);
-  await snap(page, "project-a-on", "Project Offertes: Notion from My agent is on, beside the project's own connections");
+  await snap(page, "project-a-on", "Project Offertes: Jira from My agent is on, beside the project's own connections");
 
   await go(page, "#/p/p-marketing/instellingen/toegang");
   await showGroup(page);
   await snap(page, "project-b-on-by-default", "Project Marketing: on by default, nothing was set up here");
 
-  await page.getByRole("switch", { name: "Notion in this project: on" }).click();
+  await page.getByRole("switch", { name: "Jira in this project: on" }).click();
   await page.getByText("Off", { exact: true }).first().waitFor({ timeout: 5_000 });
   await settle(page);
   await showGroup(page);
@@ -112,7 +112,7 @@ const go = async (page, hash) => { await page.evaluate((target) => { location.ha
 
   await go(page, "#/p/p-marketing/instellingen/toegang");
   await showGroup(page);
-  await page.getByRole("switch", { name: "Notion in this project: off" }).click();
+  await page.getByRole("switch", { name: "Jira in this project: off" }).click();
   await page.getByText("Connected").first().waitFor({ timeout: 5_000 });
   await settle(page);
   await showGroup(page);
@@ -129,11 +129,11 @@ const go = async (page, hash) => { await page.evaluate((target) => { location.ha
 {
   const { context, page } = await open("", { colorScheme: "dark" });
   await page.getByTestId("personal-connection-add").click();
-  await page.getByRole("button", { name: "Linear" }).click();
+  await page.getByRole("button", { name: "Confluence" }).click();
   await page.getByTestId("personal-connections").waitFor();
   await go(page, "#/p/p-marketing/instellingen/toegang");
   await showGroup(page);
-  await page.getByRole("switch", { name: "Linear in this project: on" }).click();
+  await page.getByRole("switch", { name: "Confluence in this project: on" }).click();
   await page.getByText("Off", { exact: true }).first().waitFor({ timeout: 5_000 });
   await settle(page);
   await showGroup(page);

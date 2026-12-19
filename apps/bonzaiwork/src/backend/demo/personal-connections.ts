@@ -1,7 +1,7 @@
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 
 import { serverError } from "../errors";
-import type { Backend, Connection, ConnectionStatus } from "../types";
+import type { Backend, Connection, ConnectionStatus, SuggestedConnection } from "../types";
 
 /**
  * Personal connections in the demo (docs/bonzaiwork/specs/personal-connections): the same promises as the server,
@@ -9,6 +9,21 @@ import type { Backend, Connection, ConnectionStatus } from "../types";
  * turned it off; off signs nobody out. It keeps its own localStorage key, so the main demo state keeps its version.
  * No real service is contacted: the sign-in is played.
  */
+
+/**
+ * What the demo's "Add connection" offers: made-up addresses that nothing answers, the way a build supplies its own
+ * (the real list is a build setting and is never kept in the repository).
+ */
+export const DEMO_SUGGESTED_CONNECTIONS: readonly SuggestedConnection[] = [
+  { name: "jira", label: "Jira", url: "https://mcp.example.test/jira/mcp" },
+  { name: "confluence", label: "Confluence", url: "https://mcp.example.test/confluence/mcp" },
+  { name: "github", label: "GitHub", url: "https://mcp.example.test/github/mcp" },
+  { name: "miro", label: "Miro", url: "https://mcp.example.test/miro/mcp" },
+  { name: "krea", label: "Krea", url: "https://mcp.example.test/krea/mcp" },
+  { name: "brand-docs", label: "Brand docs", url: "https://mcp.example.test/brand-docs/mcp" },
+  { name: "sharepoint", label: "SharePoint", url: "https://mcp.example.test/sharepoint/mcp" },
+  { name: "figma", label: "Figma", url: "https://mcp.example.test/figma/mcp" },
+];
 
 type Stored = { name: string; kind: "remote" | "local"; target: string; signedIn: boolean };
 type State = { version: 1; connections: Stored[]; off: Record<string, string[]> };

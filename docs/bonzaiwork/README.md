@@ -468,7 +468,7 @@ git switch --detach origin/nightly
 git rev-parse HEAD                      # noteer: dit is de commit die je test
 git clean -xfd                          # schone checkout: verwijdert ALLE ongetrackte bestanden, ook node_modules, builds en .env
 pnpm install --frozen-lockfile
-BONZAIWORK_LITELLM_BASE_URL=<litellm-url> node apps/bonzaiwork/scripts/package.mjs --dir --mac
+node apps/bonzaiwork/scripts/package.mjs --dir --mac   # de instellingen komen uit ~/.config/bonzaiwork/build.env (zie "Bouwinstellingen")
 ```
 
 ### Promoveren naar `main`
@@ -555,6 +555,30 @@ pnpm --filter @bonzaiwork/litellm e2e
 BONZAIWORK_LITELLM_BASE_URL=http://127.0.0.1:4010 node apps/bonzaiwork/scripts/package.mjs --dir --linux
 xvfb-run -a node apps/bonzaiwork/scripts/smoke-packaged.mjs
 ```
+
+## Bouwinstellingen
+
+Wat een build in de app bakt (de LiteLLM-URL, de connecties die *Add connection* voorstelt, later het updatetoken) zijn
+adressen en sleutels van het team zelf, en deze repo is openbaar. Ze staan niet in de repo en je typt ze niet bij elke
+build: ze staan in één bestand buiten de repo.
+
+```bash
+mkdir -p ~/.config/bonzaiwork
+cp apps/bonzaiwork/build.env.example ~/.config/bonzaiwork/build.env
+chmod 600 ~/.config/bonzaiwork/build.env     # privé: de build weigert een bestand dat anderen kunnen lezen
+$EDITOR ~/.config/bonzaiwork/build.env       # vul de echte waarden in
+node apps/bonzaiwork/scripts/package.mjs --dir --mac
+```
+
+- Buiten de repo, zodat elke worktree hetzelfde bestand gebruikt en `git add -A` het nooit meeneemt. Een ander pad:
+  `BONZAIWORK_BUILD_ENV=/pad/naar/bestand`; leeg (`BONZAIWORK_BUILD_ENV=`) betekent geen bestand.
+- Een variabele die al in de omgeving staat, wint van het bestand. Zo kan één build een waarde overschrijven en zet de CI
+  alleen `BONZAIWORK_LITELLM_BASE_URL` voor de smoketest, zonder bestand.
+- Alleen namen die met `BONZAIWORK_` beginnen worden gelezen; een andere naam stopt de build. De build noemt paden en namen,
+  nooit waarden.
+- [`apps/bonzaiwork/build.env.example`](../../apps/bonzaiwork/build.env.example) is het voorbeeld, met verzonnen
+  `example.test`-adressen en uitleg per instelling. Het echte bestand is van de eigenaar van de build: bewaar een kopie in
+  een wachtwoordmanager, niet in een repo.
 
 ## Ontwikkelen
 

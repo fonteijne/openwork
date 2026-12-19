@@ -1,3 +1,5 @@
+import type { SuggestedConnection } from "../types";
+
 /** Readers for untrusted JSON, without casts (OpenWork AGENTS.md: no `as`). */
 
 export type Json = Record<string, unknown>;
@@ -43,4 +45,14 @@ export function data(value: unknown): unknown {
 export function items(value: unknown): unknown[] {
   const inner = data(value);
   return Array.isArray(inner) ? inner : list(value, "items");
+}
+
+/** The connections the build suggests, from the capabilities of the server; an entry that is not complete is left out. */
+export function suggestedConnections(value: unknown): SuggestedConnection[] {
+  return list(value, "suggestions").flatMap((entry) => {
+    const name = str(entry, "name");
+    const label = str(entry, "label");
+    const url = str(entry, "url");
+    return name && label && url ? [{ name, label, url }] : [];
+  });
 }
