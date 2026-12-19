@@ -27,6 +27,7 @@ import { useBrainChip } from "./host-key";
 import { attentionKind, linkOf } from "./model";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
+import { PersonalConnectionsSection } from "../settings/personal-connections";
 
 const PREFERENCES = "_meta/voorkeuren.md";
 
@@ -241,6 +242,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
         />
       </BrainSection>
       {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
+      {backend.capabilities.personalConnections ? <PersonalConnectionsSection personalProjectId={brain.projectId} readOnly={props.readOnly} /> : null}
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} restorable />
       <BrainSection title={copy.brain.personal.privacy}>
         {backend.capabilities.remotePersonalStorage ? <PrivateRepoRow brain={brain} readOnly={props.readOnly} /> : <Row label={copy.brain.privateRepo} value={copy.brain.privateRepoNone} />}

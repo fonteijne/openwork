@@ -50,7 +50,10 @@ sources:
   - id: release
     resource: ../../../specs/teamkennis/release-switch.md
     title: "Teamkennis in de eerste release"
-generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
+  - id: connecties
+    resource: ../../../specs/personal-connections/spec.md
+    title: "Personal connections: specification"
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -138,7 +141,10 @@ weg.[^delen]
   Toegang, Teamkennis, Technisch).[^uiv2][^fase7]
 - **Verbindingen** (Access → Connections): **Sign in again** start de aanmelding bij de OpenCode v2-engine van het
   project. De desktopshell opent de link in de standaardbrowser. De engine verwerkt de aanmelding; de app wacht op
-  de uitkomst en leest daarna de verbindingsstatus opnieuw.[^contract]
+  de uitkomst en leest daarna de verbindingsstatus opnieuw.[^contract] Staat de schakelaar `bonzaiworkPersonalConnections` aan
+  (standaard uit), dan staat daaronder de groep *From My agent* met een schakelaar per persoonlijke connectie, in het project
+  My agent op slot, en heeft My agent zelf een sectie *Connections* waar ze beheerd worden
+  ([Persoonlijke connecties](persoonlijke-connecties.md)).[^connecties]
 - Een **sessie** (v3) heeft een balk van 52px met het kruimelpad (de naam hernoem je met een klik), de pil Only you en
   een menu ···. Elke vraag blijft bovenaan staan terwijl je het antwoord leest; de stappen staan ingeklapt onder
   Worked, met de bronnen als chips; een takenlijst, een wijziging (met View en Undo) en een subagent staan als kaart in
@@ -320,3 +326,4 @@ besloten.[^mobiel]
 [^contract]: Frontend-contract §5.5 (opnieuw inloggen) en §7.5, `GET /bonzaiwork/brains` (`link`).
 [^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).
 [^uiv3]: `ui-v3.md`, de besluiten V3-1 tot V3-16 en "Keuzes tijdens de bouw".
+[^connecties]: Specification van personal-connections, §2 (gewenst gedrag) en AC-1, AC-2, AC-9, AC-12 en AC-13.

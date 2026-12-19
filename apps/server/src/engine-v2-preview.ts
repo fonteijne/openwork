@@ -7,7 +7,7 @@ import { createV2ProviderSessionBridge } from "./opencode-v2-provider-session.js
 import type { CloudProviderDenSession } from "./cloud-provider-sync.js";
 import { ApiError } from "./errors.js";
 import { adoptOriginalHistory, opencodeV1DatabasePath, originalHistoryUsesV2, resolveOpencodeHistoryDatabase } from "./opencode-history.js";
-import { downstreamEngineHistoryEnvironment } from "./downstream-hooks.js";
+import { downstreamEngineHistoryEnvironment, downstreamEngineMcp } from "./downstream-hooks.js";
 import { executionRules } from "./managed-policy-rules.js";
 import { agentPermissionEngineMcpDenial, agentPermissionRulesOf } from "./agent-permission-engine.js";
 import { CONNECT_MCP_APP_HOST_CAPABILITY_HEADER, registeredOrganizationMcpServers } from "./connect-mcp-server-catalog.js";
@@ -172,6 +172,8 @@ export interface EngineV2Preview {
    * Background upkeep: prompts never wait on it.
    */
   syncWorkspaceMcp(workspaceId: string, directory: string, options?: { reconnect?: string[]; servers?: string[] }): Promise<void>;
+  /** `syncWorkspaceMcp` for every folder known for one workspace (or all), awaited; rejects for the named connections only. */
+  syncKnownMcp(input?: { workspaceId?: string; servers?: readonly string[]; reconnect?: readonly string[] }): Promise<void>;
   /** Explicit mutations join the native client's executable MCP registry. */
   settleWorkspaceMcp(workspaceId: string, directory: string, server: string): Promise<void>;
   /** Start a folder's upkeep in the background the first time it is seen. Never waits or throws. */
@@ -860,11 +862,24 @@ export function createEngineV2Preview(options: {
     return rejectMcpFailures(promise, named);
   }
 
+  async function syncKnownMcp(input: { workspaceId?: string; servers?: readonly string[]; reconnect?: readonly string[] } = {}): Promise<void> {
+    const { workspaceId, servers, reconnect } = input;
+    const runs = [...mcpLocations]
+      .filter(([, location]) => workspaceId === undefined || location.workspaceId === workspaceId)
+      .map(([directory, location]) => syncWorkspaceMcp(location.workspaceId, directory, {
+        ...(servers ? { servers: [...servers] } : {}),
+        ...(reconnect ? { reconnect: [...reconnect] } : {}),
+      }));
+    const failed = (await Promise.allSettled(runs)).flatMap((result) => result.status === "rejected" ? [errorMessage(result.reason)] : []);
+    if (failed.length) throw new Error(failed.join("; "));
+  }
+
   async function reconcileWorkspaceMcp(directory: string, location: McpLocation, reconnect: ReadonlySet<string>): Promise<McpFailures> {
     const active = sidecar;
     if (!active) throw new Error("OpenCode v2 is not running");
     const effective = await readEffectiveRuntimeOpencodeConfig(config, location.workspaceId);
-    const runtime = runtimeMcpMap(effective);
+    // Entries the downstream hooks give this workspace's folder; the workspace's own entry of a name wins.
+    const runtime = { ...await downstreamEngineMcp(location.workspaceId, directory), ...runtimeMcpMap(effective) };
     const agentPermissionRules = agentPermissionRulesOf(effective.managedPolicy);
     // Local servers the member's agent permissions block are not registered,
     // and an earlier registration is removed below like any other unwanted entry.
@@ -1496,5 +1511,5 @@ export function createEngineV2Preview(options: {
     } else if (enabled && engineOrigin !== "reverted" && !(autoUpgradeEnabled && !chatRouting && !chosenV1Manually())) void start().catch(recordStartError);
   }
   if (!options.deferStart) startWhenReady();
-  return { start: startWhenReady, setForcePolicy, setV2Only, status, setEnabled, setChatRouting, connection, ensureWorkspaceReady, refreshProviders, syncWorkspaceMcp, settleWorkspaceMcp, warmWorkspace, settleWorkspaceSkills, stop };
+  return { start: startWhenReady, setForcePolicy, setV2Only, status, setEnabled, setChatRouting, connection, ensureWorkspaceReady, refreshProviders, syncWorkspaceMcp, syncKnownMcp, settleWorkspaceMcp, warmWorkspace, settleWorkspaceSkills, stop };
 }

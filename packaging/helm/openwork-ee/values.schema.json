@@ -761,6 +761,16 @@
               ],
               "description": "BonzaiWork remote personal storage: My agent can sync its notes to a private repository. Off: the notes and their history stay on this computer. Renders DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE."
             },
+            "bonzaiworkPersonalConnections": {
+              "enum": [
+                "",
+                "true",
+                "false",
+                true,
+                false
+              ],
+              "description": "BonzaiWork personal connections: Connections you add in My agent are available in all your projects, and each project can turn them off. Off: connections stay per project. Renders DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS."
+            },
             "gatewayDashboard": {
               "enum": [
                 "",

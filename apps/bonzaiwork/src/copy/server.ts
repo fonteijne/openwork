@@ -46,6 +46,15 @@ export const serverErrorCopy = {
   starting: "Bonzai is still starting. Try again in 30 seconds.",
   engine_failed: "Bonzai could not start. Close Bonzai and open it again.",
   mcp_tools_not_ready: "The connection is saved, but is not ready yet. Try again shortly.",
+  // Personal connections (packages/bonzaiwork-connections).
+  feature_disabled: "This is not available in this version of Bonzai yet.",
+  connection_exists: "You already have a connection with this name. Choose another name.",
+  invalid_connection: "This connection is not valid. Check the address or command.",
+  unsupported_field: "A personal connection is an address or a command. Headers and keys are not supported here.",
+  connections_store_unreadable: "Your connections cannot be read right now. Close Bonzai and open it again.",
+  connection_not_turned_off: "This connection could not be turned off in this project, so it stays on. Try again.",
+  connection_removal_incomplete: "The connection was removed, but some projects still had it. They lose it within a minute.",
+  connection_not_applied: "The connection did not start again. Try again shortly.",
   request_aborted: "The request was stopped.",
   internal_error: "The local server stopped unexpectedly. Try again.",
   // Brains and routines (packages/bonzaiwork-brains, -routines).

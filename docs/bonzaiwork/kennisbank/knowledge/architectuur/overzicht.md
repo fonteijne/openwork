@@ -11,7 +11,7 @@ sources:
   - id: referentie
     resource: ../references/referentie.md
     title: "Referentie: de opdracht"
-generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
 status: draft
 ---
 # BonzaiWork in één schema
@@ -27,7 +27,7 @@ Electron main (apps/bonzaiwork/desktop-main/main.ts)
         └─ openwork-server (in-process) laadt OPENWORK_SERVER_HOOKS
              ├─ provider-gate + engine-policies: alleen "litellm"
              ├─ v2-geschiedenis in userData/bonzaiwork/opencode/opencode.db
-             └─ routes /bonzaiwork/*: litellm-proxy, keys, status, brains, routines, today, feedback
+             └─ routes /bonzaiwork/*: litellm-proxy, keys, status, brains, routines, today, feedback, connections
 BonzaiWork UI (apps/bonzaiwork, React) ──▶ /workspaces, /workspace/:id/opencode2/*, /bonzaiwork/*
 ```
 
@@ -42,7 +42,7 @@ Naar het schema in de README.[^readme]
 | Server | de upstream OpenWork-server, uitgebreid via één aanhaakpunt | [Server-hooks](server-hooks.md) |
 | Engine | OpenCode v2, per project, alleen via `/opencode2` | [Engine v2](engine-v2.md) |
 | Modellen | LiteLLM achter een loopback-proxy met key-injectie | [LiteLLM-laag](litellm-laag.md) |
-| Functies | breinen, routines, persoonlijke agent, feedback | [Breinen](breinen.md), [Routines](routines.md), [Persoonlijke agent](persoonlijke-agent.md), [Feedback](feedback.md) |
+| Functies | breinen, routines, persoonlijke agent, persoonlijke connecties (voorstel), feedback | [Breinen](breinen.md), [Routines](routines.md), [Persoonlijke agent](persoonlijke-agent.md), [Persoonlijke connecties](persoonlijke-connecties.md), [Feedback](feedback.md) |
 | Werkwijze | branches, upstream-sync, CI, promoveren | [Releasestroom](release-stroom.md) |
 
 ## Wat altijd geldt

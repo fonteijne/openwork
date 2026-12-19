@@ -41,6 +41,7 @@ import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, STARRED_MODEL
 import { createDemoToday } from "./today";
 import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
+import { createDemoPersonalConnections } from "./personal-connections";
 import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
@@ -78,6 +79,8 @@ const CAPABILITIES: Capabilities = {
   sharing: false,
   links: "server",
   harness: true,
+  // On in the demo so a reviewer sees it; `?personalConnections=0` shows the app without it.
+  personalConnections: true,
 };
 
 /** The text of a message's text parts. */
@@ -160,7 +163,7 @@ type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void
  * `engine=v2`: the desktop app's engine, which takes no run mode or extra folders. `auto=deels`: a key without two of
  * the four Bonzai models, so Auto is off.
  */
-export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean; partialAuto?: boolean; teamKnowledge?: boolean; remotePersonalStorage?: boolean };
+export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean; partialAuto?: boolean; teamKnowledge?: boolean; remotePersonalStorage?: boolean; personalConnections?: boolean };
 
 export function readDemoOptions(search: string): DemoOptions {
   const params = new URLSearchParams(search);
@@ -175,6 +178,7 @@ export function readDemoOptions(search: string): DemoOptions {
     partialAuto: params.get("auto") === "deels",
     ...(params.get("teamKnowledge") === "0" ? { teamKnowledge: false } : {}),
     ...(params.get("remotePersonalStorage") === "0" ? { remotePersonalStorage: false } : {}),
+    ...(params.get("personalConnections") === "0" ? { personalConnections: false } : {}),
   };
 }
 
@@ -183,6 +187,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     ...CAPABILITIES,
     teamKnowledge: options.teamKnowledge ?? CAPABILITIES.teamKnowledge,
     remotePersonalStorage: options.remotePersonalStorage ?? CAPABILITIES.remotePersonalStorage,
+    personalConnections: options.personalConnections ?? CAPABILITIES.personalConnections,
   };
   const { teamKnowledge } = capabilities;
   const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
@@ -201,6 +206,12 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const extras = createDemoExtras({
     empty: options.empty,
     projects: () => state.projects.map((project) => ({ id: project.id, archived: project.archivedAt !== null })),
+  });
+  const personalConnections = createDemoPersonalConnections({
+    enabled: capabilities.personalConnections,
+    empty: options.empty,
+    projects: () => state.projects.filter((project) => project.archivedAt === null),
+    wait,
   });
 
   // -------------------------------------------------------------------------
@@ -746,6 +757,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       state = createSeed(Date.now(), options);
       today.reset();
       extras.reset();
+      personalConnections.reset();
       flush();
     },
 
@@ -1405,6 +1417,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         return clone(state.audit[projectId] ?? []);
       },
     },
+
+    personalConnections,
 
     routines: {
       async list(projectId) {

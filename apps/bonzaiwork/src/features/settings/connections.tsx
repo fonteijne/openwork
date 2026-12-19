@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Info, LogIn, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
@@ -42,11 +43,21 @@ export function connectionLabel(name: string): string {
   return CATALOG.find((entry) => entry.name === name)?.label ?? KNOWN_LABELS[name] ?? humanize(name);
 }
 
+/** What a personal connection reaches, said before it is made (spec AC-2) and in the empty list. */
+export function ReachNotice(): ReactNode {
+  return (
+    <>
+      <p>{copy.settings.connections.personal.reach}</p>
+      <p className="mt-1 text-muted-foreground">{copy.settings.connections.personal.staysInProject}</p>
+    </>
+  );
+}
+
 /**
  * The service mark slot (V5): a tile with the service's initials, in the row's leading slot, until
  * the real logo assets land (seam). Never a generic icon for a company.
  */
-function ServiceMark(props: { name: string; className?: string }) {
+export function ServiceMark(props: { name: string; className?: string }) {
   const label = connectionLabel(props.name);
   const initials = label
     .split(/\s+/)
@@ -60,13 +71,88 @@ function ServiceMark(props: { name: string; className?: string }) {
   );
 }
 
-const CHIP_STATUS: Record<ConnectionStatus, ChipStatus> = { connected: "idle", disabled: "idle", needs_auth: "waiting", failed: "failed", pending: "running" };
+export const CHIP_STATUS: Record<ConnectionStatus, ChipStatus> = { connected: "idle", disabled: "idle", needs_auth: "waiting", failed: "failed", pending: "running" };
 
 /** "HubSpot verbonden · Exact Online: inloggen nodig" for the Overzicht. */
 export function connectionsSummary(connections: readonly Connection[]): string {
   const connected = connections.filter((connection) => connection.status === "connected").length;
   const attention = connections.filter((connection) => connection.status === "needs_auth" || connection.status === "failed").length;
   return connections.length ? copy.settings.connectionsSummary(connected, attention) || copy.settings.connections.status.disabled : copy.settings.none;
+}
+
+type SignInStart = (name: string, options: { signal: AbortSignal; onBrowserOpened: () => void }) => Promise<void>;
+
+/**
+ * The sign-in of a connection in the system browser, the same for a project's and a personal one: one at a time,
+ * "waiting" once the browser is open, and an error kept where it happened. `scope` is where it started (the project,
+ * or My agent): leaving it cancels a sign-in that is still waiting.
+ */
+export function useConnectionSignIn(options: { scope: string; signIn: SignInStart; refresh: () => Promise<unknown> }) {
+  const request = useRef<AbortController | null>(null);
+  const [active, setActive] = useState<{ name: string; waiting: boolean } | null>(null);
+  const [error, setError] = useState<{ scope: string; name: string; message: string } | null>(null);
+  const { scope, signIn, refresh } = options;
+  useEffect(() => () => request.current?.abort(), [scope]);
+
+  const start = async (name: string) => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setActive({ name, waiting: false });
+    setError(null);
+    try {
+      await signIn(name, {
+        signal: controller.signal,
+        onBrowserOpened: () => setActive({ name, waiting: true }),
+      });
+      await refresh();
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        const message = errorText(failure);
+        recordError(`failure: ${message}`);
+        setError({ scope, name, message });
+      }
+    } finally {
+      request.current = null;
+      setActive(null);
+    }
+  };
+  const cancel = () => {
+    request.current?.abort();
+    setActive((current) => current ? { ...current, waiting: false } : null);
+  };
+  return { active, error, start, cancel };
+}
+
+/** "Finish signing in in your browser", with a way to stop waiting: shown while a sign-in waits for the service. */
+export function SignInDialog(props: { signIn: ReturnType<typeof useConnectionSignIn> }) {
+  const { active, cancel } = props.signIn;
+  return (
+    <Dialog
+      open={active?.waiting === true}
+      onOpenChange={(open) => { if (!open) cancel(); }}
+      title={active ? copy.settings.connections.signInInBrowser(connectionLabel(active.name)) : ""}
+      footer={<Button variant="secondary" onClick={cancel}>{copy.common.cancel}</Button>}
+    >
+      {null}
+    </Dialog>
+  );
+}
+
+/** What a connection is, for people who need to know: its kind and its address or command (P3). */
+export function ConnectionDetails(props: { connection: Connection | null; onClose: () => void }) {
+  const { connection } = props;
+  return (
+    <Dialog open={connection !== null} onOpenChange={(open) => !open && props.onClose()} title={connection ? connectionLabel(connection.name) : ""}>
+      {connection ? (
+        <div className="flex flex-col">
+          <Row label={copy.settings.connections.name} value={<Chip mono>{connection.name}</Chip>} />
+          <Row label={copy.settings.connections.kind} value={connection.kind === "remote" ? copy.settings.connections.remote : copy.settings.connections.local} />
+          <Row label={connection.kind === "remote" ? copy.settings.connections.url : copy.settings.connections.command} value={<span className="break-all font-mono text-xs">{connection.target}</span>} className="[&>div:last-child]:max-w-full [&>div:last-child>div]:whitespace-normal" />
+        </div>
+      ) : null}
+    </Dialog>
+  );
 }
 
 /**
@@ -88,45 +174,18 @@ export function ConnectionsSection(props: { projectId: string }) {
   const [editing, setEditing] = useState<Connection | null>(null);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [details, setDetails] = useState<Connection | null>(null);
-  const signInRequest = useRef<AbortController | null>(null);
-  const [signIn, setSignIn] = useState<{ name: string; waiting: boolean } | null>(null);
-  const [signInError, setSignInError] = useState<{ projectId: string; name: string; message: string } | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: keys.connections(props.projectId) });
-  useEffect(() => () => signInRequest.current?.abort(), [props.projectId]);
-
-  const startSignIn = async (name: string) => {
-    if (signInRequest.current) return;
-    const controller = new AbortController();
-    signInRequest.current = controller;
-    setSignIn({ name, waiting: false });
-    setSignInError(null);
-    try {
-      await backend.config.signInConnection(props.projectId, name, {
-        signal: controller.signal,
-        onBrowserOpened: () => setSignIn({ name, waiting: true }),
-      });
-      await refresh();
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        const message = errorText(failure);
-        recordError(`failure: ${message}`);
-        setSignInError({ projectId: props.projectId, name, message });
-      }
-    } finally {
-      signInRequest.current = null;
-      setSignIn(null);
-    }
-  };
-  const cancelSignIn = () => {
-    signInRequest.current?.abort();
-    setSignIn((current) => current ? { ...current, waiting: false } : null);
-  };
+  const signIn = useConnectionSignIn({
+    scope: props.projectId,
+    signIn: (name, options) => backend.config.signInConnection(props.projectId, name, options),
+    refresh,
+  });
 
   const action = (connection: Connection) => {
     switch (connection.status) {
       case "needs_auth":
         return (
-          <Button variant="secondary" size="sm" disabled={signIn !== null} onClick={() => void startSignIn(connection.name)}>
+          <Button variant="secondary" size="sm" disabled={signIn.active !== null} onClick={() => void signIn.start(connection.name)}>
             <LogIn />
             {copy.settings.connections.signIn}
           </Button>
@@ -187,8 +246,8 @@ export function ConnectionsSection(props: { projectId: string }) {
                   {connectionLabel(connection.name)}
                 </span>
               }
-              hint={signInError?.projectId === props.projectId && signInError.name === connection.name && connection.status === "needs_auth"
-                ? <InlineError className="mt-1">{signInError.message}</InlineError>
+              hint={signIn.error?.scope === props.projectId && signIn.error.name === connection.name && connection.status === "needs_auth"
+                ? <InlineError className="mt-1">{signIn.error.message}</InlineError>
                 : undefined}
               value={
                 <StatusChip
@@ -229,25 +288,10 @@ export function ConnectionsSection(props: { projectId: string }) {
           <p className="py-3 text-sm text-muted-foreground">{copy.settings.connections.empty}</p>
         )}
       </Section>
-      <Dialog
-        open={signIn?.waiting === true}
-        onOpenChange={(open) => { if (!open) cancelSignIn(); }}
-        title={signIn ? copy.settings.connections.signInInBrowser(connectionLabel(signIn.name)) : ""}
-        footer={<Button variant="secondary" onClick={cancelSignIn}>{copy.common.cancel}</Button>}
-      >
-        {null}
-      </Dialog>
-      <ConnectionDialog open={adding} onOpenChange={setAdding} projectId={props.projectId} />
-      <ConnectionDialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} projectId={props.projectId} editing={editing} />
-      <Dialog open={details !== null} onOpenChange={(open) => !open && setDetails(null)} title={details ? connectionLabel(details.name) : ""}>
-        {details ? (
-          <div className="flex flex-col">
-            <Row label={copy.settings.connections.name} value={<Chip mono>{details.name}</Chip>} />
-            <Row label={copy.settings.connections.kind} value={details.kind === "remote" ? copy.settings.connections.remote : copy.settings.connections.local} />
-            <Row label={details.kind === "remote" ? copy.settings.connections.url : copy.settings.connections.command} value={<span className="break-all font-mono text-xs">{details.target}</span>} className="[&>div:last-child]:max-w-full [&>div:last-child>div]:whitespace-normal" />
-          </div>
-        ) : null}
-      </Dialog>
+      <SignInDialog signIn={signIn} />
+      <ConnectionDialog open={adding} onOpenChange={setAdding} scope={{ kind: "project", projectId: props.projectId }} />
+      <ConnectionDialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} scope={{ kind: "project", projectId: props.projectId }} editing={editing} />
+      <ConnectionDetails connection={details} onClose={() => setDetails(null)} />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
@@ -272,7 +316,9 @@ export function ConnectionsSection(props: { projectId: string }) {
  * Catalog first: a tile adds a known service in one go; "Andere dienst" opens the form. With
  * `editing`, the form opens straight away with what is saved; the name stays, it is the key.
  */
-function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; projectId: string; editing?: Connection | null }) {
+export type ConnectionScope = { kind: "project"; projectId: string } | { kind: "personal" };
+
+export function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; scope: ConnectionScope; editing?: Connection | null }) {
   const backend = useBackend();
   const client = useQueryClient();
   const [custom, setCustom] = useState(false);
@@ -296,9 +342,17 @@ function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) 
     setBusy(true);
     setError(null);
     try {
-      if (editing) await backend.config.updateConnection(props.projectId, editing.name, input);
-      else await backend.config.addConnection(props.projectId, { ...input, name: connectionName });
-      await client.invalidateQueries({ queryKey: keys.connections(props.projectId) });
+      const { scope } = props;
+      if (scope.kind === "personal") {
+        if (editing) await backend.personalConnections.update(editing.name, input);
+        else await backend.personalConnections.add({ ...input, name: connectionName });
+        // A personal connection is in every project: every project's list is stale.
+        await client.invalidateQueries({ queryKey: ["config"] });
+      } else {
+        if (editing) await backend.config.updateConnection(scope.projectId, editing.name, input);
+        else await backend.config.addConnection(scope.projectId, { ...input, name: connectionName });
+        await client.invalidateQueries({ queryKey: keys.connections(scope.projectId) });
+      }
       toast(editing ? copy.settings.connections.updated : copy.settings.connections.added);
       props.onOpenChange(false);
     } catch (failure) {
@@ -332,6 +386,12 @@ function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) 
       }
     >
       <div className="flex flex-col gap-4">
+        {/* Before anything is chosen or typed: how far this reaches and where it is turned off (P9, AC-2). */}
+        {props.scope.kind === "personal" ? (
+          <div className="rounded-2xl bg-muted/70 p-4 text-sm text-foreground" data-testid="personal-connection-reach">
+            {editing ? copy.settings.connections.personal.editReach : <ReachNotice />}
+          </div>
+        ) : null}
         {!custom ? (
           <div role="group" aria-label={copy.settings.connections.catalog} className="flex flex-col">
             {CATALOG.map((entry) => (

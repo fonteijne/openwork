@@ -32,6 +32,8 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
   const instructions = useQuery({ queryKey: keys.instructions(project.id), queryFn: () => backend.config.instructions(project.id), enabled: group !== "agent" });
   const methods = useMethods(group === "agent" ? null : project.id, "project");
   const connections = useQuery({ queryKey: keys.connections(project.id), queryFn: () => backend.config.connections(project.id), enabled: group !== "toegang" });
+  // The personal connections count too: a project with only those is not a project with none (spec OV-6).
+  const personalConnections = useQuery({ queryKey: keys.personalConnections(project.id), queryFn: () => backend.personalConnections.list(project.id), enabled: backend.capabilities.personalConnections && group !== "toegang" });
   const runMode = useQuery({ queryKey: keys.runMode(project.id), queryFn: () => backend.config.runMode(project.id), enabled: group !== "toegang" });
   const usage = useUsage(project.id);
 
@@ -61,8 +63,8 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
             />
             <OverviewRow
               label={copy.settings.overviewRows.connections}
-              value={connections.data ? connectionsSummary(connections.data) : "…"}
-              attention={connections.data?.some((connection) => connection.status === "needs_auth" || connection.status === "failed")}
+              value={connections.data ? connectionsSummary([...connections.data, ...(personalConnections.data ?? [])]) : "…"}
+              attention={[...(connections.data ?? []), ...(personalConnections.data ?? [])].some((connection) => connection.status === "needs_auth" || connection.status === "failed")}
               href={link("toegang")}
               openLabel={open("toegang")}
             />

@@ -216,6 +216,7 @@ export function isAuthorEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+$/.test(value);
 }
 
+export { isPersonalConnectionName, PERSONAL_CONNECTION_NAME_PATTERN, PERSONAL_CONNECTION_PREFIX, personalConnectionEngineName, personalConnectionNameOf } from "./personal-connections.ts";
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";

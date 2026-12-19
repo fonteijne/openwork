@@ -85,6 +85,11 @@ export type Capabilities = {
   links: "server" | "device" | false;
   /** The BonzaiWork-onderdelen (brein-harnas-plan): the app's skills, commands and the agent "Agent" in every project, own skills in Mijn agent. */
   harness: boolean;
+  /**
+   * Connections managed once in My agent and on in every project unless a project turns one off
+   * (docs/bonzaiwork/specs/personal-connections). Off: connections stay per project.
+   */
+  personalConnections: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -428,7 +433,8 @@ export type Connection = {
   enabled: boolean;
   status: ConnectionStatus;
   error: string | null;
-  scope: "project" | "global";
+  /** "personal": managed in My agent and on in every project unless that project turned it off. */
+  scope: "project" | "global" | "personal";
 };
 /** Where a connection points: an address for an online service, a command line for a local program. */
 export type ConnectionTarget = { kind: "remote"; url: string } | { kind: "local"; command: string };
@@ -913,6 +919,27 @@ export interface Backend {
     /** Text content for a preview; `content` is null for binary or very large files. */
     readFile(projectId: string, path: string, chatId: string | null): Promise<FileContent>;
     audit(projectId: string): Promise<AuditEntry[]>;
+  };
+
+  /**
+   * Personal connections (docs/bonzaiwork/specs/personal-connections): managed once in My agent, on in every
+   * project unless that project turned one off. Every method throws "unsupported" without
+   * `capabilities.personalConnections`.
+   */
+  personalConnections: {
+    /** All personal connections as one project sees them: `enabled` is that project's switch, `status` its engine's. */
+    list(projectId: string): Promise<Connection[]>;
+    add(input: NewConnectionInput): Promise<void>;
+    /** Points a personal connection elsewhere for every project; its name and each project's switch stay. */
+    update(name: string, input: ConnectionTarget): Promise<void>;
+    /** Removes it from every project, with each project's switch for it. */
+    remove(name: string): Promise<void>;
+    /** Starts a connection that failed again. */
+    reconnect(name: string): Promise<void>;
+    /** One project's switch. Off removes the tools from that project's chats by their next turn; it signs nobody out. */
+    setEnabled(projectId: string, name: string, enabled: boolean): Promise<void>;
+    /** The one sign-in, started from My agent's project (`projectId`): it counts for every project. */
+    signIn(projectId: string, name: string, options: { signal: AbortSignal; onBrowserOpened: () => void }): Promise<void>;
   };
 
   routines: {

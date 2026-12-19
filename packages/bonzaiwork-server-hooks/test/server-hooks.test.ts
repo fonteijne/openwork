@@ -51,3 +51,44 @@ test("engine v2 gets BonzaiWork's own history database, never OpenCode's shared 
   // Headless (no Electron entry): under ~/.bonzaiwork, like the brains and routines state.
   expect(engineHistoryDatabase({ HOME: "/home/someone" })).toBe(join("/home/someone", ".bonzaiwork", "opencode", "opencode.db"));
 });
+
+test("personal connections are off by default and only the operator lock turns them on", async () => {
+  const state = mkdtempSync(join(tmpdir(), "bonzaiwork-connections-flag-"));
+  const litellm: ServerHooksOptions = { settings: { litellmBaseUrl: "https://litellm.example.invalid", defaultModel: null, keyMode: "user", preferredModels: [] } };
+  try {
+    for (const { environment, expected } of [
+      { environment: {}, expected: false },
+      { environment: { DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS: "true" }, expected: true },
+      { environment: { DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS: "false" }, expected: false },
+      { environment: { DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS: "typo" }, expected: false },
+      // The team and remote switches are separate: they never turn connections on.
+      { environment: { DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE: "true", DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE: "true" }, expected: false },
+    ]) {
+      const hooks = createCombinedHooks({ environment: { ...environment, BONZAIWORK_STATE_DIR: state }, litellm });
+      const capabilities = hooks.routes.find((route) => route.method === "GET" && route.path === "/bonzaiwork/connections/capabilities");
+      expect(capabilities?.auth).toBe("client");
+      expect(await (await capabilities?.handle(new Request("http://local/bonzaiwork/connections/capabilities"), {}))?.json()).toEqual({ personalConnections: expected });
+      // Off means no entry for any folder, whatever is stored.
+      expect(await hooks.engineMcp({ workspaceId: "ws_a", directory: join(state, "a") })).toEqual({});
+    }
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("with the switch on the combined hooks give a folder its personal connections and register no route twice", async () => {
+  const state = mkdtempSync(join(tmpdir(), "bonzaiwork-connections-on-"));
+  try {
+    const hooks = createCombinedHooks({
+      environment: { DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS: "true", BONZAIWORK_STATE_DIR: state },
+      litellm: { settings: { litellmBaseUrl: "https://litellm.example.invalid", defaultModel: null, keyMode: "user", preferredModels: [] } },
+    });
+    const add = hooks.routes.find((route) => route.method === "POST" && route.path === "/bonzaiwork/connections");
+    expect(add?.auth).toBe("host-token");
+    expect(typeof hooks.engineMcp).toBe("function");
+    const unique = new Set(hooks.routes.map((route) => `${route.method} ${route.path}`));
+    expect(unique.size).toBe(hooks.routes.length);
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
