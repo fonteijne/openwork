@@ -522,6 +522,56 @@ test("host: a turn is activity of the workspace of its conversation's home, once
   }
 });
 
+test("host: a conversation that runs in the root of My agent for a project belongs to the project: its turns, its key and what runs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-placed-"));
+  const personal = join(root, "Mijn agent");
+  const alfa = join(personal, "10 Projects", "Alfa");
+  const beta = join(personal, "10 Projects", "Beta");
+  for (const folder of [alfa, beta]) await mkdir(folder, { recursive: true });
+  // Both projects' chats run in the root; the folder the engine names is the same for all of them.
+  const engine = await fakeEngine(new Map<string, FakeSession>([
+    ["ses_alfa", { directory: personal }],
+    ["ses_beta", { directory: personal }],
+    ["ses_agent", { directory: personal }],
+    ["ses_forgotten", { directory: personal }],
+  ]));
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_personal", path: personal }, { id: "ws_alfa", path: alfa }, { id: "ws_beta", path: beta }]);
+  const events: string[] = [];
+  try {
+    // The server recorded the home when it made the chats, before the engine did (server.ts, placement).
+    const homes = createV2SessionHomes(config, async () => { throw new Error("not read"); });
+    await homes.created("ses_alfa", alfa);
+    await homes.created("ses_beta", beta);
+    await homes.created("ses_agent", personal);
+    const host = await startHost(config, engine.url);
+    const stop = host.onSessionActivity((activity) => events.push(`${activity.workspaceId}:${activity.sessionId}:${activity.state}`));
+    for (const id of ["ws_personal", "ws_alfa", "ws_beta"]) assert.equal(await host.followSessions(id), true);
+    // The key of a chat follows this answer (litellm: workspaceForSession), never the folder it runs in.
+    assert.equal(await host.workspaceForSession("ses_alfa"), "ws_alfa");
+    assert.equal(await host.workspaceForSession("ses_beta"), "ws_beta");
+    assert.equal(await host.workspaceForSession("ses_agent"), "ws_personal");
+    for (const session of ["ses_alfa", "ses_beta"]) {
+      engine.broadcast("session.execution.started", session);
+      engine.running.add(session);
+    }
+    await until(() => events.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(events.sort(), ["ws_alfa:ses_alfa:running", "ws_beta:ses_beta:running"]);
+    // What runs is the project's, not My agent's, although everything runs in My agent's folder.
+    assert.deepEqual(await host.runningSessions("ws_alfa"), ["ses_alfa"]);
+    assert.deepEqual(await host.runningSessions("ws_beta"), ["ses_beta"]);
+    assert.deepEqual(await host.runningSessions("ws_personal"), []);
+    // Known limit (spec BG-4): a chat in the root whose home was never recorded is My agent's, as its folder says.
+    assert.equal(await host.workspaceForSession("ses_forgotten"), "ws_personal");
+    stop();
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("host: a workspace whose folder is missing at first matches its conversations once the folder is there", async () => {
   const root = await mkdtemp(join(tmpdir(), "downstream-missing-"));
   const drive = join(root, "schijf");

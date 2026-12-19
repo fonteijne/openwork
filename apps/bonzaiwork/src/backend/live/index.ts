@@ -46,7 +46,7 @@ import { resolveDefaultFolder } from "./default-folder";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
 import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
-import { encodePrompt, type PromptAttachment } from "./prompt";
+import { attachmentToolPath, encodePrompt, INBOX_FOLDER, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
 import { isReasoningEffort, personalConnectionEngineName, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
@@ -952,11 +952,13 @@ export async function createLiveBackend(): Promise<Backend> {
         if (!capabilities.teamKnowledge && isShareInput(input)) throw knowledgeUnavailable();
         const engineTarget = await target(projectId);
         const attachments: PromptAttachment[] = [];
+        // A chat that runs in the root of My agent reads its files from there: the path in the note starts at that folder.
+        const runsIn = input.attachments.length ? (await engine.getSession(engineTarget, chatId).catch(() => null))?.runsIn ?? null : null;
         for (const attachment of input.attachments) {
           const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
           const inboxPath = await uploadToInbox(projectId, attachment.file, `chat-attachments/${chatId}/${unique}-${attachment.name}`);
-          const workspacePath = `.opencode/openwork/inbox/${inboxPath}`;
-          attachments.push({ filename: attachment.name, workspacePath, url: `file://${engineTarget.directory.replace(/\\/g, "/")}/${workspacePath}`, bytes: attachment.size });
+          const inProject = `${INBOX_FOLDER}/${inboxPath}`;
+          attachments.push({ filename: attachment.name, workspacePath: attachmentToolPath(inboxPath, engineTarget.directory, runsIn), url: `file://${engineTarget.directory.replace(/\\/g, "/")}/${inProject}`, bytes: attachment.size });
         }
         // Prepare local context even with both remote capabilities off. Unlike a sync failure,
         // stale managed team context must stop the turn before the engine receives the prompt.

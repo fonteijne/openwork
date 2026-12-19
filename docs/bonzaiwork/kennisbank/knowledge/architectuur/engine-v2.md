@@ -16,7 +16,10 @@ sources:
   - id: connecties
     resource: ../../../specs/personal-connections/spec.md
     title: "Personal connections: specification"
-generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-19T15:06:59.930Z}
 status: draft
 ---
 # Engine v2
@@ -55,14 +58,26 @@ server zelf registreert, gebruikt het model standaard via één scripthulpmiddel
 de instructies van een chat die al open was, kunnen de naam daarna nog noemen. Een regel per chat die één hulpmiddel
 weigert (`PATCH /api/session/{id}`) werkt ook. Gemeten op OpenCode 2.2.6 met synthetische diensten.[^connecties]
 Wat dat voor persoonlijke connecties betekent: [Persoonlijke connecties](persoonlijke-connecties.md).
+## Waar een chat draait en van wie hij is
+
+De engine kent per chat een uitvoermap (`location.directory`). De server legt daarnaast het **thuis** vast
+(`opencode_v2_session_homes`) en laat de proxy het als `openworkHomeDirectory` tonen. Lijst, gebeurtenissen en key volgen het
+thuis, want de lijst en de eventstroom van de engine zijn niet per map. Meestal zijn thuis en uitvoermap dezelfde map; ze
+verschillen voor een chat die naar een worktree verhuisde en, met de vlag `bonzaiworkRootChats` (uit; een voorstel), voor een
+chat die voor een project in de root van My agent draait. Wat de engine daar doet is gemeten op 2.2.6 met
+`scripts/bonzaiwork/spikes/brains/root-first-probe.mjs` (§2 van het plan): een pad binnen de uitvoermap meldt hij relatief, zodat
+absolute padregels niet meer raken (daarom is een chat in de root open voor lezen en schrijven; de harde regels van de server
+blijven); een eventstroom herhaalt `session.created` niet.[^rootplan]
 
 ## Besluiten
 
 - [Alleen de v2-engine](../besluiten/platform/alleen-engine-v2.md)
 - [Eigen database voor de v2-geschiedenis](../besluiten/platform/eigen-v2-geschiedenis.md)
 - [Uitzetten haalt de connectie uit de engine van dat project](../besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md)
+- [De grenzen van een chat in de root](../besluiten/breinen/grenzen-van-een-chat-in-de-root.md) (voorstel)
 
 [^connecties]: Specification van personal-connections, §7 (M-1 tot M-7) en §8 (BG-8).
 [^contract]: Frontend-contract §3.
 [^readme]: README, "Afwijkingen" punten 4 en 5, "Bevindingen", "Eigen chatgeschiedenis".
 [^patches]: PATCHES.md, rij `engine-v2-preview.ts`.
+[^rootplan]: Plan van projectchats in de root, §2 (de gemeten feiten).
