@@ -11,6 +11,8 @@
 * **Creation**: [Eerst een spec en een plan met genummerde acceptatiegevallen, dan bouwen](besluiten/platform/eerst-spec-en-plan-dan-bouwen.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Persoonlijke connecties hebben een eigen opslag en een eigen naam in de engine](besluiten/platform/persoonlijke-connecties-eigen-opslag-en-naam.md) - sessie op t3/central-personal-connections-toggle
 * **Creation**: [Uitzetten haalt de connectie uit de engine van dat project](besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md) - sessie op t3/central-personal-connections-toggle
+* **Update**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/7c6940b9
+* **Creation**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/7c6940b9
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-design-system
 * **Update**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/bonzai-design-system
 * **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op claude/bonzai-design-system

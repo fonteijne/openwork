@@ -64,6 +64,32 @@ Optional: `pnpm hooks:install` enables source validation before commits. It
 refuses unstaged/untracked contract inputs and never stages generated outputs.
 Hooks never commit, push, or change CI/Warden policy; CI remains authoritative.
 
+## BonzaiWork: spec-driven development
+
+For every BonzaiWork bug fix or feature, follow this order in the implementation
+worktree:
+
+1. **Spec first.** Before changing product code, update the existing product spec
+   or create `docs/bonzaiwork/specs/<topic>/spec.md` if none covers the behavior.
+   State the user problem, intended behavior, and observable acceptance criteria,
+   including what must stay unchanged. Distinguish proposed from shipped behavior
+   and resolve open product decisions before implementing the affected behavior.
+2. **Plan.** Write or update the adjacent `plan.md` with the implementation
+   approach, how each criterion will be verified, and rollout and rollback when
+   applicable. Follow the [team knowledge spec and plan](docs/bonzaiwork/specs/teamkennis/)
+   for the distinction between what and how.
+3. **Implement and verify.** Add or extend runnable tests for the acceptance
+   criteria. For a bug, reproduce the reported failure before the fix when
+   possible and keep a regression test. Use
+   [write-a-spec](.opencode/skills/write-a-spec/SKILL.md) to choose the test layer
+   and [run-tests](.opencode/skills/run-tests/SKILL.md) to verify on the relevant
+   surface.
+
+Keep the spec, plan, code, and tests in the same PR. Link the test evidence and
+report failed, skipped, or blocked criteria. If the implementation cannot meet
+an agreed criterion, raise it for a decision rather than changing the spec to
+match the code.
+
 ## Coding
 
 * pnpm only, never npm/yarn. TypeScript: never `any`, typecasts, or `as` unless
