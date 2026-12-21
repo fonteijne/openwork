@@ -67,7 +67,7 @@ describe("the flag", () => {
     const fake = fakeHost(Object.entries(folders).map(([id, path]) => ({ id, path })));
     await hooks.start(fake.host);
     const capabilities = await hooks.routes.find((route) => route.path.endsWith("/capabilities"))?.handle(new Request("http://local"), {});
-    expect(await capabilities?.json()).toEqual({ personalConnections: false });
+    expect(await capabilities?.json()).toEqual({ personalConnections: false, suggestions: [] });
     for (const route of hooks.routes.filter((entry) => !entry.path.endsWith("/capabilities"))) {
       const response = await route.handle(new Request("http://local", { method: route.method, body: "{}" }), { name: "notion", workspaceId: "ws_a" });
       expect(response.status).toBe(404);
@@ -86,7 +86,40 @@ describe("the flag", () => {
 
   test("on: capabilities say so", async () => {
     const { call } = await started();
-    expect((await call("GET", "/bonzaiwork/connections/capabilities")).body).toEqual({ personalConnections: true });
+    expect((await call("GET", "/bonzaiwork/connections/capabilities")).body).toEqual({ personalConnections: true, suggestions: [] });
+  });
+});
+
+describe("the connections a build suggests", () => {
+  const SUGGESTED = [
+    { name: "tickets", label: "Tickets", url: "https://mcp.example.test/tickets/mcp" },
+    { name: "wiki", label: "Wiki", url: "https://mcp.example.test/wiki/mcp" },
+  ];
+  const capabilitiesOf = async (hooks: ConnectionsHooks) => (await hooks.routes.find((route) => route.path.endsWith("/capabilities"))?.handle(new Request("http://local"), {}))?.json();
+
+  test("come with the capabilities, in order, with the flag on or off", async () => {
+    const environment = { BONZAIWORK_SUGGESTED_CONNECTIONS: JSON.stringify(SUGGESTED) };
+    for (const enabled of [true, false]) {
+      const hooks = createConnectionsHooks({ enabled, stateDirectory: join(root, "state"), environment });
+      expect(await capabilitiesOf(hooks)).toEqual({ personalConnections: enabled, suggestions: SUGGESTED });
+    }
+  });
+
+  test("an unusable entry is dropped, and only the count reaches the log", async () => {
+    const environment = { BONZAIWORK_SUGGESTED_CONNECTIONS: JSON.stringify([SUGGESTED[0], { name: "Bad Name", label: "Bad", url: "https://private.example.test/very-secret-path" }]) };
+    const hooks = createConnectionsHooks({ enabled: false, stateDirectory: join(root, "state"), environment });
+    const fake = fakeHost([]);
+    await hooks.start(fake.host);
+    expect((await capabilitiesOf(hooks)).suggestions).toEqual([SUGGESTED[0]]);
+    expect(fake.logs.join("\n")).toContain('"ignored":1');
+    expect(fake.logs.join("\n")).not.toContain("very-secret-path");
+  });
+
+  test("a suggestion is not a personal connection until it is added: nothing is stored or registered", async () => {
+    const environment = { BONZAIWORK_SUGGESTED_CONNECTIONS: JSON.stringify(SUGGESTED) };
+    const hooks = createConnectionsHooks({ enabled: true, stateDirectory: join(root, "state"), environment });
+    await hooks.start(fakeHost(Object.entries(folders).map(([id, path]) => ({ id, path }))).host);
+    expect(await engine(hooks, "ws_a")).toEqual({});
   });
 });
 

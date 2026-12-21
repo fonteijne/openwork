@@ -39,6 +39,8 @@ const KEY_C = "sk-e2e-connections-c-33333333";
 const OWNER = "e2e-owner-token";
 const HOST = "e2e-host-token";
 const QUERY_SECRET = "synthetic-query-secret";
+/** In an entry of the build's suggestions that is not usable: it must be dropped without a trace in the log. */
+const SUGGESTION_SECRET = "synthetic-suggestion-secret";
 
 // JSON readers without casts (AGENTS.md: no `as`).
 const record = (value: unknown): Record<string, unknown> =>
@@ -165,6 +167,11 @@ async function main() {
         BONZAIWORK_KEY_MODE: "workspace",
         BONZAIWORK_STATE_DIR: stateDirectory,
         DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS: flag,
+        // What a build bakes in: one usable suggestion, and one that is not (a name the app would refuse).
+        BONZAIWORK_SUGGESTED_CONNECTIONS: JSON.stringify([
+          { name: "suggested", label: "Suggested", url: signedIn.url },
+          { name: "Bad Name", label: "Bad", url: `https://private.example.test/${SUGGESTION_SECRET}` },
+        ]),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -286,6 +293,8 @@ async function main() {
     }, 180_000);
 
     check("capabilities say personal connections are on", (await central(run, "GET", "/capabilities", undefined, false)).body.personalConnections === true);
+    const suggestions = (await central(run, "GET", "/capabilities", undefined, false)).body.suggestions;
+    check("and carry the build's usable suggestion, not the unusable one", JSON.stringify(suggestions) === JSON.stringify([{ name: "suggested", label: "Suggested", url: signedIn.url }]));
     check("a change needs the host token", (await central(run, "POST", "", { name: "svc", kind: "remote", url: signedIn.url }, false)).status === 401);
 
     // AC-1: add once, sign in once.
@@ -385,7 +394,9 @@ async function main() {
       const response = await fetch(`${engineOf(run, A)}/provider`, { headers: auth });
       return response.ok && list(record(await response.json()).data).some((item) => text(record(item).id) === "litellm") ? true : null;
     }, 180_000);
-    check("with the switch off the capabilities say so", (await central(run, "GET", "/capabilities", undefined, false)).body.personalConnections === false);
+    const capabilitiesOff = (await central(run, "GET", "/capabilities", undefined, false)).body;
+    check("with the switch off the capabilities say so", capabilitiesOff.personalConnections === false);
+    check("and still carry the build's suggestion: it is the list of any Add connection", JSON.stringify(capabilitiesOff.suggestions) === JSON.stringify([{ name: "suggested", label: "Suggested", url: signedIn.url }]));
     check("and every other route says the feature is off", (await central(run, "GET", "", undefined, false)).status === 404 && (await central(run, "POST", "", { name: "x", kind: "remote", url: open.url })).status === 404 && (await central(run, "PUT", "/projects/" + A + "/svc", { enabled: true })).status === 404);
     const offStatuses = await Promise.all([A, B, C].map((id) => statuses(run, id)));
     check("no personal connection is registered in any project, though the store still holds them", await waitStatus(run, B, "svc", "connected") && offStatuses.every((entry) => !Object.keys(entry).some((name) => name.startsWith("my_"))) && (await stat(storePath)).isFile());
@@ -437,7 +448,7 @@ async function main() {
       }
       if (info.size > 50 * 1024 * 1024) return;
       const content = await readFile(path, "latin1");
-      for (const secret of includeQuery ? [...secrets, QUERY_SECRET] : secrets) if (content.includes(secret)) leaks.push(`${path}: ${secret.slice(0, 14)}…`);
+      for (const secret of includeQuery ? [...secrets, QUERY_SECRET, SUGGESTION_SECRET] : secrets) if (content.includes(secret)) leaks.push(`${path}: ${secret.slice(0, 14)}…`);
     }
     await scan(logPath, true);
     await scan(storePath, false);

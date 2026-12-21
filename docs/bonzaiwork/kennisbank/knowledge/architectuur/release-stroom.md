@@ -7,7 +7,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-19T07:57:34.557Z}
 status: draft
 ---
 # Releasestroom
@@ -49,9 +49,17 @@ De eerste BonzaiWork-installer bevat geen updatefeed en zet ook de updater van d
 Installeren en vervangen gaat handmatig. Teamkennis staat standaard uit en My agent bewaart zijn geschiedenis op het apparaat.
 Zie [Eerste release alleen persoonlijk](../besluiten/platform/eerste-release-persoonlijk.md).
 
+## De bouwinstellingen
+
+Wat een build inbakt (de LiteLLM-URL, de voorgestelde connecties, later het updatetoken) staat in één bestand buiten de repo,
+`~/.config/bonzaiwork/build.env`, of in de omgeving van die ene build. `package.mjs` en `build-electron-entry.mjs` lezen het.
+De CI heeft geen bestand en zet alleen de stand-in LiteLLM voor de smoketest. Zie
+[Bouwinstellingen staan in één bestand buiten de repo](../besluiten/platform/bouwinstellingen-in-een-bestand.md).
+
 ## Besluiten
 
 - [Upstream-releases mergen, niet dev](../besluiten/platform/releases-mergen.md)
 - [Upstream-workflows staan uit](../besluiten/platform/upstream-workflows-uit.md)
+- [Bouwinstellingen staan in één bestand buiten de repo](../besluiten/platform/bouwinstellingen-in-een-bestand.md)
 
 [^readme]: README, "CI", "Branches", "Promoveren naar main" en "Upstream automatisch syncen".

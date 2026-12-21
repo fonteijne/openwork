@@ -3,12 +3,14 @@
  * runtime modules), then our UI and entry, then electron-builder with
  * apps/desktop/electron-builder.bonzaiwork.mjs, with the git brains use
  * (scripts/bonzaiwork/fetch-git.mjs). Extra arguments go to
- * electron-builder (e.g. `--dir`, `--linux`, `--mac`).
+ * electron-builder (e.g. `--dir`, `--linux`, `--mac`). The settings the build bakes in come from the
+ * environment or from the build settings file outside the repository (build-env.mjs).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyBuildEnv } from "./build-env.mjs";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(appRoot, "../..");
@@ -21,8 +23,9 @@ function run(command, args, cwd, env = {}) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+applyBuildEnv();
 if (!process.env.BONZAIWORK_LITELLM_BASE_URL?.trim()) {
-  console.error("BONZAIWORK_LITELLM_BASE_URL is required: it is baked into the build.");
+  console.error("BONZAIWORK_LITELLM_BASE_URL is required: it is baked into the build. Set it in the environment or in the build settings file (apps/bonzaiwork/build.env.example shows it).");
   process.exit(1);
 }
 run(process.execPath, [resolve(desktopRoot, "scripts/electron-build.mjs"), ...(process.argv.includes("--server-built") ? ["--server-built"] : [])], desktopRoot);

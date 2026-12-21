@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { isPersonalConnectionName, personalConnectionEngineName } from "@bonzaiwork/policy";
 
 import { ConnectionsStore, isWorkspaceId, StoreUnreadableError, type StoredConnection } from "./store.ts";
+import { readSuggestions, SUGGESTED_CONNECTIONS_ENV } from "./suggestions.ts";
 import { readName, readTarget } from "./validate.ts";
 
 /**
@@ -16,6 +17,9 @@ import { readName, readTarget } from "./validate.ts";
  *   nor runs it. That, not the app, is what the switch is.
  * - routes: add, edit, remove, reconnect, and a project's switch. Changes are made with the host token.
  * - the flag: without it nothing is returned, so nothing is registered anywhere.
+ *
+ * The capabilities also carry the connections the build suggests (suggestions.ts), with or without the flag: they
+ * are the build's list for any "Add connection", not a personal connection.
  */
 
 export type ConnectionsRoute = {
@@ -81,6 +85,7 @@ async function canonical(path: string): Promise<string> {
 export function createConnectionsHooks(options: ConnectionsOptions = {}): ConnectionsHooks {
   const enabled = options.enabled === true;
   const environment = options.environment ?? process.env;
+  const { suggestions, problems: suggestionProblems } = readSuggestions(environment[SUGGESTED_CONNECTIONS_ENV]);
   const stateDirectory = options.stateDirectory ?? (environment.BONZAIWORK_STATE_DIR?.trim() || join(homedir(), ".bonzaiwork"));
   const store = new ConnectionsStore(join(stateDirectory, "personal-connections.json"));
   const now = options.now ?? Date.now;
@@ -145,7 +150,7 @@ export function createConnectionsHooks(options: ConnectionsOptions = {}): Connec
   const routes: ConnectionsRoute[] = [
     {
       method: "GET", path: "/bonzaiwork/connections/capabilities", auth: "client",
-      handle: async () => json({ personalConnections: enabled }),
+      handle: async () => json({ personalConnections: enabled, suggestions }),
     },
     {
       method: "GET", path: "/bonzaiwork/connections", auth: "client",
@@ -285,6 +290,8 @@ export function createConnectionsHooks(options: ConnectionsOptions = {}): Connec
     },
     async start(next) {
       host = next;
+      // The count only: what the setting holds is a service address.
+      if (suggestionProblems.length) next.log("warn", "Suggested connections: some entries were ignored", { ignored: suggestionProblems.length });
       if (!enabled) return;
       await ready;
       next.log(store.unreadable ? "error" : "info", store.unreadable ? "Personal connections: the file cannot be read; none are registered" : `Personal connections: ${store.snapshot().connections.size} stored`);

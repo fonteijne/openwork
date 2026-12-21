@@ -22,7 +22,7 @@ export function readName(value: unknown): Valid<string> | Invalid {
   return typeof value === "string" && isPersonalConnectionName(value) ? { ok: true, value } : invalid("Use lowercase letters, digits and hyphens for the name.");
 }
 
-function readAddress(value: unknown): Valid<string> | Invalid {
+export function readAddress(value: unknown): Valid<string> | Invalid {
   if (typeof value !== "string" || value !== value.trim() || !value || value.length > ADDRESS_MAX || CONTROL.test(value) || /\s/u.test(value)) return invalid("The address must be a single web address.");
   if (!/^https?:\/\//iu.test(value)) return invalid("The address must start with http:// or https://.");
   let parsed: URL;

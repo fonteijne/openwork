@@ -1,8 +1,9 @@
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PERSONAL_CONNECTION_PREFIX, personalConnectionNameOf, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import type { Message, MessagePart, ToolPart } from "~/backend/types";
 import { copy } from "~/copy";
 import { pick } from "~/lib/pick";
+import { suggestedServiceLabel } from "~/lib/service-labels";
 
 /**
  * Tool activity in plain Dutch (DESIGN.md C3, C4): sentence first, past tense
@@ -113,7 +114,9 @@ function truncate(text: string, max = 64): string {
   return single.length > max ? `${single.slice(0, max - 1)}…` : single;
 }
 
-function serviceName(id: string): string {
+function serviceName(engineName: string): string {
+  // A personal connection is `my_<name>` in the engine; people know it by the name they gave it.
+  const id = personalConnectionNameOf(engineName) ?? engineName;
   const known: Record<string, string> = {
     github: "GitHub",
     gitlab: "GitLab",
@@ -139,7 +142,7 @@ function serviceName(id: string): string {
     teams: "Teams",
     sharepoint: "SharePoint",
   };
-  return known[id.toLowerCase()] ?? id.charAt(0).toUpperCase() + id.slice(1);
+  return suggestedServiceLabel(id) ?? known[id.toLowerCase()] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 /** A call like `tools.ms365.list_events(` or `tools["ms365"]["list-calendar-events"](`. */
@@ -283,7 +286,8 @@ export function describeTool(part: ToolPart): ToolLabel {
       return { kind: "skill", verb: tense(t.skill), object: name ?? "", code: false, service: null };
     }
     default: {
-      const separator = part.tool.indexOf("_");
+      // `my_<name>_<tool>`: the service is the personal connection's name, so the first underscore is not its end.
+      const separator = part.tool.indexOf("_", part.tool.startsWith(PERSONAL_CONNECTION_PREFIX) ? PERSONAL_CONNECTION_PREFIX.length : 0);
       if (separator > 0) {
         const service = serviceName(part.tool.slice(0, separator));
         const action = part.tool.slice(separator + 1).replace(/[_-]+/g, " ");

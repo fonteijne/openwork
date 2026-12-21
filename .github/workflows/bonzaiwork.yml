@@ -119,6 +119,7 @@ jobs:
           pnpm --filter @bonzaiwork/feedback test
           pnpm --filter @bonzaiwork/connections test
           pnpm --filter @bonzaiwork/app test
+          node --test apps/bonzaiwork/scripts/*.test.mjs
           cd apps/server && bun test --conditions=development test/downstream-hooks.test.ts test/downstream-engine-mcp.test.ts test/opencode-v2-session-placement.test.ts
 
       - name: Engine end-to-end (LiteLLM-only, per-workspace keys, no key leaks)
