@@ -50,3 +50,28 @@ describe("folderOf", () => {
     expect(folderOf("Plan.md")).toBe("");
   });
 });
+
+describe("a chat that runs in the root of My agent", () => {
+  const PROJECT = "/Users/sam/My agent/10 Projects/Alpha";
+
+  it("names the project's files from the root: those paths are the project's files", () => {
+    expect(projectRelativePath("10 Projects/Alpha/Resources/Meetings/2026-12-18 Weekly.md", PROJECT)).toBe("Resources/Meetings/2026-12-18 Weekly.md");
+    expect(projectRelativePath("./10 Projects/Alpha/Alpha.md", PROJECT)).toBe("Alpha.md");
+    expect(markdownLinkTarget("10%20Projects/Alpha/Resources/Notes/Plan.md", PROJECT)).toBe("Resources/Notes/Plan.md");
+  });
+
+  it("does not take another project's or a root-level path for this project's file", () => {
+    // The old reading stays: a relative path is relative to the project, so this is a (missing) folder in Alpha.
+    expect(projectRelativePath("10 Projects/Beta/Beta.md", PROJECT)).toBe("10 Projects/Beta/Beta.md");
+    expect(projectRelativePath("HARNESS/vault/capture.md", PROJECT)).toBe("HARNESS/vault/capture.md");
+    // A folder with the project's name is not the project: the whole prefix has to match.
+    expect(projectRelativePath("10 Projects/Alpha2/x.md", PROJECT)).toBe("10 Projects/Alpha2/x.md");
+  });
+
+  it("changes nothing for a project that is not in the projects folder, or for links inside a document", () => {
+    expect(projectRelativePath("10 Projects/Alpha/x.md", "/Users/sam/Brain")).toBe("10 Projects/Alpha/x.md");
+    expect(projectRelativePath("10 Projects/Alpha/x.md", PROJECT, "Notes")).toBe("Notes/10 Projects/Alpha/x.md");
+    expect(projectRelativePath("Notes/Plan.md", PROJECT)).toBe("Notes/Plan.md");
+    expect(projectRelativePath("/Users/sam/My agent/10 Projects/Alpha/Notes/Plan.md", PROJECT)).toBe("Notes/Plan.md");
+  });
+});

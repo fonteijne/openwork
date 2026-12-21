@@ -16,6 +16,7 @@ import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, folderContains, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
+import { projectContext, projectFolderIn, rootPlacement, type RootPlacement } from "./project-root.ts";
 import { checkProblemMessage, fetchProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
@@ -143,6 +144,11 @@ export type BrainsHooksOptions = {
   remotePersonalStorage?: boolean;
   /** The home folder the engine stops at (`engineFindsPersonal`); the laptop's own by default. */
   homeDirectory?: string;
+  /**
+   * New chats in a project run in the root of My agent, with the project's hub as context (docs/bonzaiwork/specs/project-chat-root/).
+   * Off by default; never with team knowledge.
+   */
+  projectRootChats?: boolean;
 };
 
 /**
@@ -233,6 +239,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const platform = options.platform ?? process.platform;
   const teamKnowledge = options.teamKnowledge ?? true;
   const remotePersonalStorage = options.remotePersonalStorage ?? true;
+  const projectRootChats = (options.projectRootChats ?? false) && !teamKnowledge;
   const stateDirectory = options.stateDirectory ?? (environment.BONZAIWORK_STATE_DIR?.trim() || join(homedir(), ".bonzaiwork"));
   const gitDirectory = options.gitDirectory ?? (environment.BONZAIWORK_GIT_DIRECTORY?.trim() || undefined);
   // The two BONZAIWORK_TEST_* variables exist for e2e/brains.e2e.ts; a packaged build never sets them.
@@ -1676,6 +1683,27 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     assertWorkspaceContext,
     enginePolicies,
     enginePermissions: () => teamKnowledge ? ENGINE_PERMISSIONS : PERSONAL_ENGINE_PERMISSIONS,
+    /**
+     * Where a new chat in this project runs (project-root.ts): the root of My agent. Null for everything else, and
+     * always null while the flag is off.
+     */
+    sessionPlacement: async (workspace: { id: string; path: string }): Promise<RootPlacement | null> => {
+      if (!projectRootChats) return null;
+      return rootPlacement({ root: personal()?.snapshot.path ?? null, workspacePath: workspace.path, samePath: (a, b) => samePath(a, b, platform), platform });
+    },
+    /**
+     * The context of a chat that runs in the root for this workspace's project: asked before each turn, also when the
+     * flag has been turned off since (the chat is still in the root). Null for any other chat.
+     */
+    sessionContext: async (input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null> => {
+      const root = personal()?.snapshot.path;
+      if (!root) return null;
+      // The engine names the folder as it was given to it, a link may be written differently: compare the real folders.
+      const [where, home] = await Promise.all([realpath(input.directory).catch(() => input.directory), realpath(root).catch(() => root)]);
+      if (!samePath(where, home, platform)) return null;
+      const project = projectFolderIn(root, input.workspace.path, (a, b) => samePath(a, b, platform));
+      return project ? projectContext({ workspacePath: input.workspace.path, project }) : null;
+    },
     /** Routines: answer a run's brain-read questions for the brains it names. */
     answerBrainReads: async (workspaceId: string, sessionId: string, allowed: readonly string[]) => {
       if (!teamKnowledge || !host?.engineRequest) return 0;

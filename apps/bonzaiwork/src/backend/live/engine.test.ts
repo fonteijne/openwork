@@ -91,6 +91,22 @@ describe("createTranslator", () => {
   });
 });
 
+describe("where a session runs", () => {
+  const read = (extra: Record<string, unknown>) => readSession({ id: "s1", title: "Offerte", time: { created: 1 }, ...extra })?.runsIn;
+
+  it("is the folder the engine runs it in, when that is not the project's own folder", () => {
+    // The server names the project's folder as `openworkHomeDirectory` when it differs from where the chat runs.
+    expect(read({ location: { directory: "/p/My agent/" }, openworkHomeDirectory: "/p/My agent/10 Projects/Alpha" })).toBe("/p/My agent");
+  });
+
+  it("is none for a chat in the project's own folder, or one the server says nothing special about", () => {
+    expect(read({ location: { directory: "/p/My agent/10 Projects/Alpha" } })).toBeNull();
+    expect(read({ location: { directory: "/p/My agent/10 Projects/Alpha/" }, openworkHomeDirectory: "/p/My agent/10 Projects/Alpha" })).toBeNull();
+    expect(read({ openworkHomeDirectory: "/p/My agent/10 Projects/Alpha" })).toBeNull();
+    expect(read({})).toBeNull();
+  });
+});
+
 describe("the level of a session", () => {
   afterEach(() => vi.unstubAllGlobals());
 

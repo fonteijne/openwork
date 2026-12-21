@@ -885,6 +885,17 @@ export const FEATURES = defineFeatures({
     deployments: ["self_hosted"],
     default: false,
   },
+  bonzaiworkRootChats: {
+    label: "BonzaiWork project chats start in My agent",
+    description: "New chats in a project run in the root of My agent, with the project's hub and instructions as starting context. Off: new chats run in the project's own folder. Only without team knowledge.",
+    category: "experience",
+    added: "2026-12-18",
+    since: "2026-12",
+    author: "fonteijne",
+    docs: "docs/bonzaiwork/specs/project-chat-root/spec.md",
+    deployments: ["self_hosted"],
+    default: false,
+  },
 })
 
 export type FeatureKey = keyof typeof FEATURES

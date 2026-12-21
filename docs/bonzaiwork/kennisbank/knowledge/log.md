@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 * **Update**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/central-personal-connections-toggle
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Een nieuwe projectchat draait in de root van My agent, en het gesprek blijft van het project](besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [De grenzen van een chat in de root: open lezen en schrijven in My agent, de harde regels van de server blijven](besluiten/breinen/grenzen-van-een-chat-in-de-root.md) - sessie op t3/project-chat-root-hub-context
 
 ## 2026-12-18
 * **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/central-personal-connections-toggle
@@ -15,6 +20,14 @@
 * **Creation**: [Uitzetten haalt de connectie uit de engine van dat project](besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/7c6940b9
 * **Creation**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/7c6940b9
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Het projectmodel](architectuur/projectmodel.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op t3/project-chat-root-hub-context
+* **Creation**: [Een nieuwe projectchat draait in de root van My agent, en het gesprek blijft van het project](besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) - sessie op t3/project-chat-root-hub-context
+* **Creation**: [De grenzen van een chat in de root: open lezen en schrijven in My agent, de harde regels van de server blijven](besluiten/breinen/grenzen-van-een-chat-in-de-root.md) - sessie op t3/project-chat-root-hub-context
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-design-system
 * **Update**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/bonzai-design-system
 * **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op claude/bonzai-design-system

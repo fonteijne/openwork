@@ -53,7 +53,13 @@ sources:
   - id: connecties
     resource: ../../../specs/personal-connections/plan.md
     title: "Personal connections: plan"
-generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
+  - id: rootspec
+    resource: ../../../specs/project-chat-root/spec.md
+    title: "Projectchats starten in de root van My agent: specificatie"
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-19T15:06:59.930Z}
 status: draft
 ---
 # Server-hooks
@@ -75,6 +81,9 @@ van litellm, breinen, routines, today en feedback samen.[^readme][^feedback]
 - **extra MCP-entries per projectmap** (`engineMcp({ workspaceId, directory })`): connecties die een hook een map geeft en
   die de registratie per map registreert zonder ze in een config te schrijven, met de host-methode `syncEngineMcp` om
   die registratie nu uit te voeren en af te wachten ([Persoonlijke connecties](persoonlijke-connecties.md)).[^connecties]
+- **plaatsing en context van een chat** (voorstel, achter een vlag): `sessionPlacement` zegt waar een nieuwe chat van een
+  workspace draait (alleen de map, zonder eigen regels), `sessionContext` geeft per beurt de tekst voor een eigen
+  instructie-ingang. Geeft een workspace geen plaatsing, dan is alles zoals het was.[^rootplan]
 
 Het breinenplan had als doel 0 nieuwe patches voor alle breinenfuncties; dat lukte met deze
 host-methodes plus één regel in een bestaande hook.[^breinen]
@@ -219,7 +228,8 @@ Een model met een GPT-naam krijgt van de engine alleen het schrijfhulpmiddel `pa
 buiten de werkmap raakt, wordt helemaal geweigerd. De vaste regels voor de AI (`APP_RULES`) zeggen daarom dat hij buiten
 de werkmap alleen met de `persoonlijk_brein_*`-hulpmiddelen schrijft, en die twee niet in één patch zet (G122).[^afwijkingen]
 Een pad in die `AGENTS.md` (`HARNESS/vault/capture.md`) begint in de wortel van het persoonlijke brein. Een model las het in
-een project met een kort pad, vond het niet in de werkmap en stopte. De instructies van elke chat noemen daarom de map van het
+een project met een kort pad, vond het niet in de werkmap en stopte (met de vlag `bonzaiworkRootChats` aan draait een nieuwe
+chat in de wortel en leest hij zulke paden gewoon: [hieronder](#chats-in-de-root-van-my-agent-voorstel-niet-uitgebracht)). De instructies van elke chat noemen daarom de map van het
 persoonlijke brein en zeggen dat zo'n pad niet in de werkmap staat en met `persoonlijk_brein_lezen` gelezen wordt, ook als de
 engine die `AGENTS.md` zelf meebrengt. De engine toont de hulpmiddelen van de breinen met de naam van de MCP-server ervoor
 (`breinen_persoonlijk_brein_lezen`). Een model riep de korte naam aan en kreeg een fout; de vaste regels zeggen dat daarom
@@ -230,6 +240,17 @@ lopende chats van de hele engine. De server filtert daarom zelf op de thuismap v
 (`location.directory`), op de precieze map en niet op een voorvoegsel. Een lopende chat waarvan de thuismap
 niet te lezen is, telt hoogstens tien minuten als lopend in elke workspace: liever te lang wachten dan
 vastleggen terwijl hij nog schrijft.[^metingen][^afwijkingen]
+
+## Chats in de root van My agent (voorstel, niet uitgebracht)
+
+Achter de vlag `bonzaiworkRootChats` (standaard uit, alleen zonder teamkennis, niet op Windows) geeft de breinenhook een nieuwe
+chat van een project de root van My agent als uitvoermap, terwijl het gesprek van het project blijft.[^rootspec] De proxy
+(`forwardOpencodeV2Request`) kiest dan zelf het chat-id, legt het thuis vast vóór de engine de chat maakt en onthoudt in het
+geheugen welke chats hij plaatste, zodat het `session.created` van de engine (met de root als map) het thuis niet omschrijft;
+een fork neemt het thuis van zijn bron. Vóór elke beurt zet hij de ingang `downstream.context` (de hub en de instructies van het
+project). Een client kan die ingang niet schrijven en neemt geen `permissions` of `location` over bij het maken van zo'n chat. De key volgt het thuis
+([LiteLLM-laag](litellm-laag.md#welke-workspace)). Een chat in de root leest en schrijft in heel My agent; de
+harde regels van de server blijven.[^rootplan]
 
 ## Codes in plaats van zinnen
 
@@ -315,6 +336,8 @@ leest.[^feedback]
 ## Besluiten
 
 - [Een eigen aanhaakpunt voor server-uitbreidingen](../besluiten/platform/server-hooks-aanhaakpunt.md)
+- [Een nieuwe projectchat draait in de root van My agent](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) (voorstel)
+- [De grenzen van een chat in de root](../besluiten/breinen/grenzen-van-een-chat-in-de-root.md) (voorstel)
 - [Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md): een beurt hoort bij één workspace
 - [Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Alleen de gebruiker geeft akkoord, met het token van de host](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)
@@ -342,3 +365,5 @@ leest.[^feedback]
 [^today]: `packages/bonzaiwork-today/src/hooks.ts` (`TodayBrains` en de routes) en `todayAccess` in `packages/bonzaiwork-brains/src/server-hooks.ts`.
 [^release]: Teamkennis in de eerste release, "Wat blijft werken" en "De schakelaar proberen".
 [^connecties]: Plan van personal-connections, §2.3 (de ene naad in de server) en §2.6 (de schakelaar).
+[^rootspec]: Specificatie van projectchats in de root, §1, §5 en §8.
+[^rootplan]: Plan van projectchats in de root, §3.2, §3.5, §3.6, §3.9 en §3.10.
