@@ -57,6 +57,7 @@ docs/bonzaiwork/brein-harnas-plan.md           plan en stand van de BonzaiWork-o
 docs/bonzaiwork/to-do/                         plannen die nog niet gebouwd zijn (lijst in to-do/README.md); skills in drie lagen is gebouwd (P1); delen op verzoek is gebouwd (D1) en blijft hier tot de livegang
 docs/bonzaiwork/specs/teamkennis/              specificatie van teamkennis en delen zoals gebouwd (18 december 2026): spec.md (wat en waarom, eisen, open vragen) en plan.md (hoe)
 docs/bonzaiwork/specs/personal-connections/     voorstel, niet uitgebracht (18 december 2026): connecties die je één keer in My agent beheert en in elk project aan staan tenzij het project ze uitzet; spec.md (gedrag, acceptatiegevallen), plan.md (opzet, bewijs, uitrol) en release-switch.md (de schakelaar `bonzaiworkPersonalConnections`, standaard uit)
+docs/bonzaiwork/specs/project-chat-root/       VOORSTEL, niet uitgebracht (18 december 2026): projectchats starten in de root van My agent, achter de vlag `bonzaiworkRootChats` (uit); spec.md, plan.md en de gemeten engine-feiten
 docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, schermen, waar oude functies naartoe zijn, screenshots
 docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
 docs/bonzaiwork/adoptie-roadmap.html          projectroadmap voor de invoering: fases van pilot tot uitrol, adoptie, meetings per fase (open in de browser)

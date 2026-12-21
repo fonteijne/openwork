@@ -40,6 +40,11 @@ export type NativeSession = {
   parentId: string | null;
   model: ModelChoice | null;
   revertMessageId: string | null;
+  /**
+   * The folder the engine runs this chat in when that is not its project's own folder (a chat that starts in the root of
+   * My agent): the server reports it next to the project's folder as `openworkHomeDirectory`. Otherwise null.
+   */
+  runsIn: string | null;
 };
 
 function base(target: EngineTarget) {
@@ -69,6 +74,8 @@ export function readSession(value: unknown): NativeSession | null {
   const modelId = str(model, "id") ?? str(model, "modelID");
   // The engine's variant is the level; "default" (or none) means the model's own setting.
   const variant = str(model, "variant");
+  const location = str(field(source, "location"), "directory");
+  const home = str(source, "openworkHomeDirectory");
   return {
     id,
     title: untitled ? "" : rawTitle,
@@ -78,6 +85,7 @@ export function readSession(value: unknown): NativeSession | null {
     parentId: str(source, "parentID") ?? null,
     model: modelId ? { id: modelId, effort: isReasoningEffort(variant) ? variant : null } : null,
     revertMessageId: str(field(source, "revert"), "messageID") ?? null,
+    runsIn: location && home && normalizeDirectory(location) !== normalizeDirectory(home) ? normalizeDirectory(location) : null,
   };
 }
 

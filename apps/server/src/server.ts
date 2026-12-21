@@ -8,6 +8,7 @@ import { managedPolicyActionSchema } from "./managed-policy-rules.js";
 import { enterEngineMutation, withEngineSwitchFence } from "./engine-switch-fence.js";
 import { originalHistoryUsesV2 } from "./opencode-history.js";
 import { beginOpencodeStop, opencodeSessionIsStopping } from "./opencode-stop-fence.js";
+import { randomBytes } from "node:crypto";
 import { readFile, realpath, writeFile, rm, stat } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -117,7 +118,7 @@ import { registerFileRoutes } from "./routes/files.js";
 import { registerOperationRoutes } from "./routes/operations.js";
 import { addRoute, matchRoute, type AuthMode, type RequestContext, type Route } from "./routes/registry.js";
 import { registerSessionGroupRoutes } from "./routes/session-groups.js";
-import { addDownstreamRoutes, assertDownstreamEngineWorkspace, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
+import { addDownstreamRoutes, assertDownstreamEngineWorkspace, downstreamSessionContext, downstreamSessionPlacement, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
 import { registerWorkspaceDefaultModelRoutes } from "./routes/workspace-default-model.js";
 import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./routes/claude-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
@@ -1428,6 +1429,20 @@ export async function proxyOpencodeV2Request(input: Parameters<typeof forwardOpe
 /** Chats resolved at once when a workspace lists its v2 sessions. */
 const SESSION_LIST_HOME_CONCURRENCY = 8;
 
+/** The key of the instruction entry the downstream hooks fill (`sessionContext`). Only the server writes it. */
+const DOWNSTREAM_V2_INSTRUCTION_KEY = "downstream.context";
+
+/**
+ * Conversations this server placed outside their workspace's folder (downstream `sessionPlacement`): their home was
+ * recorded before the engine created them. The engine's own `session.created` names the folder it runs them in,
+ * which is not their home. Only the last 1000 are kept: that event comes once, right after the creation.
+ */
+const placedSessions = new Set<string>();
+function rememberPlacedSession(id: string): void {
+  placedSessions.add(id);
+  if (placedSessions.size > 1000) placedSessions.delete(placedSessions.values().next().value ?? "");
+}
+
 async function forwardOpencodeV2Request(input: {
   actor: Actor;
   config: ServerConfig;
@@ -1550,7 +1565,7 @@ async function forwardOpencodeV2Request(input: {
     target.searchParams.set("location[directory]", executionDirectory);
   }
 
-  if (method !== "GET" && method !== "HEAD" && [OPENWORK_V2_INSTRUCTION_KEY, OPENWORK_V2_CONFIGURED_INSTRUCTION_KEY]
+  if (method !== "GET" && method !== "HEAD" && [OPENWORK_V2_INSTRUCTION_KEY, OPENWORK_V2_CONFIGURED_INSTRUCTION_KEY, DOWNSTREAM_V2_INSTRUCTION_KEY]
     .some((key) => decodeURIComponent(forwardedPath).endsWith(`/instructions/entries/${key}`))) {
     throw new ApiError(403, "engine_instructions_managed", "OpenWork instructions are managed by the server");
   }
@@ -1582,16 +1597,28 @@ async function forwardOpencodeV2Request(input: {
       url.pathname = `/api/experimental/session/${encodeURIComponent(sessionId)}/instructions/entries/${key}`;
       return url.toString();
     };
-    const [synced] = await Promise.all([
+    // What the downstream hooks say about this conversation's workspace (a project's hub and instructions for a
+    // conversation that runs outside its folder). A failing hook leaves the turn as it would be without it.
+    const downstreamContext = await downstreamSessionContext({ workspace: { id: input.workspace.id, path: input.workspace.path }, directory: executionDirectory })
+      .catch((error: unknown) => {
+        input.logWarning?.("Conversation context not set", { sessionId, workspaceId: input.workspace.id, error: error instanceof Error ? error.message : String(error) });
+        return null;
+      });
+    const [synced, downstreamSynced] = await Promise.all([
       engineFetch(entryUrl(OPENWORK_V2_INSTRUCTION_KEY), {
         method: "PUT", headers: internalHeaders, body: JSON.stringify({ value }), signal: AbortSignal.timeout(15_000),
+      }),
+      downstreamContext === null ? null : engineFetch(entryUrl(DOWNSTREAM_V2_INSTRUCTION_KEY), {
+        method: "PUT", headers: internalHeaders, body: JSON.stringify({ value: downstreamContext }), signal: AbortSignal.timeout(15_000),
       }),
       configured !== undefined && engineFetch(entryUrl(OPENWORK_V2_CONFIGURED_INSTRUCTION_KEY), configured === null
         ? { method: "DELETE", headers: internalHeaders, signal: AbortSignal.timeout(15_000) }
         : { method: "PUT", headers: internalHeaders, body: JSON.stringify({ value: configured }), signal: AbortSignal.timeout(15_000) })
         .catch(() => null),
     ]);
-    if (!synced.ok) throw new ApiError(502, "engine_instruction_sync_failed", "OpenWork instructions could not be updated");
+    if (!synced.ok || (downstreamSynced !== null && !downstreamSynced.ok)) {
+      throw new ApiError(502, "engine_instruction_sync_failed", "OpenWork instructions could not be updated");
+    }
   }
 
   const requestBody = method === "GET" || method === "HEAD"
@@ -1608,8 +1635,25 @@ async function forwardOpencodeV2Request(input: {
       }
     }
     if (!isRecord(sessionInput)) throw new ApiError(400, "invalid_body", "Expected a JSON object");
-    // Unlike reads, v2 session creation binds its location from the body.
-    body = JSON.stringify({ ...sessionInput, location: { directory: input.workspace.path } });
+    // A sub-task is created at its parent's folder; only a new conversation of the workspace is placed.
+    const placement = typeof sessionInput.parentID === "string" ? null : await downstreamSessionPlacement({ id: input.workspace.id, path: input.workspace.path })
+      .catch((error: unknown) => {
+        input.logWarning?.("Conversation not placed: it starts in its workspace's folder", { workspaceId: input.workspace.id, error: error instanceof Error ? error.message : String(error) });
+        return null;
+      });
+    if (placement) {
+      // The server chooses the id and records the home first: the engine's own `session.created` carries the folder it
+      // runs the conversation in, and neither it nor the client decides whose conversation this is. Nothing the client
+      // sent about the id, the folder, the rules or the labels is taken over.
+      const { id: _id, location: _location, permissions: _permissions, metadata: _metadata, ...rest } = sessionInput;
+      const id = `ses_${randomBytes(16).toString("hex")}`;
+      await homes.created(id, expectedHome);
+      rememberPlacedSession(id);
+      body = JSON.stringify({ ...rest, id, location: { directory: placement.directory } });
+    } else {
+      // Unlike reads, v2 session creation binds its location from the body.
+      body = JSON.stringify({ ...sessionInput, location: { directory: input.workspace.path } });
+    }
     headers.delete("content-length");
     headers.set("content-type", "application/json");
   }
@@ -1690,11 +1734,19 @@ async function forwardOpencodeV2Request(input: {
           const eventSessionId = eventOwner && typeof eventOwner.sessionID === "string" ? eventOwner.sessionID : null;
           if (isRecord(payload) && eventSessionId?.startsWith("ses_")) {
             let home = await homes.stored(eventSessionId);
-            if (payload.type === "session.created" && eventData && isRecord(eventData.location)
+            if (payload.type === "session.created" && placedSessions.has(eventSessionId)) {
+              // Placed by this server: the home was recorded before the engine made it, and the folder in this
+              // event is the one the engine runs it in. Without that record there is nothing to say yet.
+              if (!home) continue;
+            } else if (payload.type === "session.created" && eventData && isRecord(eventData.location)
               && typeof eventData.location.directory === "string") {
               const parent = typeof eventData.parentID === "string"
                 ? await homes.resolve(await readNative(`/api/session/${encodeURIComponent(eventData.parentID)}`)) : null;
               home = await homes.created(eventSessionId, parent ?? eventData.location.directory);
+            } else if (!home && payload.type === "session.forked" && typeof eventData?.parentID === "string") {
+              // A fork is the conversation of the one it was made from (`parentID` is the source in this event).
+              const source = await homes.stored(eventData.parentID);
+              if (source) home = await homes.remember(eventSessionId, source);
             }
             if (!home && payload.type !== "session.deleted") {
               try { home = await homes.resolve(await readNative(`/api/session/${encodeURIComponent(eventSessionId)}`)); }

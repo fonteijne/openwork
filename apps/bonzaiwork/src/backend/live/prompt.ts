@@ -28,6 +28,23 @@ function formatBytes(bytes: number): string {
   return `${unit === 0 ? Math.round(value) : Number(value.toFixed(1))} ${UNITS[unit]}`;
 }
 
+/** The inbox folder of a project, relative to the project's folder. */
+export const INBOX_FOLDER = ".opencode/openwork/inbox";
+
+/**
+ * The path a chat's tools read an attached file by: relative to the folder the chat runs in. For a chat in the project's own
+ * folder that is the project-relative path, as it always was. Only for a chat that runs above the project (in the root of
+ * My agent) the path starts there; a chat that runs anywhere else keeps the project-relative path.
+ */
+export function attachmentToolPath(inboxPath: string, projectDirectory: string, runsIn: string | null): string {
+  const inbox = `${INBOX_FOLDER}/${inboxPath}`;
+  if (!runsIn) return inbox;
+  const slashes = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
+  const project = slashes(projectDirectory);
+  const base = slashes(runsIn);
+  return project.startsWith(`${base}/`) ? `${project.slice(base.length + 1)}/${inbox}` : inbox;
+}
+
 export function encodePrompt(words: string, attachments: PromptAttachment[]): string {
   if (!attachments.length) return words;
   const markers = attachments.map((item) => `<attachment>${item.filename}</attachment>`).join("");

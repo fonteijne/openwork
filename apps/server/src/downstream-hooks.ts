@@ -58,6 +58,15 @@ export type DownstreamEnginePolicy = {
   effect: "allow" | "deny";
 };
 
+/**
+ * Where a new conversation of a local workspace runs, when that is not the workspace's own folder.
+ * `directory` is the folder the engine runs it in; the conversation's home stays the workspace's folder
+ * (opencode-v2-session-home.ts), so its chats, events, attachments and key stay the workspace's.
+ */
+export type DownstreamSessionPlacement = {
+  directory: string;
+};
+
 export type DownstreamServerHost = {
   /** The port the server actually bound. */
   port: number;
@@ -158,6 +167,16 @@ export type DownstreamServerHooks = {
    * build without this hook never sees it. A workspace's own entry of the same name wins.
    */
   engineMcp?(input: { workspaceId: string; directory: string }): Promise<Record<string, Record<string, unknown>>> | Record<string, Record<string, unknown>>;
+  /**
+   * Where a new conversation of this local workspace runs; null: in the workspace's own folder, as always.
+   * Asked once per new conversation, before it exists. A thrown error also means "in the workspace's own folder".
+   */
+  sessionPlacement?(workspace: { id: string; path: string }): Promise<DownstreamSessionPlacement | null>;
+  /**
+   * Text for one instruction entry of a conversation, asked before each turn (prompt, command, generate). `directory`
+   * is the folder the engine runs the conversation in. Null: no entry, and nothing changes.
+   */
+  sessionContext?(input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null>;
   start?(host: DownstreamServerHost): Promise<void>;
 };
 
@@ -205,6 +224,16 @@ export function downstreamEnginePolicies(): Array<{ action: string; resource: st
  */
 export function downstreamEnginePermissions(): DownstreamEnginePermission[] {
   return (active?.enginePermissions?.() ?? []).map((rule) => ({ ...rule }));
+}
+
+/** The placement for a new conversation, or null for the workspace's own folder. Throws what the hook throws. */
+export async function downstreamSessionPlacement(workspace: { id: string; path: string }): Promise<DownstreamSessionPlacement | null> {
+  return (await active?.sessionPlacement?.(workspace)) ?? null;
+}
+
+/** The text for the instruction entry of a conversation's next turn, or null for none. Throws what the hook throws. */
+export async function downstreamSessionContext(input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null> {
+  return (await active?.sessionContext?.(input)) ?? null;
 }
 
 /**
@@ -257,7 +286,7 @@ function isDownstreamRoute(value: unknown): value is DownstreamRoute {
 
 function isDownstreamServerHooks(value: unknown): value is DownstreamServerHooks {
   if (!isRecord(value)) return false;
-  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace, engineMcp } = value;
+  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace, engineMcp, sessionPlacement, sessionContext } = value;
   return (allowedProviderIds === undefined || (Array.isArray(allowedProviderIds) && allowedProviderIds.every((id) => typeof id === "string")))
     && (routes === undefined || (Array.isArray(routes) && routes.every(isDownstreamRoute)))
     && (enginePolicies === undefined || typeof enginePolicies === "function")
@@ -265,6 +294,8 @@ function isDownstreamServerHooks(value: unknown): value is DownstreamServerHooks
     && (engineHistoryDatabase === undefined || typeof engineHistoryDatabase === "function")
     && (assertEngineWorkspace === undefined || typeof assertEngineWorkspace === "function")
     && (engineMcp === undefined || typeof engineMcp === "function")
+    && (sessionPlacement === undefined || typeof sessionPlacement === "function")
+    && (sessionContext === undefined || typeof sessionContext === "function")
     && (start === undefined || typeof start === "function");
 }
 

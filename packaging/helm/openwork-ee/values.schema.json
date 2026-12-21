@@ -771,6 +771,16 @@
               ],
               "description": "BonzaiWork personal connections: Connections you add in My agent are available in all your projects, and each project can turn them off. Off: connections stay per project. Renders DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS."
             },
+            "bonzaiworkRootChats": {
+              "enum": [
+                "",
+                "true",
+                "false",
+                true,
+                false
+              ],
+              "description": "BonzaiWork project chats start in My agent: New chats in a project run in the root of My agent, with the project's hub and instructions as starting context. Off: new chats run in the project's own folder. Only without team knowledge. Renders DEN_FEATURE_BONZAIWORK_ROOT_CHATS."
+            },
             "gatewayDashboard": {
               "enum": [
                 "",

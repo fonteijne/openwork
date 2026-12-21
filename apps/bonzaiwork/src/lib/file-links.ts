@@ -4,6 +4,8 @@
  * They open in the side panel instead of outside the app.
  */
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const DRIVE = /^[a-z]:\//i;
@@ -45,15 +47,31 @@ function normalizeSegments(path: string): string | null {
 }
 
 /**
+ * `10 Projects/Alpha` for a project in the projects folder of My agent, else null. A chat that runs in the root of My agent
+ * names the project's files by that path.
+ */
+function pathInRoot(projectPath: string): string | null {
+  const parts = normalizeSegments(slashes(projectPath))?.split("/") ?? [];
+  const [folder, name] = parts.slice(-2);
+  return folder === PROJECTS_FOLDER && name ? `${folder}/${name}` : null;
+}
+
+/**
  * A path as the agent or a tool wrote it (absolute, `./relative` or relative)
  * to a path relative to the project folder. Null when it lies outside the
  * project. `baseDir` is the project-relative folder that relative paths start
- * from, such as the folder of the file a link appears in.
+ * from, such as the folder of the file a link appears in. A relative path that
+ * begins with the project's own path in My agent (`10 Projects/Alpha/…`, as a chat
+ * that runs in the root writes it) is that file in the project.
  */
 export function projectRelativePath(path: string, projectPath: string, baseDir = ""): string | null {
   const target = dropDriveSlash(slashes(path.trim()));
   if (!target) return null;
-  if (!isAbsolute(target)) return normalizeSegments(baseDir ? `${baseDir}/${target}` : target);
+  if (!isAbsolute(target)) {
+    const relative = normalizeSegments(baseDir ? `${baseDir}/${target}` : target);
+    const prefix = baseDir ? null : pathInRoot(projectPath);
+    return relative && prefix && relative.startsWith(`${prefix}/`) ? relative.slice(prefix.length + 1) : relative;
+  }
 
   const root = slashes(projectPath).replace(/\/+$/, "");
   if (!root) return null;

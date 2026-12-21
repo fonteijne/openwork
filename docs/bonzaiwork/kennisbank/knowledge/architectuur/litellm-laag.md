@@ -14,7 +14,10 @@ sources:
   - id: code
     resource: ../../../../../packages/bonzaiwork-litellm/src/proxy.ts
     title: "proxy.ts (listLiteLLMEfforts)"
-generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T21:30:35.590Z}
 status: draft
 ---
 # LiteLLM-laag
@@ -42,7 +45,10 @@ de engine geen Claude Code start.[^readme]
 
 De v2-engine stuurt bij elk modelverzoek `x-opencode-session` mee. De route zoekt die sessie op en
 vergelijkt de home-map met de workspace-paden, dezelfde controle als de eigen proxy van de server. De
-koppeling wordt per sessie gecachet; een `baseURL` per workspace is niet nodig.[^readme]
+koppeling wordt per sessie gecachet; een `baseURL` per workspace is niet nodig.[^readme] Dat is het thuis van de sessie en
+nooit de map waarin de engine haar draait: een chat die voor een project in de root van My agent draait (vlag
+`bonzaiworkRootChats`, een voorstel) gebruikt de key van dat project, en een project zonder key krijgt `401 litellm_key_missing`,
+nooit de key van de root of van een ander project.[^rootplan]
 
 ## Keys
 
@@ -75,7 +81,9 @@ chat zelf een naam met een eigen verzoek op de laagste stand van het model.[^cod
 - [Claude Code-integratie niet met een eigen route weigeren](../besluiten/platform/claude-agent-niet-weigeren.md)
 - [Alle modellen van de key per project, sterren en Auto als standaard](../besluiten/functies/voorkeursmodellen.md)
 - [De effort-standen komen uit LiteLLM](../besluiten/functies/effort-standen-uit-litellm.md)
+- [Een nieuwe projectchat draait in de root van My agent](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) (voorstel: de key volgt het thuis)
 
 [^readme]: README, "Hoe het in elkaar zit", "Verificatie" en "Bevindingen voor werkstroom C".
 [^code]: `packages/bonzaiwork-litellm/src/proxy.ts` (`listLiteLLMEfforts`), `packages/bonzaiwork-policy/src/index.ts` (`liteLLMProviderEntry`) en `e2e/engine.e2e.ts` (punt 7).
 [^referentie]: Referentie §2 (E4, E5).
+[^rootplan]: Plan van projectchats in de root, §3.7 en §8.2 (AC-3 tot en met AC-5 en AC-11).

@@ -25,6 +25,9 @@ export type CombinedHooks = {
   engineHistoryDatabase(): string;
   assertEngineWorkspace(workspace: { id: string; path: string }): Promise<void>;
   engineMcp(input: { workspaceId: string; directory: string }): Promise<Record<string, Record<string, unknown>>>;
+  /** Where a new chat of a project runs (docs/bonzaiwork/specs/project-chat-root/); null: in the project's own folder. */
+  sessionPlacement(workspace: { id: string; path: string }): Promise<{ directory: string } | null>;
+  sessionContext(input: { workspace: { id: string; path: string }; directory: string }): Promise<string | null>;
   start(host: Host): Promise<void>;
 };
 
@@ -39,6 +42,7 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
     ...options.brains,
     teamKnowledge: options.brains?.teamKnowledge ?? features.teamKnowledge,
     remotePersonalStorage: options.brains?.remotePersonalStorage ?? features.remotePersonalStorage,
+    projectRootChats: options.brains?.projectRootChats ?? features.projectRootChats,
   });
   // The personal agent on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md): to-dos in the brains, its rounds as routines.
   const today = createTodayHooks({ brains: brains.todayAccess, routines, ...options.today });
@@ -62,6 +66,8 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
     engineHistoryDatabase: () => prepareEngineHistoryDatabase(options.environment),
     assertEngineWorkspace: (workspace) => brains.assertWorkspaceContext(workspace),
     engineMcp: (input) => connections.engineMcp(input),
+    sessionPlacement: (workspace) => brains.sessionPlacement(workspace),
+    sessionContext: (input) => brains.sessionContext(input),
     async start(host) {
       // Each starts on its own: a failing brain store never takes the models away.
       await Promise.all([
