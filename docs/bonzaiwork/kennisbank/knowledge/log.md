@@ -1,5 +1,12 @@
 # Logboek
 
+## 2026-12-26
+* **Creation**: [Elk onderdeel van BonzaiWork heeft een specificatie en een plan zoals gebouwd](besluiten/platform/specificaties-voor-het-hele-product.md) - sessie op claude/busy-cerf-szbiqh
+
+## 2026-12-25
+* **Update**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op claude/busy-cerf-szbiqh
+* **Creation**: [Elk onderdeel van BonzaiWork heeft een specificatie en een plan zoals gebouwd](besluiten/platform/specificaties-voor-het-hele-product.md) - sessie op claude/busy-cerf-szbiqh
+
 ## 2026-12-19
 * **Update**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/central-personal-connections-toggle
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op t3/project-chat-root-hub-context

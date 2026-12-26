@@ -28,7 +28,7 @@ sources:
     resource: ../../../../../../.opencode/skills/run-tests/SKILL.md
     title: De skill run-tests
 status: draft
-generated: {by: claude-sonnet-5-5, at: 2026-12-19T08:29:44.014Z}
+generated: {by: claude-fable-5-2, at: 2026-12-25T17:10:45.105Z}
 ---
 # Eerst de productspecificatie, dan de code
 
@@ -47,7 +47,9 @@ uitvoerbare toetsen in dezelfde PR.[^werkwijze]
 
 - Specificatie en plan staan in `docs/bonzaiwork/specs/<naam>/`, zijn kort, en zijn als
   **voorstel, niet uitgebracht** gemarkeerd tot de functie uitkomt. Het voorbeeld is
-  [teamkennis](../../../../specs/teamkennis/spec.md).[^teamkennis]
+  [teamkennis](../../../../specs/teamkennis/spec.md).[^teamkennis] De specificatie van wat er al
+  staat is niet kort: zie
+  [elk onderdeel heeft een specificatie zoals gebouwd](specificaties-voor-het-hele-product.md).
 - De specificatie heeft het probleem, wat je ziet, wat het niet doet, genummerde
   acceptatiegevallen, falen en terugdraaien, en open vragen.[^spec] Het plan zegt hoe,
   waar elk geval bewezen wordt en wat dat bewijs niet laat zien, en hoe het uitkomt
