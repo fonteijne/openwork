@@ -71,6 +71,8 @@ worktree:
 
 1. **Spec first.** Before changing product code, update the existing product spec
    or create `docs/bonzaiwork/specs/<topic>/spec.md` if none covers the behavior.
+   Every BonzaiWork area has a spec and a plan as built; the
+   [index](docs/bonzaiwork/specs/README.md) lists them by topic.
    State the user problem, intended behavior, and observable acceptance criteria,
    including what must stay unchanged. Distinguish proposed from shipped behavior
    and resolve open product decisions before implementing the affected behavior.
